@@ -1,0 +1,2 @@
+.change-entry { border: 1px solid var(--line); border-radius: 0.55rem; padding: 0.9rem; }
+.change-entry > * + * { margin-top: 0.45rem; }

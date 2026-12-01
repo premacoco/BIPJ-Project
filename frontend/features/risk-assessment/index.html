@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Risk &amp; BCP assessment | SME Shield AI</title>
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="./risk-assessment.css">
+  <script src="../../shared/demo-data.js" defer></script>
+  <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../shared/main.js" defer></script>
+  <script src="./risk-assessment.js" defer></script>
+</head>
+<body class="workspace" data-page="risk-assessment" data-root="../../">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Demo</strong> Use fictional information. Records are stored in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
+    <header class="page-header">
+      <h1>Risk &amp; BCP assessment</h1>
+      <p>Assess your preparedness for business disruptions and identify practical follow-up actions.</p>
+    </header>
+    <div class="two-columns">
+      <section class="panel">
+        <h2>Preparedness questionnaire</h2>
+        <p>Industry <strong id="assessment-industry"></strong> · <a href="../../business-profile.html">Edit profile</a></p>
+        <form id="bcp-form"><div id="questions"></div><button>Save assessment</button></form>
+      </section>
+      <section class="panel" id="bcp-result" aria-live="polite"></section>
+    </div>
+  </main>
+</body>
+</html>

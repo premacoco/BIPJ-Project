@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My policies &amp; gaps | SME Shield AI</title>
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="./insurance-management.css">
+  <script src="../../shared/demo-data.js" defer></script>
+  <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../shared/main.js" defer></script>
+  <script src="./policies.js" defer></script>
+</head>
+<body class="workspace" data-page="policies" data-root="../../">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Demo</strong> Use fictional information. Records are stored in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
+    <header class="page-header">
+      <h1>My policies &amp; gaps</h1>
+      <p>Maintain policy records and review findings from your most recent Risk X-Ray assessments.</p>
+    </header>
+    <section class="panel" aria-labelledby="policies-heading">
+      <div class="section-row"><h2 id="policies-heading">Policy records</h2><a href="#policy-editor">Add a policy</a></div>
+      <div id="policies-list"></div>
+    </section>
+    <section class="panel" id="policy-editor" aria-labelledby="policy-form-heading">
+      <h2 id="policy-form-heading">Add a policy</h2>
+      <form id="policy-form">
+        <div class="form-grid">
+          <label>Policy name<input name="name" required maxlength="100"></label>
+          <label>Insurer<input name="insurer" required maxlength="100"></label>
+          <label>Category<select name="category" required><option>Cyber</option><option>Supply chain</option><option>Assets</option></select></label>
+          <label>Coverage limit (SGD)<input name="limit" type="number" required min="1" max="1000000000" step="1"></label>
+          <label>Renewal date<input name="renewal" type="date" required min="2000-01-01" max="2099-12-31"></label>
+          <label>Record source<input name="source" maxlength="100" placeholder="e.g. Fictional policy schedule"></label>
+        </div>
+        <div class="actions"><button id="policy-submit">Add policy</button><button type="button" class="secondary" id="cancel-policy" hidden>Cancel edit</button></div>
+        <p class="feedback" id="policy-feedback" role="status"></p>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="section-row"><h2>Potential coverage gaps</h2><a href="../risk-xray/index.html">Run Risk X-Ray</a></div>
+      <div id="gap-list"></div>
+      <a href="../insurance-options/index.html">Compare fictional coverage options</a>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,3 @@
+.option { display: flex; flex-direction: column; }
+.option .exclusions { margin-top: auto; padding-top: 1rem; }
+.option > p:nth-of-type(2) { color: var(--accent); }

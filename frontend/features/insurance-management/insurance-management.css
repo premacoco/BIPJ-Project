@@ -1,0 +1,6 @@
+.managed-record, .claim-pack { border: 1px solid var(--line); border-radius: 0.55rem; padding: 0.9rem; }
+.managed-record > * + *, .claim-pack > * + *, details[open] > ul { margin-top: 0.65rem; }
+.claim-pack { background: var(--canvas); }
+.claim-status { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem; }
+.claim-status > * { margin: 0; }
+summary { color: var(--accent); font-weight: 650; cursor: pointer; }

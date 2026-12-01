@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business profile | SME Shield AI</title>
+  <link rel="stylesheet" href="./shared/styles.css">
+  <script src="./shared/demo-data.js" defer></script>
+  <script src="./shared/app-shell.js" defer></script>
+  <script src="./shared/main.js" defer></script>
+  <script src="./business-profile.js" defer></script>
+</head>
+<body class="workspace" data-page="profile" data-root="./">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Demo</strong> Use fictional information. Records are stored in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
+    <header class="page-header">
+      <h1>Business profile</h1>
+      <p>Your industry helps tailor the business continuity questionnaire.</p>
+    </header>
+    <div class="two-columns">
+      <section class="panel">
+        <h2>Organisation details</h2>
+        <form id="profile-form">
+          <div class="form-grid">
+            <label>Business name<input name="name" required maxlength="100"></label>
+            <label>UEN<input name="uen" required maxlength="30"></label>
+            <label>Industry<select name="industry" required><option>Retail &amp; wholesale</option><option>Technology services</option><option>Manufacturing</option><option>Other services</option></select></label>
+            <label>Headcount<input name="headcount" required type="number" min="1" max="100000"></label>
+            <label>Annual revenue<select name="revenue"><option>Under S$500k</option><option>S$500k–S$1m</option><option>S$1m–S$5m</option><option>Over S$5m</option><option>Prefer not to say</option></select></label>
+            <label>Location<input name="location" maxlength="100"></label>
+          </div>
+          <div class="actions"><button>Save profile</button><a class="button secondary" href="./features/risk-assessment/index.html">Start risk assessment</a></div>
+          <p class="feedback" id="profile-feedback" role="status"></p>
+        </form>
+      </section>
+      <section class="panel"><h2>Existing policies</h2><p>Add the details of an existing policy during onboarding. The sample workspace includes two policy records you can edit.</p><a href="./features/insurance-management/policies.html#policy-editor">Add a policy record</a></section>
+    </div>
+  </main>
+</body>
+</html>

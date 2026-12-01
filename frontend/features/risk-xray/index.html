@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Risk X-Ray | SME Shield AI</title>
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="./risk-xray.css">
+  <script src="../../shared/demo-data.js" defer></script>
+  <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../shared/main.js" defer></script>
+  <script src="./risk-xray.js" defer></script>
+</head>
+<body class="workspace" data-page="risk-xray" data-root="../../">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Demo</strong> Use fictional information. Records are stored in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
+    <header class="page-header">
+      <h1>AI Risk X-Ray</h1>
+      <p>See how financial and policy records could be used to flag potential coverage gaps.</p>
+    </header>
+    <div class="two-columns">
+      <section class="panel">
+        <h2>Sample records</h2>
+        <p>Select a fictional scenario to preview the analysis. Results are simulated.</p>
+        <form id="xray-form">
+          <label>Scenario<select name="scenario"><option value="retailer">Retailer with digital sales and stock</option><option value="manufacturer">Manufacturer with critical equipment</option><option value="services">Service provider with outsourced IT</option></select></label>
+          <div id="record-list" class="sample-records"></div>
+          <button>Run sample assessment</button>
+        </form>
+      </section>
+      <section class="panel" id="xray-results" aria-live="polite"></section>
+    </div>
+  </main>
+</body>
+</html>

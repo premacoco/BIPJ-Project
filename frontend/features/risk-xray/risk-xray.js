@@ -1,0 +1,80 @@
+(() => {
+  const scenarios = {
+    retailer: {
+      label: 'Retailer with digital sales and stock',
+      records: ['Retail financial statement (sample)', 'Retail property and cargo policy schedules (sample)'],
+      findings: [
+        ['cyber-recovery', 'Cyber', 'Cyber recovery costs', 'High', 'The sample financial statement shows online revenue. The sample policy schedules do not list incident response or data restoration cover.'],
+        ['cargo-delay', 'Supply chain', 'Losses from shipping delays', 'Medium', 'The sample cargo schedule describes insured goods in transit. Check whether it excludes losses from late delivery.']
+      ]
+    },
+    manufacturer: {
+      label: 'Manufacturer with critical equipment',
+      records: ['Manufacturing financial statement (sample)', 'Manufacturing property policy schedule (sample)'],
+      findings: [
+        ['equipment-breakdown', 'Assets', 'Critical equipment breakdown', 'High', 'The sample asset register lists equipment essential to production. The sample property schedule does not show standalone machinery breakdown cover.'],
+        ['supplier-interruption', 'Supply chain', 'Losses from supplier shutdown', 'Medium', 'The sample financial records show reliance on one supplier. Check whether the listed interruption cover extends to supplier premises.']
+      ]
+    },
+    services: {
+      label: 'Service provider with outsourced IT',
+      records: ['Services financial statement (sample)', 'Services liability policy schedule (sample)'],
+      findings: [
+        ['vendor-outage', 'Cyber', 'Downtime from outsourced IT outages', 'High', 'The sample records show reliance on an external IT provider. The sample liability schedule does not show interruption cover for third-party systems.']
+      ]
+    }
+  };
+  const form = document.getElementById('xray-form');
+  const scenarioInput = form.elements.namedItem('scenario');
+  const results = document.getElementById('xray-results');
+
+  function renderRecords() {
+    document.getElementById('record-list').innerHTML = `
+      <h3>Records used in this scenario</h3><ul>${scenarios[scenarioInput.value].records.map(record => `<li>${record}</li>`).join('')}</ul>`;
+  }
+
+  function renderResults() {
+    const { xray } = Shield.state;
+    if (!xray) {
+      results.innerHTML = '<h2>Potential coverage gaps</h2><p class="empty-state">Run a sample assessment to see findings.</p>';
+      return;
+    }
+
+    results.innerHTML = `<h2>Potential coverage gaps</h2>
+      <p>${scenarios[xray.scenario].label} · ${Shield.date(xray.date)}</p>
+      <div class="stack">${scenarios[xray.scenario].findings.map(([, category, title, severity, evidence]) => `
+        <article class="finding">
+          <div class="section-row"><h3>${title}</h3><span class="badge warning">${severity} priority</span></div>
+          <p><strong>${category}</strong> · ${evidence}</p>
+        </article>`).join('')}</div>
+      <a href="../insurance-management/policies.html#gap-list">Review findings in My policies &amp; gaps</a>`;
+  }
+
+  if (Shield.state.xray) scenarioInput.value = Shield.state.xray.scenario;
+  scenarioInput.addEventListener('change', renderRecords);
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const scenario = scenarios[scenarioInput.value];
+    const date = ShieldDemoData.dateFromToday();
+    Shield.state.xray = {
+      scenario: scenarioInput.value,
+      date,
+      reviewedChanges: Shield.state.changes.filter(change => change.major).map(change => change.id)
+    };
+
+    for (const [id, category, title, severity, evidence] of scenario.findings) {
+      if (Shield.state.gaps.some(gap => gap.id === id)) continue;
+      Shield.state.gaps.push({
+        id, category, title, severity, evidence, source: scenario.label, status: 'Open',
+        policyId: '', history: [{ date, message: 'Flagged by sample Risk X-Ray' }]
+      });
+    }
+
+    Shield.save();
+    renderResults();
+  });
+
+  renderRecords();
+  renderResults();
+})();

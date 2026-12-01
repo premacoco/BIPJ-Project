@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claims centre | SME Shield AI</title>
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="./insurance-management.css">
+  <script src="../../shared/demo-data.js" defer></script>
+  <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../shared/main.js" defer></script>
+  <script src="./claims.js" defer></script>
+</head>
+<body class="workspace" data-page="claims" data-root="../../">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Demo</strong> Use fictional information. Records are stored in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
+    <header class="page-header">
+      <h1>Claims centre</h1>
+      <p>Record an incident once, then prepare separate draft checklists for potentially relevant policies.</p>
+    </header>
+    <section class="panel">
+      <h2>Record an incident</h2>
+      <form id="incident-form">
+        <div class="form-grid">
+          <label>Incident category<select name="category" required><option>Cyber</option><option>Supply chain</option><option>Assets</option></select></label>
+          <label>Incident date<input name="incidentDate" type="date" required min="2000-01-01"></label>
+        </div>
+        <label>What was impacted?<textarea name="description" required rows="3" maxlength="1000" placeholder="Describe a fictional incident"></textarea></label>
+        <button>Create draft claim</button>
+        <p class="feedback" id="incident-feedback" role="status"></p>
+      </form>
+    </section>
+    <section class="panel"><h2>Claim drafts and records</h2><p>Check the policy terms with the insurer. Status updates are entered manually in this demo.</p><div id="claim-list"></div></section>
+  </main>
+</body>
+</html>
