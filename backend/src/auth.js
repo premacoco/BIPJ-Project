@@ -1,0 +1,204 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+
+const deriveKey = promisify(scrypt);
+const sessionCookie = 'shield_session';
+const sessionSeconds = 8 * 60 * 60;
+const views = {
+  sme: new URL('./views/sme.html', import.meta.url),
+  insurer: new URL('./views/insurer.html', import.meta.url)
+};
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function digest(value) {
+  return createHash('sha256').update(value).digest();
+}
+
+function respond(response, status, body, headers = {}) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...headers
+  });
+  response.end(JSON.stringify(body));
+}
+
+function cookie(value, maxAge = sessionSeconds) {
+  return `${sessionCookie}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
+}
+
+function credentials(body) {
+  if (typeof body?.email !== 'string' || typeof body.password !== 'string') return null;
+  const email = body.email.trim().toLowerCase();
+  const { password } = body;
+  if (!emailPattern.test(email) || email.length > 254 || password.length < 12 || password.length > 128) {
+    return null;
+  }
+  return { email, password };
+}
+
+async function readBody(request) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 4096) {
+      request.resume();
+      return null;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+export function createAuth(env) {
+  const accounts = new Map();
+  const sessions = new Map();
+  const code = env.INSURER_INVITE_CODE?.trim();
+  const intendedEmail = env.INSURER_INVITE_EMAIL?.trim().toLowerCase();
+  const organisation = env.INSURER_INVITE_ORGANISATION?.trim();
+  let invitation;
+  if (code || intendedEmail || organisation) {
+    if (!code || code.length < 24 || !emailPattern.test(intendedEmail ?? '') || !organisation) {
+      throw new Error('Set INSURER_INVITE_EMAIL, INSURER_INVITE_ORGANISATION and an INSURER_INVITE_CODE of at least 24 characters.');
+    }
+    invitation = { codeHash: digest(code), email: intendedEmail, organisation };
+  }
+
+  function sessionToken(request) {
+    return request.headers.cookie?.split(';').map(part => part.trim())
+      .find(part => part.startsWith(sessionCookie + '='))?.slice(sessionCookie.length + 1);
+  }
+
+  function accountFor(request) {
+    const token = sessionToken(request);
+    const session = sessions.get(token);
+    if (!session) return null;
+    if (session.expires <= Date.now()) {
+      sessions.delete(token);
+      return null;
+    }
+    return accounts.get(session.email);
+  }
+
+  function signIn(request, response, account, status) {
+    sessions.delete(sessionToken(request));
+    const token = randomBytes(32).toString('base64url');
+    sessions.set(token, { email: account.email, expires: Date.now() + sessionSeconds * 1000 });
+    respond(response, status, { destination: `/account/${account.role}` }, { 'Set-Cookie': cookie(token) });
+  }
+
+  function matchesInvite(email, inviteCode) {
+    return invitation?.email === email && typeof inviteCode === 'string' &&
+      timingSafeEqual(invitation.codeHash, digest(inviteCode.trim()));
+  }
+
+  async function register(request, response, body, login) {
+    const { email, password } = login;
+    const { accountType, inviteCode } = body;
+    if (accountType !== 'sme' && accountType !== 'insurer') {
+      respond(response, 400, { error: 'Choose SME or Insurer.' });
+      return;
+    }
+    if (accountType === 'insurer' && !invitation) {
+      respond(response, 403, { error: 'There is no active insurer invite. Log in if you already created your account, or ask for a new invite.' });
+      return;
+    }
+    if (accountType === 'insurer' && !matchesInvite(email, inviteCode)) {
+      respond(response, 403, { error: 'Enter a valid insurer invite issued for this email address.' });
+      return;
+    }
+    if (accounts.has(email) || (accountType === 'sme' && invitation?.email === email)) {
+      respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
+      return;
+    }
+
+    const salt = randomBytes(16);
+    const key = await deriveKey(password, salt, 64);
+
+    // Recheck after hashing so simultaneous requests cannot use the same email or invite twice.
+    if (accounts.has(email) || (accountType === 'insurer' && !matchesInvite(email, inviteCode))) {
+      respond(response, 409, { error: 'This invitation or email address has already been used.' });
+      return;
+    }
+    const account = { email, role: accountType, salt, key };
+    if (accountType === 'insurer') {
+      account.organisation = invitation.organisation;
+      invitation = undefined;
+    }
+    accounts.set(email, account);
+    signIn(request, response, account, 201);
+  }
+
+  async function logIn(request, response, { email, password }) {
+    const account = accounts.get(email);
+    if (!account || !timingSafeEqual(account.key, await deriveKey(password, account.salt, 64))) {
+      respond(response, 401, { error: 'Email or password is incorrect.' });
+      return;
+    }
+    signIn(request, response, account, 200);
+  }
+
+  return async function handleAuth(request, response, path, origin) {
+    if (path === '/account/sme' || path === '/account/insurer') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const account = accountFor(request);
+      if (!account) {
+        response.writeHead(303, { Location: '/login.html', 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+      if (path !== `/account/${account.role}`) {
+        respond(response, 403, { error: 'This workspace is restricted to the other account type.' });
+        return;
+      }
+      let html = await readFile(views[account.role], 'utf8');
+      if (account.role === 'insurer') {
+        const name = account.organisation.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        html = html.replace('{{organisation}}', () => name);
+      }
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      response.end(request.method === 'HEAD' ? undefined : html);
+      return;
+    }
+
+    if (!['/api/auth/signup', '/api/auth/login', '/api/auth/logout'].includes(path)) {
+      respond(response, 404, { error: 'Page not found.' });
+      return;
+    }
+    if (request.method !== 'POST') {
+      respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+      return;
+    }
+    if (request.headers.origin !== origin) {
+      respond(response, 403, { error: 'Open this form from the local preview.' });
+      return;
+    }
+    if (path === '/api/auth/logout') {
+      sessions.delete(sessionToken(request));
+      respond(response, 200, { destination: '/login.html' }, { 'Set-Cookie': cookie('', 0) });
+      return;
+    }
+
+    if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+      respond(response, 415, { error: 'Expected a JSON request.' });
+      return;
+    }
+    const body = await readBody(request);
+    const login = credentials(body);
+    if (!login) {
+      respond(response, 400, { error: 'Enter a valid email and a password between 12 and 128 characters.' });
+      return;
+    }
+
+    if (path === '/api/auth/signup') await register(request, response, body, login);
+    else await logIn(request, response, login);
+  };
+}

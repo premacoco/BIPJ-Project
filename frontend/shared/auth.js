@@ -1,0 +1,41 @@
+(() => {
+  const form = document.querySelector('[data-account-form]');
+  if (!form) return;
+
+  const accountType = form.elements.namedItem('accountType');
+  if (accountType) {
+    const invite = form.querySelector('[data-insurer-invite]');
+    const code = form.elements.namedItem('inviteCode');
+    function updateInvite() {
+      const insurer = accountType.value === 'insurer';
+      invite.hidden = !insurer;
+      code.disabled = !insurer;
+      code.required = insurer;
+    }
+    accountType.addEventListener('change', updateInvite);
+    updateInvite();
+  }
+
+  const feedback = document.getElementById('account-feedback');
+  const submit = form.querySelector('button[type="submit"]');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    feedback.textContent = '';
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(form)))
+      });
+      if (response.status >= 500) throw new Error('Server error');
+      const result = await response.json();
+      if (response.ok) window.location.assign(result.destination);
+      else feedback.textContent = result.error;
+    } catch {
+      feedback.textContent = 'Open the project through the local preview server and try again.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+})();
