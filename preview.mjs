@@ -1,11 +1,35 @@
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { createAuth } from './backend/src/auth.js';
 
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { invite: { type: 'string' }, organisation: { type: 'string' } }
+});
 const host = '127.0.0.1';
-const port = Number(process.argv[2] ?? 8080);
+const port = Number(positionals[0] ?? 8080);
+if (positionals.length > 1 || !Number.isInteger(port) || port < 0 || port > 65535) {
+  throw new Error('Use node preview.mjs with an optional port number.');
+}
+
+const inviteEmail = values.invite?.trim();
+const inviteOrganisation = values.organisation?.trim();
+const issueInvite = values.invite !== undefined || values.organisation !== undefined;
+if (issueInvite && (!inviteEmail || !inviteOrganisation)) {
+  throw new Error('Pass both --invite with the recipient email and --organisation with the insurer name.');
+}
+const generatedCode = issueInvite ? randomBytes(24).toString('base64url') : undefined;
+const inviteSettings = issueInvite ? {
+  INSURER_INVITE_EMAIL: inviteEmail,
+  INSURER_INVITE_ORGANISATION: inviteOrganisation,
+  INSURER_INVITE_CODE: generatedCode
+} : process.env;
 const frontend = fileURLToPath(new URL('./frontend/', import.meta.url));
+const handleAuth = createAuth(inviteSettings);
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -16,16 +40,27 @@ const contentTypes = {
 };
 
 const server = createServer(async (request, response) => {
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    return;
-  }
-
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
   } catch {
     response.writeHead(400).end('Invalid request path.');
+    return;
+  }
+
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/account/')) {
+    try {
+      await handleAuth(request, response, pathname, `http://${host}:${server.address().port}`);
+    } catch (error) {
+      console.error('Account request failed:', error.message);
+      if (!response.headersSent) response.writeHead(500, { 'Cache-Control': 'no-store' });
+      response.end('Unable to complete the account request.');
+    }
+    return;
+  }
+
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
   }
 
@@ -54,4 +89,21 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, host, () => console.log(`Preview available at http://${host}:${server.address().port}/`));
+server.on('error', error => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${port} is already in use. Stop the previous preview with Ctrl+C in its terminal, then run this command again.`);
+  } else {
+    console.error(error.message);
+  }
+  process.exitCode = 1;
+});
+
+server.listen(port, host, () => {
+  console.log(`Preview available at http://${host}:${server.address().port}/`);
+  if (inviteSettings.INSURER_INVITE_EMAIL?.trim()) {
+    console.log(`Insurer invite ready for ${inviteSettings.INSURER_INVITE_EMAIL.trim()}`);
+    if (generatedCode) console.log(`Invite code: ${generatedCode}`);
+  } else {
+    console.log('Insurer signup requires an invite. To generate one, start the preview with --invite and --organisation.');
+  }
+});

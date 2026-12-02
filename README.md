@@ -12,7 +12,31 @@ node preview.mjs
 
 Open http://127.0.0.1:8080/ and choose **View demo**. The frontend has no build step or dependencies. The server gives every page the same origin so demo records carry across features. You can also open `frontend/index.html` directly to preview the landing page.
 
-The demo saves profile, policy, claim and review edits in browser storage when available. The demo stores no files. **Reset demo data** on the dashboard restores the sample records.
+The public demo saves profile, policy, claim and review edits in browser storage when available. The demo stores no files. **Reset demo data** on the dashboard restores the sample records.
+
+## Account access wireframe
+
+Choose **Get started** to create an SME account or redeem an insurer invite. Both roles use the same login page. The Node preview assigns the role, stores the session in a cookie and checks the role before serving either workspace. Both workspaces start empty. Account and session records last until the local preview stops. **View demo** opens the existing sample site separately.
+
+### Generate an insurer invite
+
+Stop any running preview with **Ctrl+C** in its terminal. From the project root, run this command in PowerShell to start the preview on port 8080 with a fresh invite.
+
+```powershell
+node preview.mjs --invite insurer@example.test --organisation "Your test organisation"
+```
+
+The `--invite` flag supplies the recipient's email and tells `preview.mjs` to generate the code automatically using `randomBytes(24).toString('base64url')`. The server keeps the code's hash with the email and insurer organisation in memory. Once the preview starts, PowerShell shows these lines with the generated code in place of the placeholder.
+
+```text
+Preview available at http://127.0.0.1:8080/
+Insurer invite ready for insurer@example.test
+Invite code: <generated code>
+```
+
+Open the printed URL, select **Get started → Insurer**, and enter the printed email and code. Each invite works once. After signup, use **Log in** to return to the account. Restarting the preview clears the wireframe accounts and generates a fresh code when you use the same command. Use fictional credentials throughout.
+
+If you started with `node preview.mjs`, rerun it with both flags above to generate an invite. If PowerShell says port 8080 is already in use, stop the previous preview in its terminal and rerun the command. The code prints after the server starts successfully.
 
 ## Feature ownership
 
@@ -38,6 +62,11 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - The Claims Centre prepares checklist items for each potentially relevant policy. Claim statuses are manually recorded in the demo.
 - Reviews & Alerts tracks business changes locally and links to the existing assessment pages. No reminders are sent.
 
-## Backend scaffold
+## PostgreSQL integration plan
 
-The backend directories are reserved for a later Node.js and Express API using PostgreSQL via `pg`. The server, database connection, routes and migrations are placeholders. The frontend runs independently. `backend/.env.example` shows the expected configuration keys for later.
+The preview's auth handler lives in `backend/src/auth.js`. For the persistent app, connect the Express API to PostgreSQL with `pg` and add versioned SQL migrations under `backend/db/migrations/`.
+
+- Store account emails and password hashes in `users`, and SME and insurer records in `organisations`. A `memberships` row ties a user to an organisation and an approved role.
+- Store each insurer invite's hash, intended email, organisation, expiry and redemption time in `insurer_invites`. Redeem the invite and create the membership in one transaction. Issue invites through an authorised contact at a verified insurer.
+- Store production sessions server-side and use HTTPS cookies. The API should read the session and check the membership on each protected request.
+- When claims are added, use `claims` and `claim_shares` to record which SME owns a claim and which insurer can see it. Scope each query to the signed-in organisation.

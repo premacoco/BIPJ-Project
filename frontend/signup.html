@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Get started | SME Shield AI</title>
   <link rel="stylesheet" href="./shared/styles.css">
-  <script src="./shared/demo-data.js" defer></script>
-  <script src="./shared/app-shell.js" defer></script>
-  <script src="./shared/main.js" defer></script>
+  <script src="./shared/auth.js" defer></script>
 </head>
 <body class="public-page">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -24,10 +22,26 @@
   <main id="main-content" tabindex="-1">
     <section class="access-wrap">
       <div class="panel access-panel">
-        <span class="badge">Demo access</span>
-        <h1>Get started</h1>
-        <p>Set up a sample business profile to explore the assessments, policy records and review tools.</p>
-        <div class="actions"><a class="button" href="./business-profile.html">Set up business profile</a></div>
+        <h1>Create an account</h1>
+        <p>Choose the workspace you need. Use fictional details for this local wireframe.</p>
+        <form method="post" action="/api/auth/signup" data-account-form>
+          <label>Account type
+            <select name="accountType" required>
+              <option value="">Select account type</option>
+              <option value="sme">SME</option>
+              <option value="insurer">Insurer</option>
+            </select>
+          </label>
+          <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+          <label>Password (at least 12 characters)<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+          <div data-insurer-invite hidden>
+            <label>Insurer invite code<input name="inviteCode" maxlength="256" aria-describedby="invite-help" disabled></label>
+            <p id="invite-help">Enter the one-time code issued for your email address.</p>
+          </div>
+          <p id="account-feedback" class="feedback" role="status"></p>
+          <button type="submit">Create account</button>
+        </form>
+        <p><a href="./login.html">Already have an account? Log in</a></p>
       </div>
     </section>
   </main>

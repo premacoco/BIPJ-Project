@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SME workspace | SME Shield AI</title>
+  <link rel="stylesheet" href="/shared/styles.css">
+  <script src="/shared/auth.js" defer></script>
+</head>
+<body class="public-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="public-header">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+    <form method="post" action="/api/auth/logout" data-account-form>
+      <button type="submit" class="secondary">Log out</button>
+    </form>
+  </header>
+  <main class="access-wrap" id="main-content" tabindex="-1">
+    <section class="panel access-panel">
+      <h1>SME workspace</h1>
+      <p>Prepare and manage your organisation’s insurance and claims.</p>
+      <p class="empty-state">Policies and claims will appear here when the workspace is connected to the database.</p>
+      <p id="account-feedback" class="feedback" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
