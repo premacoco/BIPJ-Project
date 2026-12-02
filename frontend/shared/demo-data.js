@@ -17,6 +17,33 @@ window.ShieldDemoData = (() => {
     'vendor-outage': 80000
   };
 
+  const insuranceOptions = [
+    {
+      id: 'digital-operations',
+      name: 'Digital operations',
+      providers: 'Summit Digital (Demo)',
+      premium: 680,
+      covers: [['Cyber', 'Incident response and data recovery', 50000]],
+      exclusions: 'Known incidents and outages limited to third-party platforms.'
+    },
+    {
+      id: 'stock-shipments',
+      name: 'Stock and shipments',
+      providers: 'Harbour Assurance and Strait Mutual (Demo)',
+      premium: 1050,
+      covers: [['Assets', 'Stock and contents', 100000], ['Supply chain', 'Goods in transit', 50000]],
+      exclusions: 'Routine wear, packaging faults and loss caused solely by shipment delays.'
+    },
+    {
+      id: 'continuity-bundle',
+      name: 'Continuity bundle',
+      providers: 'Summit Digital and Harbour Assurance (Demo)',
+      premium: 1680,
+      covers: [['Cyber', 'Incident response', 100000], ['Assets', 'Equipment and contents', 200000], ['Supply chain', 'Named supplier interruption', 75000]],
+      exclusions: 'Unlisted suppliers and equipment that fails through routine wear.'
+    }
+  ];
+
   function create() {
     return {
       profile: {
@@ -30,11 +57,12 @@ window.ShieldDemoData = (() => {
       bcp: null,
       xray: null,
       gaps: [],
+      bundle: [],
       claims: [],
       changes: [],
       reminder: { cadence: 'Quarterly', date: dateFromToday(30) }
     };
   }
 
-  return { create, dateFromToday, categories, gapEstimates };
+  return { create, dateFromToday, categories, gapEstimates, insuranceOptions };
 })();

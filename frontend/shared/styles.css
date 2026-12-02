@@ -48,6 +48,7 @@
     font-weight: 700; line-height: 1.35; text-decoration: none; text-align: center;
   }
   .button:hover, button:hover { color: #fff; background: var(--accent-hover); }
+  button:disabled, .button[aria-disabled="true"] { opacity: 0.52; cursor: not-allowed; pointer-events: none; }
   .secondary { color: var(--accent); background: var(--surface); border-color: #b6cecb; }
   .secondary:hover { color: var(--accent-hover); background: var(--tint); }
   .text-button { background: transparent; color: var(--accent); border: 0; padding-inline: 0.35rem; }

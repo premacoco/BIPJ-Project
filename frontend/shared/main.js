@@ -11,6 +11,7 @@ window.Shield = (() => {
   } catch {
     storageAvailable = false;
   }
+  if (!Array.isArray(state.bundle)) state.bundle = [];
 
   function save() {
     try {
