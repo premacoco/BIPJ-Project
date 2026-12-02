@@ -57,7 +57,7 @@
           <p class="gap-exposure">Estimated amount not covered: <strong>${Shield.money(Shield.gapExposure(gap).uncovered)}</strong> (illustrative)</p>
           <p><strong>${gap.category}</strong> · ${gap.evidence}</p>
         </article>`).join('')}</div>
-      <a href="../insurance-management/policies.html#gap-list">Review findings in My policies &amp; gaps</a>`;
+      <a href="../policies-gaps/policies.html#gap-list">Review findings in My policies &amp; gaps</a>`;
   }
 
   if (Shield.state.xray) scenarioInput.value = Shield.state.xray.scenario;

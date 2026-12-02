@@ -24,7 +24,11 @@ The demo saves profile, policy, claim and review edits in browser storage when a
 | Favian · H3 | `frontend/features/insurance-management/` | `backend/src/features/insurance-management/` |
 | Chris · H1 | `frontend/features/reviews-alerts/` | `backend/src/features/reviews-alerts/` |
 
-Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder. The dashboard and business profile use page-specific scripts in `frontend/`.
+Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder. The business profile uses a page-specific script in `frontend/`.
+
+Favian's **Unified Insurance Management** feature contains **Overview** and **Claims Centre**, each with its own sidebar link. Open Claims Centre for one-time incident intake and insurer-specific draft checklists. The frontend files live together in `frontend/features/insurance-management/`.
+
+**My Policies & Gaps** has its own frontend folder in `frontend/features/policies-gaps/`.
 
 ## How the features connect
 

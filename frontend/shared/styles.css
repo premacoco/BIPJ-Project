@@ -52,13 +52,16 @@
   .secondary:hover { color: var(--accent-hover); background: var(--tint); }
   .text-button { background: transparent; color: var(--accent); border: 0; padding-inline: 0.35rem; }
   .text-button:hover { background: var(--tint); color: var(--accent-hover); }
-  .actions, .section-row, .reset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.7rem; }
+  .actions, .section-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.7rem; }
   .section-row { justify-content: space-between; }
   .panel {
     padding: clamp(1rem, 2.5vw, 1.6rem); background: var(--surface); border: 1px solid var(--line);
     border-radius: var(--radius); min-width: 0;
   }
   .panel > * + *, .stack > * + * { margin-top: 1rem; }
+  .managed-record { border: 1px solid var(--line); border-radius: 0.55rem; padding: 0.9rem; }
+  .managed-record > * + *, .managed-record details[open] > ul { margin-top: 0.65rem; }
+  .managed-record summary { color: var(--accent); font-weight: 650; cursor: pointer; }
   .empty-state {
     padding: 0.85rem 1rem; background: var(--canvas); border-radius: 0.55rem;
     border: 1px solid var(--line);
@@ -69,7 +72,7 @@
   }
   .badge.warning { background: #fff0d6; color: #73430e; }
   .badge.neutral { background: #edf1f5; color: #354f61; }
-  .two-columns, .form-grid, .option-grid, .metrics { display: grid; gap: 1rem; }
+  .two-columns, .form-grid, .option-grid { display: grid; gap: 1rem; }
   .two-columns, .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .two-columns { align-items: start; }
   .option-grid { grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
@@ -204,12 +207,6 @@
     border: 1px solid #bdded5; border-radius: 0.5rem; font-size: 0.94rem;
   }
   .page-header p { margin-top: 0.45rem; }
-  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .metric { border-bottom: 3px solid #a6ccbf; }
-  .metric dt { font-weight: 700; color: var(--muted); }
-  .metric dd { color: var(--accent); font-size: 1.95rem; font-weight: 800; margin-top: 0.2rem; line-height: 1.25; }
-  .metric .metric-detail { color: var(--muted); font-size: 0.92rem; font-weight: 650; }
-  .metric a { font-size: 0.875rem; }
   .gap-exposure { color: var(--ink); }
   .gap-chart {
     padding: 1rem; background: var(--canvas); border: 1px solid var(--line);
@@ -238,7 +235,6 @@
   .gap-chart-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .gap-chart-value span { color: var(--muted); font-size: 0.875rem; }
 
-  @media (max-width: 1080px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 840px) {
     .sidebar { display: none; inset: 4rem 0 auto 0; width: 100%; max-height: calc(100dvh - 4rem); box-shadow: var(--shadow); }
     .nav-open .sidebar { display: flex; }

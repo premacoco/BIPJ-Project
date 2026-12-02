@@ -1,0 +1,15 @@
+@layer components {
+  .reset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.7rem; }
+  .metrics { display: grid; gap: 1rem; }
+}
+
+@layer pages {
+  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .metric { border-bottom: 3px solid #a6ccbf; }
+  .metric dt { font-weight: 700; color: var(--muted); }
+  .metric dd { color: var(--accent); font-size: 1.95rem; font-weight: 800; margin-top: 0.2rem; line-height: 1.25; }
+  .metric .metric-detail { color: var(--muted); font-size: 0.92rem; font-weight: 650; }
+  .metric a { font-size: 0.875rem; }
+
+  @media (max-width: 1080px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}

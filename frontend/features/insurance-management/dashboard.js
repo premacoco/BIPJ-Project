@@ -5,7 +5,7 @@
     const { xray, bcp, gaps, policies, claims, reminder, changes } = Shield.state;
     const xrayPath = root + 'features/risk-xray/index.html';
     const assessmentPath = root + 'features/risk-assessment/index.html';
-    const policiesPath = root + 'features/insurance-management/policies.html';
+    const policiesPath = root + 'features/policies-gaps/policies.html';
     const due = renewals();
     const openGaps = gaps.filter(gap => gap.status !== 'Verified addressed');
     const uncoveredTotal = Shield.totalUncovered(gaps);

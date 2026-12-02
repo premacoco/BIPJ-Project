@@ -1,12 +1,12 @@
 window.ShieldShell = (() => {
   const navigation = [
-    ['dashboard', 'Overview', 'dashboard.html'],
+    ['dashboard', 'Overview', 'features/insurance-management/dashboard.html'],
+    ['claims', 'Claims centre', 'features/insurance-management/claims.html'],
     ['profile', 'Business profile', 'business-profile.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],
-    ['policies', 'My policies & gaps', 'features/insurance-management/policies.html'],
-    ['claims', 'Claims centre', 'features/insurance-management/claims.html'],
+    ['policies', 'My policies & gaps', 'features/policies-gaps/policies.html'],
     ['reviews', 'Reviews & alerts', 'features/reviews-alerts/index.html']
   ];
 
@@ -15,11 +15,13 @@ window.ShieldShell = (() => {
     if (!shell) return;
 
     const active = navigation.find(([id]) => id === page);
+    const link = ([id, label, url]) =>
+      `<a href="${root}${url}"${id === page ? ' aria-current="page"' : ''}>${label}</a>`;
     shell.innerHTML = `
       <aside class="sidebar" id="workspace-nav" aria-label="Workspace navigation">
         <a class="brand" href="${root}index.html"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
         <nav aria-label="Workspace">
-          ${navigation.map(([id, label, url]) => `<a href="${root}${url}" ${id === page ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+          ${navigation.map(link).join('')}
         </nav>
         <a class="sidebar-footer" href="${root}index.html">Back to home</a>
       </aside>
