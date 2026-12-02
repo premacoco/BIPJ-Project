@@ -34,18 +34,28 @@
   }
 
   function renderResults() {
-    const { xray } = Shield.state;
+    const { xray, gaps } = Shield.state;
     if (!xray) {
       results.innerHTML = '<h2>Potential coverage gaps</h2><p class="empty-state">Run a sample assessment to see findings.</p>';
       return;
     }
 
+    const scenario = scenarios[xray.scenario];
+    const scenarioGaps = scenario.findings.map(([id, category, title, severity, evidence]) =>
+      gaps.find(gap => gap.id === id) ?? {
+        id, category, title, severity, evidence, status: 'Open', policyId: '',
+        uncoveredAmount: ShieldDemoData.gapEstimates[id] ?? 0
+      }
+    );
+
     results.innerHTML = `<h2>Potential coverage gaps</h2>
-      <p>${scenarios[xray.scenario].label} · ${Shield.date(xray.date)}</p>
-      <div class="stack">${scenarios[xray.scenario].findings.map(([, category, title, severity, evidence]) => `
+      <p>${scenario.label} · ${Shield.date(xray.date)}</p>
+      ${Shield.renderGapChart(scenarioGaps, { heading: 'Total coverage gap' })}
+      <div class="stack">${scenarioGaps.map(gap => `
         <article class="finding">
-          <div class="section-row"><h3>${title}</h3><span class="badge warning">${severity} priority</span></div>
-          <p><strong>${category}</strong> · ${evidence}</p>
+          <div class="section-row"><h3>${gap.title}</h3><span class="badge warning">${gap.severity} priority</span></div>
+          <p class="gap-exposure">Estimated amount not covered: <strong>${Shield.money(Shield.gapExposure(gap).uncovered)}</strong> (illustrative)</p>
+          <p><strong>${gap.category}</strong> · ${gap.evidence}</p>
         </article>`).join('')}</div>
       <a href="../insurance-management/policies.html#gap-list">Review findings in My policies &amp; gaps</a>`;
   }
@@ -64,9 +74,14 @@
     };
 
     for (const [id, category, title, severity, evidence] of scenario.findings) {
-      if (Shield.state.gaps.some(gap => gap.id === id)) continue;
+      const uncoveredAmount = ShieldDemoData.gapEstimates[id] ?? 0;
+      const existing = Shield.state.gaps.find(gap => gap.id === id);
+      if (existing) {
+        if (existing.uncoveredAmount === undefined) existing.uncoveredAmount = uncoveredAmount;
+        continue;
+      }
       Shield.state.gaps.push({
-        id, category, title, severity, evidence, source: scenario.label, status: 'Open',
+        id, category, title, severity, evidence, uncoveredAmount, source: scenario.label, status: 'Open',
         policyId: '', history: [{ date, message: 'Flagged by sample Risk X-Ray' }]
       });
     }

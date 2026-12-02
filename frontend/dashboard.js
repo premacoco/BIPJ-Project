@@ -8,16 +8,17 @@
     const policiesPath = root + 'features/insurance-management/policies.html';
     const due = renewals();
     const openGaps = gaps.filter(gap => gap.status !== 'Verified addressed');
+    const uncoveredTotal = Shield.totalUncovered(gaps);
     const openClaims = claims.filter(claim => claim.status !== 'Resolved');
     const today = ShieldDemoData.dateFromToday();
     const metrics = [
       ['Active policy records', policies.filter(policy => policy.renewal >= today).length, policiesPath],
-      ['Open potential gaps', xray ? openGaps.length : 'Pending', xray ? policiesPath : xrayPath],
+      ['Open potential gaps', xray ? openGaps.length : 'Pending', xray ? policiesPath : xrayPath, xray ? `${Shield.money(uncoveredTotal)} est. not covered` : ''],
       ['Renewals to review', due.length, root + 'features/reviews-alerts/index.html'],
       ['Draft or open claims', openClaims.length, root + 'features/insurance-management/claims.html']
     ];
-    document.getElementById('metrics').innerHTML = metrics.map(([label, value, href]) =>
-      `<dl class="panel metric"><dt>${label}</dt><dd>${value}</dd><dd><a href="${href}">View details<span class="sr-only"> for ${label.toLowerCase()}</span></a></dd></dl>`
+    document.getElementById('metrics').innerHTML = metrics.map(([label, value, href, detail = '']) =>
+      `<dl class="panel metric"><dt>${label}</dt><dd>${value}</dd>${detail ? `<dd class="metric-detail">${detail}</dd>` : ''}<dd><a href="${href}">View details<span class="sr-only"> for ${label.toLowerCase()}</span></a></dd></dl>`
     ).join('');
 
     const reassessmentDue = changes.some(change => change.major && !xray?.reviewedChanges?.includes(change.id));
@@ -33,10 +34,15 @@
     document.getElementById('dashboard-alerts').innerHTML =
       `<ul class="plain-list">${alerts.map(alert => `<li>${alert}</li>`).join('')}</ul>`;
 
-    document.getElementById('coverage').innerHTML = `<ul class="plain-list">${ShieldDemoData.categories.map(category => {
-      const count = policies.filter(policy => policy.category === category).length;
-      return `<li class="section-row"><strong>${category}</strong><span class="badge neutral">${count} ${count === 1 ? 'policy record' : 'policy records'}</span></li>`;
-    }).join('')}</ul>`;
+    document.getElementById('coverage').innerHTML = `<div class="stack">
+      <ul class="plain-list">${ShieldDemoData.categories.map(category => {
+        const count = policies.filter(policy => policy.category === category).length;
+        return `<li class="section-row"><strong>${category}</strong><span class="badge neutral">${count} ${count === 1 ? 'policy record' : 'policy records'}</span></li>`;
+      }).join('')}</ul>
+      ${xray || gaps.length
+        ? Shield.renderGapChart(gaps, { heading: 'Total coverage gap' })
+        : '<p class="empty-state">Run a sample Risk X-Ray to see the total coverage gap and breakdown by area.</p>'}
+    </div>`;
     document.querySelector('[data-organisation]').textContent = Shield.state.profile.name;
   }
 

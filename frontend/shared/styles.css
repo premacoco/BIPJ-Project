@@ -208,7 +208,35 @@
   .metric { border-bottom: 3px solid #a6ccbf; }
   .metric dt { font-weight: 700; color: var(--muted); }
   .metric dd { color: var(--accent); font-size: 1.95rem; font-weight: 800; margin-top: 0.2rem; line-height: 1.25; }
+  .metric .metric-detail { color: var(--muted); font-size: 0.92rem; font-weight: 650; }
   .metric a { font-size: 0.875rem; }
+  .gap-exposure { color: var(--ink); }
+  .gap-chart {
+    padding: 1rem; background: var(--canvas); border: 1px solid var(--line);
+    border-radius: 0.7rem; display: grid; gap: 0.85rem;
+  }
+  .gap-chart-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.4rem 1rem; }
+  .gap-chart-label { font-size: 0.875rem; font-weight: 700; color: var(--muted); }
+  .gap-chart-total { font-size: 1.75rem; font-weight: 800; color: var(--ink); line-height: 1.15; }
+  .gap-chart-meta { font-size: 0.9rem; color: var(--muted); }
+  .gap-stack-bar {
+    display: flex; height: 0.85rem; border-radius: 999px; overflow: hidden;
+    background: #dfe9ec; gap: 2px;
+  }
+  .gap-stack-segment { display: block; height: 100%; min-width: 0.35rem; }
+  .gap-stack-empty { width: 100%; height: 100%; background: #dfe9ec; }
+  .gap-chart-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+  .gap-chart-row {
+    display: grid; grid-template-columns: minmax(9.5rem, 1.1fr) minmax(6rem, 2fr) auto;
+    align-items: center; gap: 0.75rem;
+  }
+  .gap-chart-area { display: flex; align-items: center; gap: 0.5rem; }
+  .gap-swatch { width: 0.75rem; height: 0.75rem; border-radius: 0.2rem; flex: none; }
+  .gap-chart-count { color: var(--muted); font-size: 0.875rem; }
+  .gap-bar-track { height: 0.65rem; border-radius: 999px; background: #dfe9ec; overflow: hidden; }
+  .gap-bar-fill { height: 100%; border-radius: 999px; }
+  .gap-chart-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gap-chart-value span { color: var(--muted); font-size: 0.875rem; }
 
   @media (max-width: 1080px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 840px) {
@@ -223,6 +251,8 @@
   @media (max-width: 690px) {
     .public-header, .about { align-items: flex-start; flex-direction: column; }
     .public-grid, .feature-links { grid-template-columns: 1fr; }
+    .gap-chart-row { grid-template-columns: 1fr auto; }
+    .gap-bar-track { grid-column: 1 / -1; }
     .topbar-title { display: none; }
     .organisation { max-width: initial; }
   }

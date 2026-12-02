@@ -33,7 +33,12 @@
       (!category || option.covers.some(([risk]) => risk === category)) &&
       (budget === '' || option.premium <= Number(budget))
     );
-    Shield.notify('options-note', `${matches.length} fictional ${matches.length === 1 ? 'option' : 'options'} shown`);
+    const relevantGaps = Shield.state.gaps.filter(gap => !category || gap.category === category);
+    const uncovered = Shield.totalUncovered(relevantGaps);
+    const gapNote = uncovered > 0
+      ? ` · Estimated uncovered gap amount${category ? ` (${category})` : ''}: ${Shield.money(uncovered)}`
+      : '';
+    Shield.notify('options-note', `${matches.length} fictional ${matches.length === 1 ? 'option' : 'options'} shown${gapNote}`);
     list.innerHTML = matches.length ? matches.map(option => `
       <article class="panel option">
         <h2>${option.name}</h2>

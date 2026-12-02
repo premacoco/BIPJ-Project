@@ -9,6 +9,14 @@ window.ShieldDemoData = (() => {
 
   const categories = ['Cyber', 'Supply chain', 'Assets'];
 
+  const gapEstimates = {
+    'cyber-recovery': 50000,
+    'cargo-delay': 35000,
+    'equipment-breakdown': 120000,
+    'supplier-interruption': 75000,
+    'vendor-outage': 80000
+  };
+
   function create() {
     return {
       profile: {
@@ -28,5 +36,5 @@ window.ShieldDemoData = (() => {
     };
   }
 
-  return { create, dateFromToday, categories };
+  return { create, dateFromToday, categories, gapEstimates };
 })();

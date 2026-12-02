@@ -26,13 +26,28 @@
       </div>` : '<p class="empty-state">No policy records yet. Add a fictional policy below.</p>';
   }
 
+  function formatGapExposure(gap) {
+    const { estimated, uncovered, policy } = Shield.gapExposure(gap);
+    if (!policy) {
+      return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (illustrative)`;
+    }
+    if (uncovered === 0) {
+      return `Estimated amount not covered: <strong>${money(0)}</strong> (initial ${money(estimated)} exposure addressed by ${escape(policy.name)}, limit ${money(policy.limit)})`;
+    }
+    return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (of ${money(estimated)} initial exposure; ${escape(policy.name)} limit is ${money(policy.limit)})`;
+  }
+
   function renderGaps() {
     const { gaps, policies } = Shield.state;
-    gapList.innerHTML = gaps.length ? `<div class="stack">${gaps.map(gap => {
+    gapList.innerHTML = gaps.length ? `
+      <div class="stack">
+        <div id="gap-summary">${Shield.renderGapChart(gaps)}</div>
+        ${gaps.map(gap => {
       const matching = policies.filter(policy => policy.category === gap.category);
       return `<article class="managed-record">
         <div class="section-row"><h3>${escape(gap.title)}</h3><span class="badge ${gap.status === 'Verified addressed' ? '' : 'warning'}">${escape(gap.status)}</span></div>
         <p><strong>${escape(gap.category)}</strong> · ${escape(gap.severity)} priority · ${escape(gap.source)}</p>
+        <p class="gap-exposure" data-gap-exposure>${formatGapExposure(gap)}</p>
         <p>${escape(gap.evidence)}</p>
         <a href="../insurance-options/index.html?category=${encodeURIComponent(gap.category)}">See options for ${escape(gap.category.toLowerCase())}</a>
         <form data-gap="${escape(gap.id)}" aria-label="Update ${escape(gap.title)}">
@@ -157,6 +172,8 @@
     const badge = record.querySelector('.badge');
     badge.textContent = status;
     badge.classList.toggle('warning', !gap.policyId);
+    record.querySelector('[data-gap-exposure]').innerHTML = formatGapExposure(gap);
+    document.getElementById('gap-summary').innerHTML = Shield.renderGapChart(Shield.state.gaps);
     statusForm.elements.namedItem('policyId').value = gap.policyId;
     statusForm.elements.namedItem('verified').checked = false;
     const entry = document.createElement('li');
