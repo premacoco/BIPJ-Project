@@ -59,7 +59,8 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - Risk & BCP Assessment uses the business profile's industry to choose preparedness questions.
 - Risk X-Ray records simulated findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
-- The Claims Centre prepares checklist items for each potentially relevant policy. Claim statuses are manually recorded in the demo.
+- Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
+- The Claims Centre prepares checklist items for each potentially relevant policy. Each claim has a Documents list that records file names and types in the browser. Claim statuses and checklist completion are manually recorded in the demo.
 - Reviews & Alerts tracks business changes locally and links to the existing assessment pages. No reminders are sent.
 
 ## PostgreSQL integration plan

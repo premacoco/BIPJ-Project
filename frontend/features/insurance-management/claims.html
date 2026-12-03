@@ -9,6 +9,7 @@
   <script src="../../shared/demo-data.js" defer></script>
   <script src="../../shared/app-shell.js" defer></script>
   <script src="../../shared/main.js" defer></script>
+  <script src="./claim-records.js" defer></script>
   <script src="./claims.js" defer></script>
 </head>
 <body class="workspace" data-page="claims" data-root="../../">
@@ -33,7 +34,20 @@
         <p class="feedback" id="incident-feedback" role="status"></p>
       </form>
     </section>
-    <section class="panel"><h2>Claim drafts and records</h2><p>Check the policy terms with the insurer. Status updates are entered manually in this demo.</p><div id="claim-list"></div></section>
+    <section class="panel" id="claims-records">
+      <div class="section-row">
+        <h2>Claim drafts and records</h2>
+        <label>Show claims<select id="claim-filter">
+          <option value="all">All claims</option>
+          <option value="draft">Draft claims</option>
+          <option value="open">Open claims</option>
+          <option value="resolved">Resolved claims</option>
+        </select></label>
+      </div>
+      <p>Check the policy terms with the insurer. Status updates are entered manually in this demo.</p>
+      <p class="feedback" id="claim-list-feedback" role="status"></p>
+      <div id="claim-list"></div>
+    </section>
   </main>
 </body>
 </html>

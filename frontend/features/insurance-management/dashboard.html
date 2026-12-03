@@ -9,6 +9,7 @@
   <script src="../../shared/demo-data.js" defer></script>
   <script src="../../shared/app-shell.js" defer></script>
   <script src="../../shared/main.js" defer></script>
+  <script src="./claim-records.js" defer></script>
   <script src="./dashboard.js" defer></script>
 </head>
 <body class="workspace" data-page="dashboard" data-root="../../">
@@ -25,11 +26,14 @@
       <a class="button" href="./claims.html#incident-form">Report an incident</a>
     </header>
     <div id="metrics" class="metrics" aria-label="Workspace summary"></div>
+    <section class="panel" aria-labelledby="claims-actions-title">
+      <div class="section-row"><h2 id="claims-actions-title">Claims actions</h2><a href="./claims.html#claims-records">Open Claims Centre</a></div>
+      <div id="claim-actions"></div>
+    </section>
     <div class="two-columns">
       <section class="panel" aria-labelledby="next-title"><h2 id="next-title">Suggested next step</h2><div id="next-step"></div></section>
       <section class="panel" aria-labelledby="alerts-title"><h2 id="alerts-title">Upcoming alerts</h2><div id="dashboard-alerts"></div><a href="../reviews-alerts/index.html">Open reviews &amp; alerts</a></section>
     </div>
-    <section class="panel" aria-labelledby="coverage-title"><h2 id="coverage-title">Policy coverage overview</h2><div id="coverage"></div><a href="../policies-gaps/policies.html">View policies &amp; gaps</a></section>
     <div class="reset-row"><button type="button" id="reset-demo" class="secondary">Reset demo data</button><span id="reset-feedback" role="status"></span></div>
   </main>
 </body>
