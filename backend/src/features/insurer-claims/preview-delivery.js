@@ -4,6 +4,14 @@ function insurerKey(name) {
 }
 
 const text = (value, maxLength) => typeof value === 'string' && value.length <= maxLength;
+const defaultReview = () => ({ status: 'New', activity: [], requests: [] });
+const transitions = {
+  New: ['In review'],
+  'In review': ['Documents requested', 'Review complete'],
+  'Documents requested': ['Documents requested'],
+  'Documents received': ['In review', 'Documents requested'],
+  'Review complete': []
+};
 
 function ticketFrom(value) {
   if (!value || !text(value.id, 160) || !text(value.number, 40) || !text(value.insurer, 160) ||
@@ -23,14 +31,23 @@ function ticketFrom(value) {
 export function createPreviewDelivery() {
   const snapshots = new Map();
 
+  function updates(source) {
+    return (snapshots.get(source) ?? []).map(({ id, review }) => ({ id, review }));
+  }
+
   function publish(body) {
     if (typeof body?.source !== 'string' || !/^[a-z0-9-]{12,64}$/i.test(body.source) ||
-        !Array.isArray(body.tickets)) return false;
+        !Array.isArray(body.tickets)) return null;
     const tickets = body.tickets.map(ticketFrom);
-    if (tickets.some(ticket => ticket === null)) return false;
-    if (tickets.length) snapshots.set(body.source, tickets);
+    if (tickets.some(ticket => ticket === null) || new Set(tickets.map(ticket => ticket.id)).size !== tickets.length) return null;
+    const previous = new Map((snapshots.get(body.source) ?? []).map(ticket => [ticket.id, ticket]));
+    if (tickets.length) snapshots.set(body.source, tickets.map(ticket => {
+      const saved = previous.get(ticket.id);
+      const review = saved && insurerKey(saved.insurer) === insurerKey(ticket.insurer) ? saved.review : defaultReview();
+      return { ...ticket, review };
+    }));
     else snapshots.delete(body.source);
-    return true;
+    return updates(body.source);
   }
 
   function forInsurer(organisation) {
@@ -38,5 +55,48 @@ export function createPreviewDelivery() {
     return [...snapshots.values()].flat().filter(ticket => insurerKey(ticket.insurer) === key);
   }
 
-  return { publish, forInsurer };
+  function recordReview(organisation, body) {
+    const ticket = forInsurer(organisation).find(ticket => ticket.id === body?.id);
+    if (!ticket) return { status: 404, error: 'Ticket unavailable.' };
+    const { review } = ticket;
+    const status = body.status;
+    if (!transitions[review.status].includes(status)) {
+      return { status: 409, error: 'The review has changed. Refresh the ticket before continuing.' };
+    }
+
+    let message;
+    const date = new Date().toISOString().slice(0, 10);
+    if (status === 'Documents requested') {
+      const name = typeof body.document === 'string' ? body.document.trim() : '';
+      if (!name || name.length > 200) return { status: 400, error: 'Enter the name of the document you need.' };
+      review.requests.push({ id: String(review.requests.length + 1), name });
+      message = `Document requested · ${name}`;
+    } else {
+      message = status === 'In review'
+        ? (review.status === 'New' ? 'Review started' : 'Review resumed')
+        : 'Review completed';
+    }
+    review.status = status;
+    review.activity.push({ message, date });
+    return { status: 200, message, ticket };
+  }
+
+  function recordResponse(body) {
+    const ticket = (snapshots.get(body?.source) ?? []).find(ticket => ticket.id === body?.id);
+    const request = ticket?.review.requests.find(request => request.id === body.requestId);
+    if (!request) return { status: 404, error: 'Document request unavailable.' };
+    if (request.response) return { status: 409, error: 'A document is already recorded for this request.' };
+    const document = body.document;
+    if (!text(document?.name, 255) || !document.name.trim() || !text(document.type, 200)) {
+      return { status: 400, error: 'Choose a recorded document to share.' };
+    }
+
+    request.response = { name: document.name, type: document.type };
+    const { review } = ticket;
+    if (review.requests.every(item => item.response)) review.status = 'Documents received';
+    review.activity.push({ message: `Document received · ${document.name}`, date: new Date().toISOString().slice(0, 10) });
+    return { status: 200, updates: updates(body.source) };
+  }
+
+  return { publish, forInsurer, updates, recordReview, recordResponse };
 }

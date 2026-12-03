@@ -8,5 +8,9 @@
 .claim-submission fieldset { min-width: 0; }
 .claim-submission legend { padding-inline: 0.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .claim-submission h5 { margin: 0; font-size: 1rem; }
+.claim-requests { margin-block-start: 1rem; }
+.claim-requests h6 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.claim-request { padding: 0.7rem 0; border-block-start: 1px solid var(--line); }
+.claim-request form { margin-block-start: 0.4rem; }
 .remove-claim { color: #9b2828; border-color: #eabebe; }
 .remove-claim:hover { color: #7d2020; background: #fff0f0; }

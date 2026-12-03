@@ -9,9 +9,16 @@ window.ClaimRecords = (() => {
   }, state.nextClaimNumber ?? 1);
 
   function group(claim) {
+    if (claim.tickets?.length) {
+      return claim.tickets.every(ticket => ticket.review?.status === 'Review complete') ? 'resolved' : 'open';
+    }
     if (claim.status === 'Draft') return 'draft';
     if (claim.status === 'Resolved') return 'resolved';
     return 'open';
+  }
+
+  function statusLabel(status) {
+    return status === 'Documents needed' ? 'Missing checklist items' : status;
   }
 
   function reference(claim) {
@@ -36,6 +43,19 @@ window.ClaimRecords = (() => {
   }
 
   function nextAction(claim) {
+    if (claim.tickets?.length) {
+      for (const ticket of claim.tickets) {
+        const request = ticket.review?.requests.find(item => !item.response);
+        if (request) {
+          return {
+            label: `${ticket.insurer} requested ${request.name}`,
+            target: `ticket-${ticket.number}`,
+            link: 'Open ticket'
+          };
+        }
+      }
+      return null;
+    }
     if (claim.status === 'Ready to submit') {
       return { label: 'Confirm the insurers and documents for this claim', target: `${anchor(claim)}-submission`, link: 'Review & submit' };
     }
@@ -51,5 +71,5 @@ window.ClaimRecords = (() => {
     return { label, target: anchor(claim), link: 'Review claim' };
   }
 
-  return { statuses, group, reference, anchor, recipients, nextAction };
+  return { statuses, group, statusLabel, reference, anchor, recipients, nextAction };
 })();

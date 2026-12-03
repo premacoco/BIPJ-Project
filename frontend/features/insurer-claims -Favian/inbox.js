@@ -1,6 +1,6 @@
 (() => {
   const { escape, date, notify } = Shield;
-  const { load, refreshDelivered, saveReview, url } = InsurerTickets;
+  const { load, refreshDelivered, markRead, updateReview, url } = InsurerTickets;
   const ticketId = new URLSearchParams(window.location.search).get('ticket');
   const inbox = document.getElementById('insurer-inbox');
   const filter = document.getElementById('insurer-filter');
@@ -8,12 +8,9 @@
   const notifications = document.getElementById('insurer-notifications');
   const notificationMenu = notifications.closest('details');
   const unreadBadge = document.getElementById('insurer-unread');
-  const statusStyles = { New: 'new', 'In review': 'review', 'Documents requested': 'documents', 'Review complete': 'complete' };
-  const reviewTransitions = {
-    New: ['In review'],
-    'In review': ['Documents requested', 'Review complete'],
-    'Documents requested': ['In review', 'Documents requested'],
-    'Review complete': []
+  const statusStyles = {
+    New: 'new', 'In review': 'review', 'Documents requested': 'documents',
+    'Documents received': 'review', 'Review complete': 'complete'
   };
 
   function statusBadge(status) {
@@ -65,9 +62,11 @@
         <label>Document needed<input name="document" required maxlength="200" placeholder="e.g. Repair quotation"></label>
         <button>Request document</button>
       </form>
-      ${status === 'Documents requested'
+      ${status === 'Documents received'
         ? '<button type="button" class="secondary" data-review-status="In review">Resume review</button>'
-        : '<button type="button" class="secondary" data-review-status="Review complete">Complete review</button>'}`;
+        : status === 'In review'
+          ? '<button type="button" class="secondary" data-review-status="Review complete">Complete review</button>'
+          : '<p>Waiting for the SME to respond to the outstanding requests.</p>'}`;
   }
 
   function renderDetail(ticket) {
@@ -75,7 +74,7 @@
       detail.innerHTML = '<a href="/account/insurer">Back to claims inbox</a><h1>Ticket unavailable</h1><p>Choose a ticket from your organisation’s inbox.</p>';
       return;
     }
-    const { status, activity } = ticket.review;
+    const { status, activity, requests } = ticket.review;
     document.title = `${ticket.number} | Claims inbox | SME Shield AI`;
     detail.innerHTML = `
       <a href="/account/insurer">Back to claims inbox</a>
@@ -101,6 +100,15 @@
               <li><strong>${escape(document.name)}</strong><p>${escape(document.type)}</p></li>`).join('')}</ul>`
               : '<p class="empty-state">No documents were included with this ticket.</p>'}
           </section>
+          ${requests.length ? `<section class="panel">
+            <h2>Document requests</h2>
+            <ul class="plain-list">${requests.map(request => `<li>
+              <strong>${escape(request.name)}</strong>
+              <p>${request.response
+                ? `Received ${escape(request.response.name)} · ${escape(request.response.type)}`
+                : 'Waiting for response'}</p>
+            </li>`).join('')}</ul>
+          </section>` : ''}
         </div>
         <div class="stack">
           <section class="panel">
@@ -125,32 +133,23 @@
     else if (!keepDetail) renderDetail(tickets.find(ticket => ticket.id === ticketId));
   }
 
-  function record(status, documentName) {
+  let recording = false;
+  async function record(status, documentName) {
+    if (recording) return;
     const ticket = load().find(ticket => ticket.id === ticketId);
     if (!ticket) {
       render();
       return;
     }
-    if (!reviewTransitions[ticket.review.status].includes(status)) {
-      render();
-      notify('review-feedback', 'The ticket has changed. Check its current status before continuing.');
-      return;
-    }
-    const messages = {
-      'In review': ticket.review.status === 'New' ? 'Review started' : 'Review resumed',
-      'Documents requested': `Document requested · ${documentName}`,
-      'Review complete': 'Review completed'
-    };
-    const message = messages[status];
-    const review = {
-      status, read: true,
-      activity: [...ticket.review.activity, { message, date: ShieldDemoData.dateFromToday() }]
-    };
-    if (saveReview(ticket, review)) {
+    recording = true;
+    try {
+      const message = await updateReview(ticket, status, documentName);
       render();
       notify('review-feedback', message);
-    } else {
-      notify('review-feedback', 'Could not save this update in the browser.');
+    } catch (error) {
+      notify('review-feedback', error.message);
+    } finally {
+      recording = false;
     }
   }
 
@@ -179,7 +178,7 @@
   function markOpenTicketRead() {
     if (!ticketId) return;
     const ticket = load().find(item => item.id === ticketId);
-    if (ticket && !ticket.review.read) saveReview(ticket, { ...ticket.review, read: true });
+    if (ticket && !ticket.review.read) markRead(ticket);
   }
 
   ShieldShell.bindNavigation(document.querySelector('[data-insurer-shell]'));

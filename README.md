@@ -42,7 +42,7 @@ If you started with `node preview.mjs`, rerun it with both flags above to genera
 
 Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Redeem the insurer invite or log in to open **Claims inbox**. In the inbox, open the new ticket using its number or the notification bell, start the review, then record a document request.
 
-The preview server accepts sample ticket submissions from Claims Centre and delivers them to the matching insurer organisation, including in a separate browser on the same preview address. The delivery queue lasts until the preview stops. When reopening Claims Centre after a restart, it republishes the tickets saved in that SME browser. Review activity stays in the insurer's browser.
+The preview server delivers sample tickets and review updates between browsers on the same preview address. Claims Centre shows each submitted ticket's status as set by its insurer. When an insurer requests a document, record a sample file in Claims Centre and share it on that ticket. The preview shares file names and types. The server's review state lasts until the preview stops. Reopening Claims Centre after a restart republishes the tickets saved in that SME browser.
 
 After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
 
@@ -68,7 +68,7 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - Risk X-Ray records illustrative findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
 - Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
-- Use **Save draft** in Claims Centre to keep an incident and its checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer and syncs it to the preview inbox. **Remove** clears the local claim and updates the preview inbox after confirmation.
+- Use **Save draft** in Claims Centre to keep an incident and its preparation checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer. Submitted tickets show read-only review statuses. **Remove** clears the local claim and updates the preview inbox after confirmation.
 - Reviews & Alerts tracks business changes locally and links to the existing assessment pages. No reminders are sent.
 
 ## PostgreSQL integration plan

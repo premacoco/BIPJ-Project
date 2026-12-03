@@ -5,8 +5,11 @@
   const filter = document.getElementById('claim-filter');
   const retryDelivery = document.getElementById('retry-ticket-delivery');
   const today = ShieldDemoData.dateFromToday;
-  const { statuses, group, reference, anchor, recipients } = ClaimRecords;
+  const { statuses, group, statusLabel, reference, anchor, recipients } = ClaimRecords;
+  const sourceKey = Shield.storageKey + '-ticket-source';
+  const deliveryUrl = '/api/preview/claim-tickets';
   let deliveryQueue = Promise.resolve();
+  let polling = false;
 
   intake.elements.namedItem('incidentDate').value = today();
   intake.elements.namedItem('incidentDate').max = today();
@@ -18,33 +21,88 @@
     Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations']
   };
 
+  function ticketId(claim, number) {
+    return `${claim.id}:${number}`;
+  }
+
+  function updateReviews(updates) {
+    const reviews = new Map(updates.map(({ id, review }) => [id, review]));
+    const changed = [];
+    let filterChanged = false;
+    for (const claim of Shield.state.claims) {
+      const previousGroup = group(claim);
+      let updated = false;
+      for (const ticket of claim.tickets ?? []) {
+        const review = reviews.get(ticketId(claim, ticket.number));
+        if (review && JSON.stringify(ticket.review) !== JSON.stringify(review)) {
+          ticket.review = review;
+          updated = true;
+        }
+      }
+      if (!updated) continue;
+      changed.push(claim);
+      if (filter.value !== 'all' && previousGroup !== group(claim)) filterChanged = true;
+    }
+    if (!changed.length) return;
+    Shield.save();
+    if (filterChanged) {
+      render();
+      return;
+    }
+    for (const claim of changed) {
+      const article = document.getElementById(anchor(claim));
+      if (!article) continue;
+      article.querySelector('[data-claim-badge]').textContent = displayStatus(claim);
+      article.querySelector('[data-claim-submission]').innerHTML = renderSubmission(claim);
+    }
+  }
+
+  async function deliveryRequest(method, payload) {
+    const response = await fetch(deliveryUrl, {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'Ticket sync failed.');
+    updateReviews(result.updates);
+  }
+
   function syncTickets() {
     const { claims, profile } = Shield.state;
     const tickets = claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
-      ...ticket,
-      id: `${claim.id}:${ticket.number}`, business: profile.name,
+      number: ticket.number, insurer: ticket.insurer, date: ticket.date,
+      policies: ticket.policies, documents: ticket.documents,
+      id: ticketId(claim, ticket.number), business: profile.name,
       category: claim.category, incidentDate: claim.incidentDate, description: claim.description
     })));
     deliveryQueue = deliveryQueue.then(async () => {
       try {
-        const sourceKey = Shield.storageKey + '-ticket-source';
         let source = localStorage.getItem(sourceKey);
         if (!source && !tickets.length) return;
         if (!source) {
           source = Shield.uid();
           localStorage.setItem(sourceKey, source);
         }
-        const response = await fetch('/api/preview/claim-tickets', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source, tickets })
-        });
-        if (!response.ok) throw new Error('Ticket sync failed.');
+        await deliveryRequest('PUT', { source, tickets });
         retryDelivery.hidden = true;
         notify('ticket-delivery-feedback', tickets.length ? 'Tickets synced to the insurer inbox.' : '');
       } catch {
         retryDelivery.hidden = false;
         notify('ticket-delivery-feedback', 'Could not reach the insurer inbox. Check that the updated preview is running, then retry delivery.');
+      }
+    });
+  }
+
+  function pollReviews() {
+    if (polling || !Shield.state.claims.some(claim => claim.tickets?.length)) return;
+    polling = true;
+    deliveryQueue = deliveryQueue.then(async () => {
+      try {
+        const source = localStorage.getItem(sourceKey);
+        if (source) await deliveryRequest('POST', { source });
+      } catch {
+        // Keep the last known statuses visible until the preview reconnects.
+      } finally {
+        polling = false;
       }
     });
   }
@@ -55,19 +113,49 @@
       : '<p class="empty-state">No documents recorded for this claim yet.</p>';
   }
 
+  function displayStatus(claim) {
+    if (!claim.tickets?.length) return statusLabel(claim.status);
+    return group(claim) === 'resolved' ? 'Review complete' : 'Submitted';
+  }
+
+  function renderRequests(claim, ticket) {
+    const requests = ticket.review?.requests ?? [];
+    if (!requests.length) return '';
+    const documents = claim.documents ?? [];
+    return `<section class="claim-requests">
+      <h6>Documents requested by insurer</h6>
+      ${requests.map(request => `
+        <div class="claim-request">
+          <strong>${escape(request.name)}</strong>
+          ${request.response
+            ? `<p>Shared ${escape(request.response.name)} · ${escape(request.response.type)}</p>`
+            : documents.length
+              ? `<form data-document-response data-ticket-number="${escape(ticket.number)}" data-request-id="${escape(request.id)}">
+                  <label>Recorded document<select name="documentIndex" required>
+                    <option value="">Choose a document</option>
+                    ${documents.map((document, index) => `<option value="${index}">${escape(document.name)} · ${escape(document.type)}</option>`).join('')}
+                  </select></label>
+                  <button class="secondary">Share document</button>
+                </form>`
+              : '<p>Use Record document above, then share it here.</p>'}
+        </div>`).join('')}
+    </section>`;
+  }
+
   function renderSubmission(claim) {
     if (claim.tickets?.length) {
       return `<section class="claim-submission" id="${escape(anchor(claim))}-tickets" tabindex="-1">
         <h4>Submission tickets</h4>
-        <p>Tickets are saved here and shared through the running preview.</p>
+        <p>Review statuses update here as each insurer works on its ticket.</p>
         <div class="stack">${claim.tickets.map(ticket => `
           <article class="claim-pack" id="ticket-${escape(ticket.number)}" tabindex="-1">
             <div class="section-row">
               <h5>${escape(ticket.number)} · ${escape(ticket.insurer)}</h5>
-              <span class="badge">Ticket created</span>
+              <span class="badge" data-ticket-status>${escape(ticket.review?.status === 'New' ? 'Awaiting review' : ticket.review?.status ?? 'Submitted')}</span>
             </div>
             <p>Created ${date(ticket.date)} · ${ticket.policies.map(escape).join(', ')}</p>
             ${ticket.documents.length ? renderDocuments(ticket.documents) : '<p>No supporting documents included.</p>'}
+            ${renderRequests(claim, ticket)}
           </article>`).join('')}</div>
       </section>`;
     }
@@ -117,21 +205,21 @@
         <div class="section-row">
           <h3>${reference(claim)} · ${escape(claim.category)} incident · ${date(claim.incidentDate)}</h3>
           <div class="actions">
-            <span class="badge" data-claim-badge>${escape(claim.status)}</span>
+            <span class="badge" data-claim-badge>${escape(displayStatus(claim))}</span>
             <button type="button" class="secondary remove-claim" data-remove-claim aria-label="Remove ${reference(claim)}">Remove</button>
           </div>
         </div>
         <p>${escape(claim.description)}</p>
-        <h4>Potentially relevant policies</h4>
+        ${claim.tickets?.length ? '' : `<h4>Potentially relevant policies</h4>
         ${claim.packs.length ? claim.packs.map((pack, packIndex) => `
           <section class="claim-pack" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
             <h4>${escape(pack.policy)} · ${escape(pack.insurer)}</h4>
-            <p>Example checklist. Confirm the insurer’s requirements before submitting.</p>
+            <p>Preparation checklist. Check off each item you have ready.</p>
             ${pack.items.map((item, itemIndex) => `<label class="checkbox">
               <input type="checkbox" data-pack="${packIndex}" data-item="${itemIndex}"${item.done ? ' checked' : ''}> ${escape(item.label)}
             </label>`).join('')}
           </section>`).join('')
-          : '<p class="empty-state">No policy matched this incident category when the draft was created. Review your policy records and check with your insurer.</p>'}
+          : '<p class="empty-state">No policy matched this incident category when the draft was created. Review your policy records and check with your insurer.</p>'}`}
         <section class="claim-documents">
           <h4>Documents</h4>
           <p>File names and document types are saved in this browser. Use sample files and check off each item after reviewing it.</p>
@@ -149,16 +237,16 @@
           </form>
         </section>
         <div data-claim-submission>${renderSubmission(claim)}</div>
-        <form class="claim-status" aria-label="Update claim status">
-          <label>Claim status<select name="status">${(claim.tickets?.length ? ['Submitted', 'Under review', 'Resolved'] : statuses).map(status =>
-            `<option${claim.status === status ? ' selected' : ''}>${status}</option>`).join('')}</select></label>
+        ${claim.tickets?.length ? '' : `<form class="claim-status" aria-label="Update claim status">
+          <label>Claim status<select name="status">${statuses.map(status =>
+            `<option value="${status}"${claim.status === status ? ' selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label>
           <button class="secondary">Save status</button>
-        </form>
+        </form>`}
         <p class="feedback" data-claim-feedback role="status"></p>
         <details>
           <summary>Status history</summary>
           <ul class="plain-list" data-claim-history>${[...claim.history].reverse().map(entry =>
-            `<li>${date(entry.date)} · ${escape(entry.status)}</li>`).join('')}</ul>
+            `<li>${date(entry.date)} · ${escape(statusLabel(entry.status))}</li>`).join('')}</ul>
         </details>
       </article>`).join('')}</div>` : `<p class="empty-state">${filter.value === 'all'
       ? 'No incidents recorded yet.' : 'No claims match this filter.'}</p>`;
@@ -264,6 +352,25 @@
     }
 
     const values = Shield.formValues(event.target);
+    if (event.target.matches('[data-document-response]')) {
+      const form = event.target;
+      const document = values.documentIndex === '' ? null : claim.documents?.[Number(values.documentIndex)];
+      if (!document) return;
+      form.querySelector('button').disabled = true;
+      deliveryQueue = deliveryQueue.then(async () => {
+        try {
+          const { ticketNumber, requestId } = form.dataset;
+          const source = localStorage.getItem(sourceKey);
+          await deliveryRequest('PATCH', { source, id: ticketId(claim, ticketNumber), requestId, document });
+          feedback.textContent = `Shared ${document.name} with the insurer.`;
+        } catch (error) {
+          form.querySelector('button').disabled = false;
+          feedback.textContent = error.message;
+        }
+      });
+      return;
+    }
+
     if (event.target.matches('[data-document-form]')) {
       if (!values.document.name) {
         feedback.textContent = 'Choose a sample file to record.';
@@ -272,13 +379,14 @@
       (claim.documents ??= []).push({ name: values.document.name, type: values.documentType });
       Shield.save();
       article.querySelector('[data-claim-documents]').innerHTML = renderDocuments(claim.documents);
-      if (submission.querySelector('details')) submission.innerHTML = renderSubmission(claim);
+      submission.innerHTML = renderSubmission(claim);
       event.target.reset();
       feedback.textContent = 'Document recorded.';
       return;
     }
 
     const { status } = values;
+    if (claim.tickets?.length || !statuses.includes(status)) return;
     if (status === claim.status) {
       feedback.textContent = 'Status is already up to date.';
       return;
@@ -289,13 +397,13 @@
     if (filter.value !== 'all' && group(claim) !== filter.value) {
       render();
       filter.focus();
-      notify('claim-list-feedback', `${reference(claim)} status saved as ${status}.`);
+      notify('claim-list-feedback', `${reference(claim)} status saved as ${statusLabel(status)}.`);
       return;
     }
-    article.querySelector('[data-claim-badge]').textContent = status;
+    article.querySelector('[data-claim-badge]').textContent = statusLabel(status);
     submission.innerHTML = renderSubmission(claim);
     const entry = document.createElement('li');
-    entry.textContent = `${date(today())} · ${status}`;
+    entry.textContent = `${date(today())} · ${statusLabel(status)}`;
     article.querySelector('[data-claim-history]').prepend(entry);
     feedback.textContent = 'Manual status saved.';
   });
@@ -303,6 +411,8 @@
   retryDelivery.addEventListener('click', syncTickets);
   render();
   syncTickets();
+  window.addEventListener('focus', pollReviews);
+  window.setInterval(pollReviews, 3000);
   const target = document.getElementById(window.location.hash.slice(1));
   if (target && list.contains(target)) {
     if (target.matches('details.claim-submission')) target.open = true;

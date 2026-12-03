@@ -148,8 +148,8 @@ export function createAuth(env) {
 
   return async function handleAuth(request, response, path, origin) {
     if (path === '/api/insurer/claim-tickets') {
-      if (request.method !== 'GET') {
-        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+      if (!['GET', 'PATCH'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, PATCH' });
         return;
       }
       const account = accountFor(request);
@@ -157,22 +157,35 @@ export function createAuth(env) {
         respond(response, 401, { error: 'Please log in to open the insurer inbox.' });
       } else if (account.role !== 'insurer') {
         respond(response, 403, { error: 'This inbox is restricted to insurer accounts.' });
-      } else {
+      } else if (request.method === 'GET') {
         respond(response, 200, { tickets: delivery.forInsurer(account.organisation) });
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open the ticket from this preview to update it.' });
+      } else {
+        const { status, ...body } = delivery.recordReview(account.organisation, await readBody(request));
+        respond(response, status, body);
       }
       return;
     }
     if (path === '/api/preview/claim-tickets') {
-      if (request.method !== 'PUT') {
-        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT' });
+      if (!['PUT', 'POST', 'PATCH'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT, POST, PATCH' });
       } else if (request.headers.origin !== origin) {
         respond(response, 403, { error: 'Open Claims Centre from this preview to share tickets.' });
       } else if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
         respond(response, 415, { error: 'Expected a JSON request.' });
-      } else if (delivery.publish(await readBody(request, 1024 * 1024))) {
-        respond(response, 200, { saved: true });
       } else {
-        respond(response, 400, { error: 'Unable to save this set of tickets.' });
+        const body = await readBody(request, request.method === 'PUT' ? 1024 * 1024 : 4096);
+        if (request.method === 'PUT') {
+          const updates = delivery.publish(body);
+          if (updates) respond(response, 200, { saved: true, updates });
+          else respond(response, 400, { error: 'Unable to save this set of tickets.' });
+        } else if (request.method === 'POST') {
+          respond(response, 200, { updates: delivery.updates(body?.source) });
+        } else {
+          const { status, ...reply } = delivery.recordResponse(body);
+          respond(response, status, reply);
+        }
       }
       return;
     }
