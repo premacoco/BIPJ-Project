@@ -32,7 +32,7 @@ function credentials(body) {
   if (typeof body?.email !== 'string' || typeof body.password !== 'string') return null;
   const email = body.email.trim().toLowerCase();
   const { password } = body;
-  if (!emailPattern.test(email) || email.length > 254 || password.length < 12 || password.length > 128) {
+  if (!emailPattern.test(email) || email.length > 254 || password.length < 6 || password.length > 128) {
     return null;
   }
   return { email, password };
@@ -194,7 +194,7 @@ export function createAuth(env) {
     const body = await readBody(request);
     const login = credentials(body);
     if (!login) {
-      respond(response, 400, { error: 'Enter a valid email and a password between 12 and 128 characters.' });
+      respond(response, 400, { error: 'Enter a valid email and a password between 6 and 128 characters.' });
       return;
     }
 
