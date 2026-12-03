@@ -3,8 +3,10 @@
   const intake = document.getElementById('incident-form');
   const list = document.getElementById('claim-list');
   const filter = document.getElementById('claim-filter');
+  const retryDelivery = document.getElementById('retry-ticket-delivery');
   const today = ShieldDemoData.dateFromToday;
   const { statuses, group, reference, anchor, recipients } = ClaimRecords;
+  let deliveryQueue = Promise.resolve();
 
   intake.elements.namedItem('incidentDate').value = today();
   intake.elements.namedItem('incidentDate').max = today();
@@ -16,6 +18,37 @@
     Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations']
   };
 
+  function syncTickets() {
+    const { claims, profile } = Shield.state;
+    const tickets = claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
+      ...ticket,
+      id: `${claim.id}:${ticket.number}`, business: profile.name,
+      category: claim.category, incidentDate: claim.incidentDate, description: claim.description
+    })));
+    deliveryQueue = deliveryQueue.then(async () => {
+      try {
+        const sourceKey = Shield.storageKey + '-ticket-source';
+        let source = localStorage.getItem(sourceKey);
+        if (!source && !tickets.length) return;
+        if (!source) {
+          source = Shield.uid();
+          localStorage.setItem(sourceKey, source);
+        }
+        const response = await fetch('/api/preview/claim-tickets', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source, tickets })
+        });
+        if (!response.ok) throw new Error('Ticket sync failed.');
+        retryDelivery.hidden = true;
+        notify('ticket-delivery-feedback', tickets.length ? 'Tickets synced to the insurer inbox.' : '');
+      } catch {
+        retryDelivery.hidden = false;
+        notify('ticket-delivery-feedback', 'Could not reach the insurer inbox. Check that the updated preview is running, then retry delivery.');
+      }
+    });
+  }
+
   function renderDocuments(documents) {
     return documents.length ? `<ul class="plain-list">${documents.map(document =>
       `<li><strong>${escape(document.name)}</strong><p>${escape(document.type)}</p></li>`).join('')}</ul>`
@@ -26,9 +59,9 @@
     if (claim.tickets?.length) {
       return `<section class="claim-submission" id="${escape(anchor(claim))}-tickets" tabindex="-1">
         <h4>Submission tickets</h4>
-        <p>Tickets are stored in this browser for the walkthrough.</p>
+        <p>Tickets are saved here and shared through the running preview.</p>
         <div class="stack">${claim.tickets.map(ticket => `
-          <article class="claim-pack">
+          <article class="claim-pack" id="ticket-${escape(ticket.number)}" tabindex="-1">
             <div class="section-row">
               <h5>${escape(ticket.number)} · ${escape(ticket.insurer)}</h5>
               <span class="badge">Ticket created</span>
@@ -55,7 +88,7 @@
               <label class="checkbox"><input type="checkbox" name="documents-${index}" value="${documentIndex}"> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
               : '<p>No supporting documents recorded.</p>'}
           </fieldset>`).join('')}</div>
-        <p>Confirm the recipients to create their tickets in this browser.</p>
+        <p>Confirm the recipients to create a ticket in each insurer’s inbox.</p>
         <button>Confirm &amp; submit</button>
         <p class="feedback" data-submission-feedback role="status"></p>
       </form>` : '<p class="empty-state">No policies matched this incident. Check your <a href="../policies-gaps/policies.html">policy records</a> first.</p>'}
@@ -179,6 +212,7 @@
 
     state.claims.splice(index, 1);
     Shield.save();
+    syncTickets();
     render();
     filter.focus();
     notify('claim-list-feedback', `${number} removed.`);
@@ -208,14 +242,24 @@
         event.target.querySelector('[name="recipient"]').focus();
         return;
       }
+      const previousStatus = claim.status;
       claim.tickets = tickets;
       claim.status = 'Submitted';
       claim.history.push({ date: today(), status: 'Submission tickets created' });
-      Shield.save();
+      if (!Shield.save()) {
+        delete claim.tickets;
+        claim.status = previousStatus;
+        claim.history.pop();
+        event.target.querySelector('[data-submission-feedback]').textContent =
+          'The browser could not save the ticket. Try again after browser storage is available.';
+        return;
+      }
       if (filter.value !== 'all') filter.value = 'open';
       render();
       document.getElementById(`${anchor(claim)}-tickets`).focus();
-      notify('claim-list-feedback', `${tickets.length} submission ${tickets.length === 1 ? 'ticket' : 'tickets'} created for ${reference(claim)}.`);
+      const ticketNumbers = tickets.map(ticket => ticket.number).join(', ');
+      notify('claim-list-feedback', `${tickets.length === 1 ? 'Ticket' : 'Tickets'} created successfully · ${ticketNumbers}.`);
+      syncTickets();
       return;
     }
 
@@ -256,7 +300,9 @@
     feedback.textContent = 'Manual status saved.';
   });
 
+  retryDelivery.addEventListener('click', syncTickets);
   render();
+  syncTickets();
   const target = document.getElementById(window.location.hash.slice(1));
   if (target && list.contains(target)) {
     if (target.matches('details.claim-submission')) target.open = true;

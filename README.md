@@ -16,7 +16,7 @@ The public workspace saves profile, policy, claim and review edits in browser st
 
 ## Account access wireframe
 
-Choose **Get started** to create an SME account or redeem an insurer invite. Both roles use the same login page. The Node preview assigns the role, stores the session in a cookie and checks the role before serving either workspace. Both workspaces start empty. Account and session records last until the local preview stops. **Explore workspace** opens the existing sample site separately.
+Choose **Get started** to create an SME account or redeem an insurer invite. Both roles use the same login page. The Node preview assigns the role, stores the session in a cookie and checks the role before serving either workspace. Account and session records last until the local preview stops. **Explore workspace** opens the sample SME site separately.
 
 ### Generate an insurer invite
 
@@ -38,6 +38,14 @@ Open the printed URL, select **Get started → Insurer**, and enter the printed 
 
 If you started with `node preview.mjs`, rerun it with both flags above to generate an invite. If PowerShell says port 8080 is already in use, stop the previous preview in its terminal and rerun the command. The code prints after the server starts successfully.
 
+### Insurer claims walkthrough
+
+Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Redeem the insurer invite or log in to open **Claims inbox**. In the inbox, open the new ticket using its number or the notification bell, start the review, then record a document request.
+
+The preview server accepts sample ticket submissions from Claims Centre and delivers them to the matching insurer organisation, including in a separate browser on the same preview address. The delivery queue lasts until the preview stops. When reopening Claims Centre after a restart, it republishes the tickets saved in that SME browser. Review activity stays in the insurer's browser.
+
+After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
+
 ## Feature ownership
 
 | Owner | Frontend | Backend folder for later |
@@ -45,12 +53,12 @@ If you started with `node preview.mjs`, rerun it with both flags above to genera
 | Aiden · H5 | `frontend/features/risk-assessment/` | `backend/src/features/risk-assessment/` |
 | Joel · H2 | `frontend/features/risk-xray/` | `backend/src/features/risk-xray/` |
 | Pham · H4 | `frontend/features/insurance-options/` | `backend/src/features/insurance-options/` |
-| Favian · H3 | `frontend/features/insurance-management/` | `backend/src/features/insurance-management/` |
+| Favian · H3 | `frontend/features/insurance-management -Favian/` and `frontend/features/insurer-claims -Favian/` | `backend/src/features/insurance-management/` |
 | Chris · H1 | `frontend/features/reviews-alerts/` | `backend/src/features/reviews-alerts/` |
 
 Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder. The business profile uses a page-specific script in `frontend/`.
 
-Favian's **Unified Insurance Management** feature contains **Overview** and **Claims Centre**, each with its own sidebar link. Open Claims Centre for one-time incident intake and insurer-specific draft checklists. The frontend files live together in `frontend/features/insurance-management/`.
+Favian's **Unified Insurance Management** feature contains **Overview** and **Claims Centre**, each with its own sidebar link. Open Claims Centre for one-time incident intake and insurer-specific draft checklists. The SME frontend files live in `frontend/features/insurance-management -Favian/`. The insurer inbox, ticket details, and notifications use `frontend/features/insurer-claims -Favian/` and the protected template `backend/src/views/insurer/claims.html`.
 
 **My Policies & Gaps** has its own frontend folder in `frontend/features/policies-gaps/`.
 
@@ -60,7 +68,7 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - Risk X-Ray records illustrative findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
 - Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
-- Use **Save draft** in Claims Centre to keep an incident and its checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one browser-local ticket per insurer. **Remove** clears the local claim and its associated records after confirmation.
+- Use **Save draft** in Claims Centre to keep an incident and its checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer and syncs it to the preview inbox. **Remove** clears the local claim and updates the preview inbox after confirmation.
 - Reviews & Alerts tracks business changes locally and links to the existing assessment pages. No reminders are sent.
 
 ## PostgreSQL integration plan

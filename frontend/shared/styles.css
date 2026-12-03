@@ -192,6 +192,21 @@
     background: #fff; border-bottom: 1px solid var(--line);
   }
   .topbar-title { font-weight: 750; }
+  .topbar-notifications { position: relative; }
+  .topbar-notifications > summary {
+    display: flex; align-items: center; gap: 0.45rem;
+    min-height: 2.65rem; padding: 0.4rem 0.6rem; border-radius: 0.55rem;
+    color: var(--accent); cursor: pointer; font-weight: 700;
+  }
+  .topbar-notifications > summary::-webkit-details-marker { display: none; }
+  .topbar-notifications[open] > summary,
+  .topbar-notifications > summary:hover { background: var(--tint); }
+  .topbar-notifications > .panel {
+    position: absolute; top: calc(100% + 0.5rem); inset-inline-end: 0;
+    width: min(22rem, calc(100vw - 2.5rem)); max-height: 23rem; overflow: auto;
+    box-shadow: var(--shadow);
+  }
+  .topbar-notifications [data-ticket-unread] { margin-inline-start: 0.25rem; }
   .organisation {
     margin-left: auto; max-width: 42%; overflow: hidden; white-space: nowrap;
     text-overflow: ellipsis; color: var(--muted);
@@ -251,6 +266,10 @@
     .gap-chart-row { grid-template-columns: 1fr auto; }
     .gap-bar-track { grid-column: 1 / -1; }
     .topbar-title { display: none; }
+    .notification-label {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap;
+    }
     .organisation { max-width: initial; }
   }
 }

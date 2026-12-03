@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claims inbox | SME Shield AI</title>
+  <link rel="stylesheet" href="/shared/styles.css">
+  <link rel="stylesheet" href="/features/insurer-claims%20-Favian/claims.css">
+  <script src="/shared/auth.js" defer></script>
+  <script src="/shared/demo-data.js" defer></script>
+  <script src="/shared/app-shell.js" defer></script>
+  <script src="/shared/main.js" defer></script>
+  <script src="/features/insurer-claims%20-Favian/tickets.js" defer></script>
+  <script src="/features/insurer-claims%20-Favian/inbox.js" defer></script>
+</head>
+<body class="workspace">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-insurer-shell>
+    <aside class="sidebar" id="workspace-nav" aria-label="Insurer workspace navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <nav aria-label="Insurer workspace">
+        <a href="/account/insurer" aria-current="page">Claims inbox</a>
+      </nav>
+      <a class="sidebar-footer" href="/">Back to home</a>
+      <form method="post" action="/api/auth/logout" data-account-form class="insurer-logout">
+        <button type="submit" class="secondary">Log out</button>
+      </form>
+    </aside>
+    <header class="topbar">
+      <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
+      <span class="topbar-title" id="insurer-page-title">Claims inbox</span>
+      <span class="organisation" id="insurer-organisation">{{organisation}}</span>
+      <details class="topbar-notifications">
+        <summary><span aria-hidden="true">🔔</span><span class="notification-label">Notifications</span><span id="insurer-unread" class="badge" aria-live="polite" hidden></span></summary>
+        <section class="panel" aria-labelledby="notification-heading">
+          <h2 id="notification-heading">Notifications</h2>
+          <div id="insurer-notifications"></div>
+        </section>
+      </details>
+    </header>
+  </div>
+  <main class="workspace-content insurer-content" id="main-content" tabindex="-1">
+    <p class="demo-banner"><strong>Sample workspace</strong> Tickets arrive through this preview. Review changes are stored in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable.</p>
+    <p class="feedback" id="account-feedback" role="status"></p>
+    <p class="feedback" id="review-feedback" role="status"></p>
+    <p class="feedback" id="insurer-sync-feedback" role="status"></p>
+    <section id="insurer-inbox" class="stack">
+      <header class="page-header">
+        <h1>Claims inbox</h1>
+        <p>Review incoming claims and follow up on missing documents.</p>
+      </header>
+      <dl class="insurer-metrics" id="insurer-metrics" aria-label="Inbox summary"></dl>
+      <section class="panel" aria-labelledby="inbox-heading">
+        <div class="section-row">
+          <h2 id="inbox-heading">Claim tickets</h2>
+          <label>Status<select id="insurer-filter">
+            <option value="">All statuses</option>
+            <option>New</option>
+            <option>In review</option>
+            <option>Documents requested</option>
+            <option>Review complete</option>
+          </select></label>
+        </div>
+        <div id="insurer-tickets"></div>
+      </section>
+    </section>
+    <section id="insurer-ticket-detail" class="stack" aria-label="Claim ticket" hidden></section>
+  </main>
+</body>
+</html>

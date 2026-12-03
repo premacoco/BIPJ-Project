@@ -1,13 +1,14 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { createPreviewDelivery } from './features/insurer-claims/preview-delivery.js';
 
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'shield_session';
 const sessionSeconds = 8 * 60 * 60;
 const views = {
   sme: new URL('./views/sme.html', import.meta.url),
-  insurer: new URL('./views/insurer.html', import.meta.url)
+  insurer: new URL('./views/insurer/claims.html', import.meta.url)
 };
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -38,12 +39,12 @@ function credentials(body) {
   return { email, password };
 }
 
-async function readBody(request) {
+async function readBody(request, limit = 4096) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 4096) {
+    if (size > limit) {
       request.resume();
       return null;
     }
@@ -59,6 +60,7 @@ async function readBody(request) {
 export function createAuth(env) {
   const accounts = new Map();
   const sessions = new Map();
+  const delivery = createPreviewDelivery();
   const code = env.INSURER_INVITE_CODE?.trim();
   const intendedEmail = env.INSURER_INVITE_EMAIL?.trim().toLowerCase();
   const organisation = env.INSURER_INVITE_ORGANISATION?.trim();
@@ -145,6 +147,36 @@ export function createAuth(env) {
   }
 
   return async function handleAuth(request, response, path, origin) {
+    if (path === '/api/insurer/claim-tickets') {
+      if (request.method !== 'GET') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+        return;
+      }
+      const account = accountFor(request);
+      if (!account) {
+        respond(response, 401, { error: 'Please log in to open the insurer inbox.' });
+      } else if (account.role !== 'insurer') {
+        respond(response, 403, { error: 'This inbox is restricted to insurer accounts.' });
+      } else {
+        respond(response, 200, { tickets: delivery.forInsurer(account.organisation) });
+      }
+      return;
+    }
+    if (path === '/api/preview/claim-tickets') {
+      if (request.method !== 'PUT') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT' });
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open Claims Centre from this preview to share tickets.' });
+      } else if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+        respond(response, 415, { error: 'Expected a JSON request.' });
+      } else if (delivery.publish(await readBody(request, 1024 * 1024))) {
+        respond(response, 200, { saved: true });
+      } else {
+        respond(response, 400, { error: 'Unable to save this set of tickets.' });
+      }
+      return;
+    }
+
     if (path === '/account/sme' || path === '/account/insurer') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });

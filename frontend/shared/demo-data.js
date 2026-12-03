@@ -94,5 +94,11 @@ window.ShieldDemoData = (() => {
     }
   }
 
-  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels };
+  function insurerKey(name) {
+    const key = name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const previousLabel = /^(harbour assurance|strait mutual|summit digital)(?: demo| \(demo\))$/.exec(key);
+    return previousLabel?.[1] ?? key;
+  }
+
+  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels, insurerKey };
 })();

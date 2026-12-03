@@ -1,7 +1,7 @@
 window.ShieldShell = (() => {
   const navigation = [
-    ['dashboard', 'Overview', 'features/insurance-management/dashboard.html'],
-    ['claims', 'Claims centre', 'features/insurance-management/claims.html'],
+    ['dashboard', 'Overview', 'features/insurance-management%20-Favian/dashboard.html'],
+    ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
     ['profile', 'Business profile', 'business-profile.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
@@ -10,7 +10,7 @@ window.ShieldShell = (() => {
     ['reviews', 'Reviews & alerts', 'features/reviews-alerts/index.html']
   ];
 
-  function render(root, page, organisation) {
+  function render(root, page, organisation, notificationOptions) {
     const shell = document.querySelector('[data-app-shell]');
     if (!shell) return;
 
@@ -29,10 +29,103 @@ window.ShieldShell = (() => {
         <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
         <span class="topbar-title">${active?.[1] ?? 'Workspace'}</span>
         <span class="organisation" data-organisation></span>
-        <a class="topbar-alerts" href="${root}features/reviews-alerts/index.html">Alerts</a>
+        <details class="topbar-notifications" data-sme-notifications>
+          <summary><span aria-hidden="true">🔔</span><span class="notification-label">Notifications</span><span class="badge" data-ticket-count aria-live="polite" hidden></span></summary>
+          <section class="panel" aria-labelledby="sme-notification-heading">
+            <h2 id="sme-notification-heading">Notifications</h2>
+            <div data-ticket-notifications></div>
+            <a href="${root}features/reviews-alerts/index.html">Reviews &amp; alerts</a>
+          </section>
+        </details>
       </header>`;
 
     shell.querySelector('[data-organisation]').textContent = organisation;
+    bindNavigation(shell);
+    return bindTicketNotifications(shell.querySelector('[data-sme-notifications]'), root, notificationOptions);
+  }
+
+  function bindNotificationMenu(menu) {
+    document.addEventListener('click', event => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+  }
+
+  function bindTicketNotifications(menu, root, { claims, storageKey, date, escape }) {
+    const content = menu.querySelector('[data-ticket-notifications]');
+    const count = menu.querySelector('[data-ticket-count]');
+    const seenKey = storageKey + '-read-ticket-notifications';
+    const claimsPath = root + navigation.find(([id]) => id === 'claims')[2];
+
+    function readSeen() {
+      try {
+        return new Set(JSON.parse(localStorage.getItem(seenKey)) ?? []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    let seen = readSeen();
+    let currentClaims = claims;
+
+    function updateCount() {
+      const unread = content.querySelectorAll('[data-ticket-unread]').length;
+      count.hidden = unread === 0;
+      count.textContent = String(unread);
+      menu.querySelector('summary').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
+    }
+
+    function update(records) {
+      currentClaims = records;
+      const tickets = [...records].reverse().flatMap(claim => (claim.tickets ?? []).map(ticket =>
+        ({ ticket, key: `${claim.id}:${ticket.number}` })
+      ));
+      content.innerHTML = tickets.length ? `<ul class="plain-list">${tickets.map(({ ticket, key }) => {
+        const number = encodeURIComponent(ticket.number);
+        const href = `${claimsPath}?ticket=${number}#ticket-${number}`;
+        return `<li>
+          <a href="${href}" data-ticket-notification="${escape(key)}">Ticket ${escape(ticket.number)} created successfully</a>
+          ${seen.has(key) ? '' : '<span class="badge" data-ticket-unread>New</span>'}
+          <p>${escape(ticket.insurer)} · ${date(ticket.date)}</p>
+        </li>`;
+      }).join('')}</ul>` : '<p>No ticket notifications yet.</p>';
+      updateCount();
+    }
+
+    menu.addEventListener('click', event => {
+      const link = event.target.closest('[data-ticket-notification]');
+      if (!link) return;
+      seen = new Set([...readSeen(), ...seen, link.dataset.ticketNotification]);
+      try {
+        localStorage.setItem(seenKey, JSON.stringify([...seen]));
+      } catch { /* The notification can still be read for this page. */ }
+      link.parentElement.querySelector('[data-ticket-unread]')?.remove();
+      updateCount();
+      menu.open = false;
+    });
+
+    window.addEventListener('storage', event => {
+      if (event.key === seenKey) {
+        seen = readSeen();
+        update(currentClaims);
+      }
+      if (event.key === storageKey) {
+        try {
+          update(JSON.parse(event.newValue)?.claims ?? []);
+        } catch { /* Keep the current notification list if the new data is invalid. */ }
+      }
+    });
+    bindNotificationMenu(menu);
+    update(claims);
+    return update;
+  }
+
+  function bindNavigation(shell) {
     const menu = shell.querySelector('.nav-toggle');
     const closeMenu = () => {
       shell.classList.remove('nav-open');
@@ -51,5 +144,5 @@ window.ShieldShell = (() => {
     document.querySelector('main').addEventListener('click', closeMenu);
   }
 
-  return { render };
+  return { render, bindNavigation, bindNotificationMenu };
 })();

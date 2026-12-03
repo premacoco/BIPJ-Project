@@ -48,7 +48,8 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/account/')) {
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/account/') ||
+      pathname === '/api/preview/claim-tickets' || pathname === '/api/insurer/claim-tickets') {
     try {
       await handleAuth(request, response, pathname, `http://${host}:${server.address().port}`);
     } catch (error) {

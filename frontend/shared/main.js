@@ -4,17 +4,19 @@ window.Shield = (() => {
   const page = document.body.dataset.page;
   let state = ShieldDemoData.create();
   let storageAvailable = true;
+  let updateTicketNotifications;
 
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved) {
-      state = { ...state, ...JSON.parse(saved) };
-      ShieldDemoData.updateSavedLabels(state);
+  function refresh() {
+    try {
+      const saved = localStorage.getItem(key);
+      state = { ...ShieldDemoData.create(), ...JSON.parse(saved) };
+      if (saved) ShieldDemoData.updateSavedLabels(state);
+    } catch {
+      storageAvailable = false;
     }
-  } catch {
-    storageAvailable = false;
+    if (!Array.isArray(state.bundle)) state.bundle = [];
   }
-  if (!Array.isArray(state.bundle)) state.bundle = [];
+  refresh();
 
   function save() {
     try {
@@ -24,7 +26,16 @@ window.Shield = (() => {
       document.querySelectorAll('[data-storage-notice]').forEach(notice => {
         notice.hidden = false;
       });
+      return false;
     }
+    if (!storageAvailable) {
+      storageAvailable = true;
+      document.querySelectorAll('[data-storage-notice]').forEach(notice => {
+        notice.hidden = true;
+      });
+    }
+    updateTicketNotifications?.(state.claims);
+    return true;
   }
 
   function reset() {
@@ -148,7 +159,9 @@ window.Shield = (() => {
       </figure>`;
   }
 
-  ShieldShell.render(root, page, state.profile.name);
+  updateTicketNotifications = ShieldShell.render(root, page, state.profile.name, {
+    claims: state.claims, storageKey: key, date, escape
+  });
   if (!storageAvailable) {
     document.querySelectorAll('[data-storage-notice]').forEach(notice => {
       notice.hidden = false;
@@ -156,6 +169,7 @@ window.Shield = (() => {
   }
 
   return {
+    storageKey: key, refresh,
     get state() { return state; },
     root, save, reset, escape, money, date, uid, notify, formValues, renewals,
     gapExposure, totalUncovered, gapBreakdown, renderGapChart
