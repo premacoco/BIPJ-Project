@@ -105,7 +105,7 @@
       return;
     }
 
-    if (!window.confirm(`Remove the demo policy “${policy.name}”? Linked gaps will return to review.`)) return;
+    if (!window.confirm(`Remove the policy “${policy.name}”? Linked gaps will return to review.`)) return;
     Shield.state.policies = Shield.state.policies.filter(record => record.id !== policy.id);
     reopenLinkedGaps(policy.id, `Policy removed, verification reopened (${policy.name})`);
     Shield.save();
@@ -128,7 +128,7 @@
       notify('policy-feedback', 'Enter a policy name and insurer.');
       return;
     }
-    const updated = { ...fields, id: editedId ?? Shield.uid(), limit: Number(fields.limit), source: fields.source || 'Manual demo entry' };
+    const updated = { ...fields, id: editedId ?? Shield.uid(), limit: Number(fields.limit), source: fields.source || 'Manual entry' };
     const current = Shield.state.policies.find(policy => policy.id === editedId);
     const coverageChanged = current && ['category', 'limit', 'renewal', 'insurer', 'name'].some(field => current[field] !== updated[field]);
 

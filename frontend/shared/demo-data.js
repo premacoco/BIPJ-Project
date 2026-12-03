@@ -21,25 +21,32 @@ window.ShieldDemoData = (() => {
     {
       id: 'digital-operations',
       name: 'Digital operations',
-      providers: 'Summit Digital (Demo)',
+      providers: 'Summit Digital',
       premium: 680,
-      covers: [['Cyber', 'Incident response and data recovery', 50000]],
+      covers: [['Cyber', 'Incident response and data recovery', 50000, 'Summit Digital']],
       exclusions: 'Known incidents and outages limited to third-party platforms.'
     },
     {
       id: 'stock-shipments',
       name: 'Stock and shipments',
-      providers: 'Harbour Assurance and Strait Mutual (Demo)',
+      providers: 'Harbour Assurance and Strait Mutual',
       premium: 1050,
-      covers: [['Assets', 'Stock and contents', 100000], ['Supply chain', 'Goods in transit', 50000]],
+      covers: [
+        ['Assets', 'Stock and contents', 100000, 'Harbour Assurance'],
+        ['Supply chain', 'Goods in transit', 50000, 'Strait Mutual']
+      ],
       exclusions: 'Routine wear, packaging faults and loss caused solely by shipment delays.'
     },
     {
       id: 'continuity-bundle',
       name: 'Continuity bundle',
-      providers: 'Summit Digital and Harbour Assurance (Demo)',
+      providers: 'Summit Digital and Harbour Assurance',
       premium: 1680,
-      covers: [['Cyber', 'Incident response', 100000], ['Assets', 'Equipment and contents', 200000], ['Supply chain', 'Named supplier interruption', 75000]],
+      covers: [
+        ['Cyber', 'Incident response', 100000, 'Summit Digital'],
+        ['Assets', 'Equipment and contents', 200000, 'Harbour Assurance'],
+        ['Supply chain', 'Named supplier interruption', 75000, 'Harbour Assurance']
+      ],
       exclusions: 'Unlisted suppliers and equipment that fails through routine wear.'
     }
   ];
@@ -47,12 +54,12 @@ window.ShieldDemoData = (() => {
   function create() {
     return {
       profile: {
-        name: 'Meridian Goods (Demo)', uen: 'DEMO-001', industry: 'Retail & wholesale',
+        name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale',
         headcount: '18', revenue: 'S$500k–S$1m', location: 'Singapore'
       },
       policies: [
-        { id: 'policy-1', name: 'Commercial property', insurer: 'Harbour Assurance (Demo)', category: 'Assets', limit: 150000, renewal: dateFromToday(24), source: 'Sample record' },
-        { id: 'policy-2', name: 'Marine cargo', insurer: 'Strait Mutual (Demo)', category: 'Supply chain', limit: 75000, renewal: dateFromToday(92), source: 'Sample record' }
+        { id: 'policy-1', name: 'Commercial property', insurer: 'Harbour Assurance', category: 'Assets', limit: 150000, renewal: dateFromToday(24), source: 'Sample record' },
+        { id: 'policy-2', name: 'Marine cargo', insurer: 'Strait Mutual', category: 'Supply chain', limit: 75000, renewal: dateFromToday(92), source: 'Sample record' }
       ],
       bcp: null,
       xray: null,
@@ -64,5 +71,28 @@ window.ShieldDemoData = (() => {
     };
   }
 
-  return { create, dateFromToday, categories, gapEstimates, insuranceOptions };
+  function updateSavedLabels(state) {
+    const oldInsurers = new Map([
+      ['Harbour Assurance (Demo)', 'Harbour Assurance'],
+      ['Strait Mutual (Demo)', 'Strait Mutual']
+    ]);
+    const insurersByPolicy = new Map(insuranceOptions.flatMap(option => option.covers.map(([, cover, , insurer]) =>
+      [`${option.providers} (Demo) / ${option.name} — ${cover}`, insurer]
+    )));
+    const insurerName = (label, policy) =>
+      insurersByPolicy.get(`${label} / ${policy}`) ?? oldInsurers.get(label) ?? label;
+
+    if (state.profile.name === 'Meridian Goods (Demo)') state.profile.name = 'Meridian Goods';
+    if (state.profile.uen === 'DEMO-001') state.profile.uen = 'SAMPLE-001';
+    for (const policy of state.policies) {
+      policy.insurer = insurerName(policy.insurer, policy.name);
+      if (policy.source === 'Demo bundle checkout') policy.source = 'Sample bundle checkout';
+      if (policy.source === 'Manual demo entry') policy.source = 'Manual entry';
+    }
+    for (const claim of state.claims) {
+      for (const pack of claim.packs) pack.insurer = insurerName(pack.insurer, pack.policy);
+    }
+  }
+
+  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels };
 })();

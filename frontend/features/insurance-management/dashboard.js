@@ -53,7 +53,7 @@
   }
 
   document.getElementById('reset-demo').addEventListener('click', () => {
-    if (!window.confirm('Replace your demo changes with the original sample records?')) return;
+    if (!window.confirm('Restore the original sample records and clear your changes in this browser?')) return;
     Shield.reset();
     render();
     Shield.notify('reset-feedback', 'Sample records restored.');

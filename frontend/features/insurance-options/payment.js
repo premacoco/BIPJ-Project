@@ -48,24 +48,24 @@
         <form id="payment-form">
           <label>Payment method
             <select name="method" required>
-              <option>Corporate card (Demo)</option>
-              <option>PayNow Corporate (Demo)</option>
-              <option>GIRO (Demo)</option>
+              <option>Corporate card</option>
+              <option>PayNow Corporate</option>
+              <option>GIRO</option>
             </select>
           </label>
           <label>Billing organisation
             <input name="organisation" required maxlength="100" value="${escape(Shield.state.profile.name)}">
           </label>
           <label>Billing email (fictional)
-            <input name="email" type="email" required maxlength="120" placeholder="finance@demo-sme.example">
+            <input name="email" type="email" required maxlength="120" placeholder="finance@example.test">
           </label>
           <label class="checkbox">
             <input type="checkbox" name="confirm" required>
-            I understand this is a simulated prototype checkout and no real payment or insurance policy is issued.
+            I understand this checkout records sample policy selections and payment details in this browser.
           </label>
           <p class="feedback" id="payment-feedback" role="status"></p>
           <div class="actions">
-            <button type="submit">Confirm demo payment (${money(totalPremium)})</button>
+            <button type="submit">Record sample payment (${money(totalPremium)})</button>
             <a class="button secondary" href="./index.html">Back to options</a>
           </div>
         </form>
@@ -77,21 +77,21 @@
     event.preventDefault();
     const { method, organisation, email, confirm } = Shield.formValues(form);
     if (!organisation || !email || confirm !== 'on') {
-      Shield.notify('payment-feedback', 'Complete all fictional billing fields and confirm the demo notice.');
+      Shield.notify('payment-feedback', 'Complete the sample billing details and confirm the checkout notice.');
       return;
     }
 
     const renewalDate = ShieldDemoData.dateFromToday(365);
     for (const option of selected) {
-      for (const [risk, cover, limit] of option.covers) {
+      for (const [risk, cover, limit, insurer] of option.covers) {
         Shield.state.policies.push({
           id: Shield.uid(),
           name: `${option.name} — ${cover}`,
-          insurer: option.providers,
+          insurer,
           category: risk,
           limit,
           renewal: renewalDate,
-          source: 'Demo bundle checkout'
+          source: 'Sample bundle checkout'
         });
       }
     }
@@ -99,15 +99,15 @@
     Shield.state.bundle = [];
     Shield.save();
 
-    const reference = `DEMO-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const reference = `PAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     const today = ShieldDemoData.dateFromToday();
     container.innerHTML = `
       <section class="panel" aria-live="polite">
         <div class="section-row">
-          <h2>Demo payment recorded</h2>
+          <h2>Payment record created</h2>
           <span class="badge">${escape(reference)}</span>
         </div>
-        <p>Simulated payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
+        <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
         <p>The selected fictional cover items have been added to your policy records. Open <strong>My policies &amp; gaps</strong> to verify them against any flagged coverage gaps.</p>
         <div class="actions">
           <a class="button" href="../policies-gaps/policies.html">Review policies &amp; gaps</a>

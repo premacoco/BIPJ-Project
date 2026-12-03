@@ -1,6 +1,13 @@
 window.ClaimRecords = (() => {
   const statuses = ['Draft', 'Documents needed', 'Ready to submit', 'Manually submitted', 'Under review', 'Resolved'];
 
+  // Preserve the claim numbers shown before removal was available.
+  const { state } = Shield;
+  state.nextClaimNumber = state.claims.reduce((next, claim, index) => {
+    claim.number ??= index + 1;
+    return Math.max(next, claim.number + 1);
+  }, state.nextClaimNumber ?? 1);
+
   function group(claim) {
     if (claim.status === 'Draft') return 'draft';
     if (claim.status === 'Resolved') return 'resolved';
@@ -8,18 +15,29 @@ window.ClaimRecords = (() => {
   }
 
   function reference(claim) {
-    // The demo keeps claims in creation order and appends new claims.
-    const number = Shield.state.claims.indexOf(claim) + 1;
-    return `CLM-${String(number).padStart(3, '0')}`;
+    return `CLM-${String(claim.number).padStart(3, '0')}`;
   }
 
   function anchor(claim, packIndex) {
     return packIndex === undefined ? `claim-${claim.id}` : `claim-${claim.id}-checklist-${packIndex}`;
   }
 
+  function recipients(claim) {
+    const byInsurer = new Map();
+    for (const pack of claim.packs) {
+      const insurer = pack.insurer.trim();
+      if (!insurer) continue;
+      const key = insurer.toLowerCase();
+      if (!byInsurer.has(key)) byInsurer.set(key, { insurer, policies: [] });
+      const { policies } = byInsurer.get(key);
+      if (!policies.includes(pack.policy)) policies.push(pack.policy);
+    }
+    return [...byInsurer.values()];
+  }
+
   function nextAction(claim) {
     if (claim.status === 'Ready to submit') {
-      return { label: 'Review the claim pack before submitting', target: anchor(claim), link: 'Review claim' };
+      return { label: 'Confirm the insurers and documents for this claim', target: `${anchor(claim)}-submission`, link: 'Review & submit' };
     }
     if (claim.status !== 'Draft' && claim.status !== 'Documents needed') return null;
 
@@ -33,5 +51,5 @@ window.ClaimRecords = (() => {
     return { label, target: anchor(claim), link: 'Review claim' };
   }
 
-  return { statuses, group, reference, anchor, nextAction };
+  return { statuses, group, reference, anchor, recipients, nextAction };
 })();

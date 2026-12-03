@@ -7,7 +7,10 @@ window.Shield = (() => {
 
   try {
     const saved = localStorage.getItem(key);
-    if (saved) state = { ...state, ...JSON.parse(saved) };
+    if (saved) {
+      state = { ...state, ...JSON.parse(saved) };
+      ShieldDemoData.updateSavedLabels(state);
+    }
   } catch {
     storageAvailable = false;
   }

@@ -4,3 +4,9 @@
 .claim-status { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem; }
 .claim-status > * { margin: 0; }
 .claim-documents > * + * { margin-top: 0.65rem; }
+.claim-submission > * + * { margin-top: 0.65rem; }
+.claim-submission fieldset { min-width: 0; }
+.claim-submission legend { padding-inline: 0.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.claim-submission h5 { margin: 0; font-size: 1rem; }
+.remove-claim { color: #9b2828; border-color: #eabebe; }
+.remove-claim:hover { color: #7d2020; background: #fff0f0; }

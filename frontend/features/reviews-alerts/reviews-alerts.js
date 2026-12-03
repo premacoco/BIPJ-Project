@@ -36,7 +36,7 @@
     event.preventDefault();
     Shield.state.reminder = Shield.formValues(reminderForm);
     Shield.save();
-    notify('reminder-feedback', 'Review schedule saved in the demo.');
+    notify('reminder-feedback', 'Review schedule saved.');
   });
 
   changeForm.addEventListener('submit', event => {

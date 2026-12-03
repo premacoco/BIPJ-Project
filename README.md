@@ -1,6 +1,6 @@
 # SME Shield AI
 
-SME Shield AI is a school prototype for Singapore SMEs. The demo runs in the browser and uses fictional data. Use made-up information in all forms.
+SME Shield AI is a school prototype for Singapore SMEs. The sample workspace runs in the browser and uses fictional data. Use made-up information in all forms.
 
 ## Run the frontend
 
@@ -10,13 +10,13 @@ From the project root, run this command with Node.js installed:
 node preview.mjs
 ```
 
-Open http://127.0.0.1:8080/ and choose **View demo**. The frontend has no build step or dependencies. The server gives every page the same origin so demo records carry across features. You can also open `frontend/index.html` directly to preview the landing page.
+Open http://127.0.0.1:8080/ and choose **Explore workspace**. The frontend has no build step or dependencies. The server gives every page the same origin so sample records carry across features. You can also open `frontend/index.html` directly to preview the landing page.
 
-The public demo saves profile, policy, claim and review edits in browser storage when available. The demo stores no files. **Reset demo data** on the dashboard restores the sample records.
+The public workspace saves profile, policy, claim and review edits in browser storage when available. Supporting file names are stored locally. **Restore sample data** on the dashboard restores the sample records.
 
 ## Account access wireframe
 
-Choose **Get started** to create an SME account or redeem an insurer invite. Both roles use the same login page. The Node preview assigns the role, stores the session in a cookie and checks the role before serving either workspace. Both workspaces start empty. Account and session records last until the local preview stops. **View demo** opens the existing sample site separately.
+Choose **Get started** to create an SME account or redeem an insurer invite. Both roles use the same login page. The Node preview assigns the role, stores the session in a cookie and checks the role before serving either workspace. Both workspaces start empty. Account and session records last until the local preview stops. **Explore workspace** opens the existing sample site separately.
 
 ### Generate an insurer invite
 
@@ -57,10 +57,10 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 ## How the features connect
 
 - Risk & BCP Assessment uses the business profile's industry to choose preparedness questions.
-- Risk X-Ray records simulated findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
+- Risk X-Ray records illustrative findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
 - Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
-- The Claims Centre prepares checklist items for each potentially relevant policy. Each claim has a Documents list that records file names and types in the browser. Claim statuses and checklist completion are manually recorded in the demo.
+- Use **Save draft** in Claims Centre to keep an incident and its checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one browser-local ticket per insurer. **Remove** clears the local claim and its associated records after confirmation.
 - Reviews & Alerts tracks business changes locally and links to the existing assessment pages. No reminders are sent.
 
 ## PostgreSQL integration plan
