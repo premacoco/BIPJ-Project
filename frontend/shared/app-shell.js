@@ -24,6 +24,10 @@ window.ShieldShell = (() => {
           ${navigation.map(link).join('')}
         </nav>
         <a class="sidebar-footer" href="${root}index.html">Back to home</a>
+        <div class="sidebar-session" data-sme-session hidden>
+          <button type="button" class="secondary" data-sme-logout>Log out</button>
+          <p data-sme-session-feedback role="status"></p>
+        </div>
       </aside>
       <header class="topbar">
         <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
@@ -41,7 +45,35 @@ window.ShieldShell = (() => {
 
     shell.querySelector('[data-organisation]').textContent = organisation;
     bindNavigation(shell);
+    bindSmeSession(shell, root);
     return bindTicketNotifications(shell.querySelector('[data-sme-notifications]'), root, notificationOptions);
+  }
+
+  async function bindSmeSession(shell, root) {
+    if (window.location.protocol === 'file:') return;
+    try {
+      const response = await fetch(root + 'api/auth/session');
+      if (!response.ok || (await response.json()).role !== 'sme') return;
+    } catch {
+      return;
+    }
+
+    const session = shell.querySelector('[data-sme-session]');
+    const logout = session.querySelector('[data-sme-logout]');
+    const feedback = session.querySelector('[data-sme-session-feedback]');
+    session.hidden = false;
+    logout.addEventListener('click', async () => {
+      logout.disabled = true;
+      feedback.textContent = '';
+      try {
+        const response = await fetch(root + 'api/auth/logout', { method: 'POST' });
+        if (!response.ok) throw new Error('Logout failed.');
+        window.location.assign(root + 'login.html');
+      } catch {
+        feedback.textContent = 'Could not log out. Try again.';
+        logout.disabled = false;
+      }
+    });
   }
 
   function bindNotificationMenu(menu) {

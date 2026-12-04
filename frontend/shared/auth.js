@@ -17,6 +17,10 @@
   }
 
   const feedback = document.getElementById('account-feedback');
+  const registered = new URLSearchParams(window.location.search).get('registered') === '1';
+  if (registered && form.getAttribute('action') === '/api/auth/login') {
+    feedback.textContent = 'Account created. Log in to continue.';
+  }
   const submit = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async event => {
     event.preventDefault();

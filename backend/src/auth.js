@@ -6,10 +6,8 @@ import { createPreviewDelivery } from './features/insurer-claims/preview-deliver
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'shield_session';
 const sessionSeconds = 8 * 60 * 60;
-const views = {
-  sme: new URL('./views/sme.html', import.meta.url),
-  insurer: new URL('./views/insurer/claims.html', import.meta.url)
-};
+const smeDashboard = '/features/insurance-management%20-Favian/dashboard.html';
+const insurerView = new URL('./views/insurer/claims.html', import.meta.url);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function digest(value) {
@@ -95,6 +93,11 @@ export function createAuth(env) {
     respond(response, status, { destination: `/account/${account.role}` }, { 'Set-Cookie': cookie(token) });
   }
 
+  function endSession(request, response, status, destination) {
+    sessions.delete(sessionToken(request));
+    respond(response, status, { destination }, { 'Set-Cookie': cookie('', 0) });
+  }
+
   function matchesInvite(email, inviteCode) {
     return invitation?.email === email && typeof inviteCode === 'string' &&
       timingSafeEqual(invitation.codeHash, digest(inviteCode.trim()));
@@ -134,7 +137,11 @@ export function createAuth(env) {
       invitation = undefined;
     }
     accounts.set(email, account);
-    signIn(request, response, account, 201);
+    if (account.role === 'sme') {
+      endSession(request, response, 201, '/login.html?registered=1');
+    } else {
+      signIn(request, response, account, 201);
+    }
   }
 
   async function logIn(request, response, { email, password }) {
@@ -204,13 +211,24 @@ export function createAuth(env) {
         respond(response, 403, { error: 'This workspace is restricted to the other account type.' });
         return;
       }
-      let html = await readFile(views[account.role], 'utf8');
-      if (account.role === 'insurer') {
-        const name = account.organisation.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-        html = html.replace('{{organisation}}', () => name);
+      if (account.role === 'sme') {
+        response.writeHead(303, { Location: smeDashboard, 'Cache-Control': 'no-store' }).end();
+        return;
       }
+      const template = await readFile(insurerView, 'utf8');
+      const name = account.organisation.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      const html = template.replace('{{organisation}}', () => name);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : html);
+      return;
+    }
+
+    if (path === '/api/auth/session') {
+      if (request.method !== 'GET') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+      } else {
+        respond(response, 200, { role: accountFor(request)?.role ?? null });
+      }
       return;
     }
 
@@ -227,8 +245,7 @@ export function createAuth(env) {
       return;
     }
     if (path === '/api/auth/logout') {
-      sessions.delete(sessionToken(request));
-      respond(response, 200, { destination: '/login.html' }, { 'Set-Cookie': cookie('', 0) });
+      endSession(request, response, 200, '/login.html');
       return;
     }
 

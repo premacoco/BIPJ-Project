@@ -16,7 +16,7 @@ The public workspace saves profile, policy, claim and review edits in browser st
 
 ## Account access wireframe
 
-Choose **Get started** to create an SME account or redeem an insurer invite. Both roles use the same login page. The Node preview assigns the role, stores the session in a cookie and checks the role before serving either workspace. Account and session records last until the local preview stops. **Explore workspace** opens the sample SME site separately.
+Choose **Get started** to create an SME account or redeem an insurer invite. After SME signup, the login page confirms that the account was created. Log in to open the **Overview dashboard**, with **Log out** in the sidebar. Insurer signup and login open the protected **Claims inbox**. Account and session records last until the local preview stops. **Explore workspace** also opens the sample SME pages without signing in.
 
 ### Generate an insurer invite
 

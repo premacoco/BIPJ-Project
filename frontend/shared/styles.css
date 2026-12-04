@@ -186,6 +186,9 @@
   .sidebar nav a:hover, .sidebar-footer:hover { background: #224754; color: #fff; }
   .sidebar nav a[aria-current="page"] { background: #d9f3ea; color: #153d35; }
   .sidebar-footer { margin-top: auto; }
+  .sidebar-session { margin: 0.45rem 0.55rem 0; }
+  .sidebar-session button { width: 100%; }
+  .sidebar-session p { color: #d6e4e9; }
   .topbar {
     position: sticky; top: 0; z-index: 2; min-height: 4rem; display: flex; gap: 0.75rem;
     align-items: center; margin-left: var(--sidebar-width); padding: 0.55rem clamp(1rem, 3vw, 2.4rem);
