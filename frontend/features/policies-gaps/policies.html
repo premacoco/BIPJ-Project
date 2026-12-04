@@ -21,23 +21,10 @@
       <p>Maintain policy records and review findings from your most recent Risk X-Ray assessments.</p>
     </header>
     <section class="panel" aria-labelledby="policies-heading">
-      <div class="section-row"><h2 id="policies-heading">Policy records</h2><a href="#policy-editor">Add a policy</a></div>
+      <div class="section-row"><h2 id="policies-heading">Policy records</h2><a href="../insurance-options/index.html">Browse insurance options</a></div>
       <div id="policies-list"></div>
-    </section>
-    <section class="panel" id="policy-editor" aria-labelledby="policy-form-heading">
-      <h2 id="policy-form-heading">Add a policy</h2>
-      <form id="policy-form">
-        <div class="form-grid">
-          <label>Policy name<input name="name" required maxlength="100"></label>
-          <label>Insurer<input name="insurer" required maxlength="100"></label>
-          <label>Category<select name="category" required><option>Cyber</option><option>Supply chain</option><option>Assets</option></select></label>
-          <label>Coverage limit (SGD)<input name="limit" type="number" required min="1" max="1000000000" step="1"></label>
-          <label>Renewal date<input name="renewal" type="date" required min="2000-01-01" max="2099-12-31"></label>
-          <label>Record source<input name="source" maxlength="100" placeholder="e.g. Fictional policy schedule"></label>
-        </div>
-        <div class="actions"><button id="policy-submit">Add policy</button><button type="button" class="secondary" id="cancel-policy" hidden>Cancel edit</button></div>
-        <p class="feedback" id="policy-feedback" role="status"></p>
-      </form>
+      <div id="policy-details" aria-live="polite"></div>
+      <p class="feedback" id="policy-feedback" role="status"></p>
     </section>
     <section class="panel">
       <div class="section-row"><h2>Potential coverage gaps</h2><a href="../risk-xray/index.html">Run Risk X-Ray</a></div>

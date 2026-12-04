@@ -1,11 +1,11 @@
 (() => {
   const { escape, money, date, notify } = Shield;
-  const form = document.getElementById('policy-form');
   const policyList = document.getElementById('policies-list');
+  const policyDetails = document.getElementById('policy-details');
   const gapList = document.getElementById('gap-list');
   const today = ShieldDemoData.dateFromToday;
   const statuses = ['Open', 'In review', 'Verified addressed'];
-  let editedId = null;
+  let viewedId = null;
 
   function renderPolicies() {
     const { policies } = Shield.state;
@@ -19,11 +19,52 @@
             <td>${money(policy.limit)}</td>
             <td>${date(policy.renewal)}<br><span class="badge ${policy.renewal < today() ? 'warning' : 'neutral'}">${policy.renewal < today() ? 'Past renewal' : 'Current'}</span></td>
             <td>${escape(policy.source)}</td>
-            <td><button type="button" class="text-button" data-edit="${escape(policy.id)}" aria-label="Edit ${escape(policy.name)}">Edit</button>
-              <button type="button" class="text-button" data-remove="${escape(policy.id)}" aria-label="Remove ${escape(policy.name)}">Remove</button></td>
+            <td><button type="button" class="text-button" data-view="${escape(policy.id)}" aria-label="View details for ${escape(policy.name)}" aria-expanded="${viewedId === policy.id}">${viewedId === policy.id ? 'Hide details' : 'View details'}</button>
+              <button type="button" class="text-button" data-cancel="${escape(policy.id)}" aria-label="Cancel ${escape(policy.name)}">Cancel</button></td>
           </tr>`).join('')}</tbody>
         </table>
-      </div>` : '<p class="empty-state">No policy records yet. Add a fictional policy below.</p>';
+      </div>` : '<p class="empty-state">No policy records yet. Browse <a href="../insurance-options/index.html">insurance options</a> to select sample coverage.</p>';
+    renderPolicyDetails();
+  }
+
+  function renderPolicyDetails() {
+    if (!viewedId) {
+      policyDetails.innerHTML = '';
+      return;
+    }
+    const policy = Shield.state.policies.find(record => record.id === viewedId);
+    if (!policy) {
+      viewedId = null;
+      policyDetails.innerHTML = '';
+      return;
+    }
+
+    const linkedGaps = Shield.state.gaps.filter(gap => gap.policyId === policy.id);
+    const matchingOption = ShieldDemoData.insuranceOptions?.find(option =>
+      option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
+    );
+
+    policyDetails.innerHTML = `
+      <article class="managed-record" aria-label="Policy details for ${escape(policy.name)}">
+        <div class="section-row">
+          <h3>${escape(policy.name)}</h3>
+          <button type="button" class="secondary" data-close-details>Close details</button>
+        </div>
+        <ul class="plain-list">
+          <li class="section-row"><span>Insurer</span><strong>${escape(policy.insurer)}</strong></li>
+          <li class="section-row"><span>Category</span><strong>${escape(policy.category)}</strong></li>
+          <li class="section-row"><span>Coverage limit</span><strong>${money(policy.limit)}</strong></li>
+          <li class="section-row"><span>Renewal date</span><strong>${date(policy.renewal)}</strong></li>
+          <li class="section-row"><span>Record source</span><strong>${escape(policy.source)}</strong></li>
+          <li class="section-row"><span>Linked coverage gaps</span><strong>${linkedGaps.length ? linkedGaps.map(gap => escape(gap.title)).join(', ') : 'None'}</strong></li>
+        </ul>
+        ${matchingOption?.clauses?.length ? `
+          <details open>
+            <summary>Policy clauses</summary>
+            <ul class="plain-list">${matchingOption.clauses.map(clause => `<li>${escape(clause)}</li>`).join('')}</ul>
+          </details>` : ''}
+        ${matchingOption?.exclusions ? `<p><strong>Example exclusions:</strong> ${escape(matchingOption.exclusions)}</p>` : ''}
+      </article>`;
   }
 
   function formatGapExposure(gap) {
@@ -67,14 +108,6 @@
     }).join('')}</div>` : '<p class="empty-state">Assessment not yet completed. Run a sample Risk X-Ray to see potential gaps here.</p>';
   }
 
-  function closeEditor() {
-    editedId = null;
-    form.reset();
-    document.getElementById('policy-form-heading').textContent = 'Add a policy';
-    document.getElementById('policy-submit').textContent = 'Add policy';
-    document.getElementById('cancel-policy').hidden = true;
-  }
-
   function reopenLinkedGaps(id, message) {
     for (const gap of Shield.state.gaps.filter(gap => gap.policyId === id)) {
       gap.policyId = '';
@@ -87,60 +120,31 @@
     const button = event.target.closest('button');
     if (!button) return;
 
-    const { edit, remove } = button.dataset;
-    const policy = Shield.state.policies.find(policy => policy.id === (edit ?? remove));
+    const { view, cancel } = button.dataset;
+    const policy = Shield.state.policies.find(policy => policy.id === (view ?? cancel));
     if (!policy) return;
 
-    if (edit) {
-      editedId = policy.id;
-      for (const [key, value] of Object.entries(policy)) {
-        const field = form.elements.namedItem(key);
-        if (field) field.value = value;
-      }
-      document.getElementById('policy-form-heading').textContent = 'Edit policy';
-      document.getElementById('policy-submit').textContent = 'Save policy';
-      document.getElementById('cancel-policy').hidden = false;
+    if (view) {
+      viewedId = viewedId === policy.id ? null : policy.id;
       notify('policy-feedback', '');
-      form.elements.namedItem('name').focus();
+      renderPolicies();
       return;
     }
 
-    if (!window.confirm(`Remove the policy “${policy.name}”? Linked gaps will return to review.`)) return;
+    if (!window.confirm(`Cancel the policy “${policy.name}”? Linked gaps will return to review.`)) return;
     Shield.state.policies = Shield.state.policies.filter(record => record.id !== policy.id);
-    reopenLinkedGaps(policy.id, `Policy removed, verification reopened (${policy.name})`);
+    reopenLinkedGaps(policy.id, `Policy cancelled, verification reopened (${policy.name})`);
     Shield.save();
-    if (editedId === policy.id) closeEditor();
+    if (viewedId === policy.id) viewedId = null;
     renderPolicies();
     renderGaps();
-    notify('policy-feedback', 'Policy removed.');
+    notify('policy-feedback', 'Policy cancelled.');
   });
 
-  document.getElementById('cancel-policy').addEventListener('click', () => {
-    closeEditor();
-    notify('policy-feedback', 'Edit cancelled.');
-    form.elements.namedItem('name').focus();
-  });
-
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const fields = Shield.formValues(form);
-    if (!fields.name || !fields.insurer) {
-      notify('policy-feedback', 'Enter a policy name and insurer.');
-      return;
-    }
-    const updated = { ...fields, id: editedId ?? Shield.uid(), limit: Number(fields.limit), source: fields.source || 'Manual entry' };
-    const current = Shield.state.policies.find(policy => policy.id === editedId);
-    const coverageChanged = current && ['category', 'limit', 'renewal', 'insurer', 'name'].some(field => current[field] !== updated[field]);
-
-    if (current) Object.assign(current, updated);
-    else Shield.state.policies.push(updated);
-    if (coverageChanged) reopenLinkedGaps(updated.id, `Policy details changed, verification reopened (${updated.name})`);
-
-    Shield.save();
-    closeEditor();
+  policyDetails.addEventListener('click', event => {
+    if (!event.target.closest('[data-close-details]')) return;
+    viewedId = null;
     renderPolicies();
-    renderGaps();
-    notify('policy-feedback', current ? 'Policy updated.' : 'Policy added.');
   });
 
   gapList.addEventListener('submit', event => {
