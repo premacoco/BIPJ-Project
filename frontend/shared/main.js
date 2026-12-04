@@ -159,6 +159,91 @@ window.Shield = (() => {
       </figure>`;
   }
 
+  function summarizeBundle(selected) {
+    const areaMap = new Map();
+    let totalPremium = 0;
+    let totalCoverage = 0;
+    const clauses = [];
+    const exclusions = [];
+
+    for (const option of selected) {
+      totalPremium += Number(option.premium || 0);
+      for (const [risk, cover, limit, insurer] of option.covers) {
+        const amount = Number(limit || 0);
+        totalCoverage += amount;
+        const group = areaMap.get(risk) ?? { category: risk, totalLimit: 0, items: [] };
+        group.totalLimit += amount;
+        group.items.push({ cover, limit: amount, insurer: insurer ?? option.providers, policyName: option.name });
+        areaMap.set(risk, group);
+      }
+      for (const text of option.clauses ?? []) {
+        clauses.push({ policyName: option.name, text });
+      }
+      if (option.exclusions) {
+        exclusions.push({ policyName: option.name, text: option.exclusions });
+      }
+    }
+
+    const orderedAreas = [];
+    for (const category of ShieldDemoData.categories) {
+      if (areaMap.has(category)) orderedAreas.push(areaMap.get(category));
+    }
+    for (const [category, group] of areaMap) {
+      if (!ShieldDemoData.categories.includes(category)) orderedAreas.push(group);
+    }
+
+    return { totalPremium, totalCoverage, coverageByArea: orderedAreas, clauses, exclusions };
+  }
+
+  function renderBundleSummary(selected) {
+    const summary = summarizeBundle(selected);
+    const coverCount = summary.coverageByArea.reduce((sum, area) => sum + area.items.length, 0);
+
+    return `
+      <div class="bundle-totals">
+        <div class="bundle-stat">
+          <span class="bundle-stat-label">Total combined coverage</span>
+          <strong class="bundle-stat-value">${money(summary.totalCoverage)}</strong>
+          <span class="bundle-stat-meta">Across ${coverCount} ${coverCount === 1 ? 'cover item' : 'cover items'} in ${summary.coverageByArea.length} ${summary.coverageByArea.length === 1 ? 'area' : 'areas'}</span>
+        </div>
+        <div class="bundle-stat">
+          <span class="bundle-stat-label">Total annual premium</span>
+          <strong class="bundle-stat-value">${money(summary.totalPremium)} / year</strong>
+          <span class="bundle-stat-meta">Across ${selected.length} selected ${selected.length === 1 ? 'policy' : 'policies'} (illustrative)</span>
+        </div>
+      </div>
+      <div class="bundle-section">
+        <h3>Combined coverage by risk area</h3>
+        <ul class="plain-list">
+          ${summary.coverageByArea.map(area => `
+            <li>
+              <div class="section-row">
+                <strong>${escape(area.category)}</strong>
+                <strong>${money(area.totalLimit)}</strong>
+              </div>
+              <ul class="bundle-sublist">
+                ${area.items.map(item => `<li>${escape(item.cover)} · ${money(item.limit)} (${escape(item.policyName)}${item.insurer ? ` · ${escape(item.insurer)}` : ''})</li>`).join('')}
+              </ul>
+            </li>`).join('')}
+        </ul>
+      </div>
+      <div class="bundle-section">
+        <h3>Compiled policy clauses &amp; exclusions</h3>
+        ${summary.clauses.length ? `
+          <p class="bundle-subheading"><strong>Policy clauses (${summary.clauses.length})</strong></p>
+          <ul class="plain-list clause-list">
+            ${summary.clauses.map(clause => `
+              <li><span class="badge neutral">${escape(clause.policyName)}</span> ${escape(clause.text)}</li>`).join('')}
+          </ul>` : ''}
+        ${summary.exclusions.length ? `
+          <p class="bundle-subheading"><strong>Exclusions (${summary.exclusions.length})</strong></p>
+          <ul class="plain-list clause-list">
+            ${summary.exclusions.map(item => `
+              <li><span class="badge warning">${escape(item.policyName)}</span> ${escape(item.text)}</li>`).join('')}
+          </ul>` : ''}
+      </div>`;
+  }
+
   updateTicketNotifications = ShieldShell.render(root, page, state.profile.name, {
     claims: state.claims, storageKey: key, date, escape
   });
@@ -172,6 +257,6 @@ window.Shield = (() => {
     storageKey: key, refresh,
     get state() { return state; },
     root, save, reset, escape, money, date, uid, notify, formValues, renewals,
-    gapExposure, totalUncovered, gapBreakdown, renderGapChart
+    gapExposure, totalUncovered, gapBreakdown, renderGapChart, summarizeBundle, renderBundleSummary
   };
 })();

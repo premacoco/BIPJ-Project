@@ -18,10 +18,12 @@
 
   function renderBundle() {
     const selected = selectedOptions();
-    const total = selected.reduce((sum, option) => sum + option.premium, 0);
     const hasSelection = selected.length > 0;
+    const summary = Shield.summarizeBundle(selected);
 
-    bundleTotal.textContent = `${selected.length} ${selected.length === 1 ? 'policy' : 'policies'} · ${Shield.money(total)} / year`;
+    bundleTotal.textContent = hasSelection
+      ? `${selected.length} ${selected.length === 1 ? 'policy' : 'policies'} · ${Shield.money(summary.totalCoverage)} total cover`
+      : '0 policies selected';
     bundleList.innerHTML = hasSelection
       ? `<ul class="plain-list">${selected.map(option => `
           <li class="bundle-item">
@@ -30,13 +32,14 @@
               <p>${Shield.escape(option.providers)} · ${Shield.money(option.premium)} / year (illustrative)</p>
             </div>
             <button type="button" class="secondary" data-remove-option="${Shield.escape(option.id)}" aria-label="Remove ${Shield.escape(option.name)} from bundle">Remove</button>
-          </li>`).join('')}</ul>`
+          </li>`).join('')}</ul>
+        ${Shield.renderBundleSummary(selected)}`
       : '<p class="empty-state">No policies selected yet. Use “Add to bundle” on any option above.</p>';
 
     proceedButton.disabled = !hasSelection;
     proceedButton.setAttribute('aria-disabled', String(!hasSelection));
     bundleHint.textContent = hasSelection
-      ? `Total estimated annual premium: ${Shield.money(total)} (illustrative)`
+      ? `Total coverage: ${Shield.money(summary.totalCoverage)} · Total annual premium: ${Shield.money(summary.totalPremium)} (illustrative)`
       : 'Select at least one policy to proceed to payment.';
   }
 
@@ -67,6 +70,11 @@
         <p><strong>${Shield.money(option.premium)}</strong> / year (illustrative)</p>
         <ul class="plain-list">${option.covers.map(([risk, cover, limit]) =>
           `<li><strong>${Shield.escape(risk)}</strong><p>${Shield.escape(cover)} · ${Shield.money(limit)}</p></li>`).join('')}</ul>
+        ${option.clauses?.length ? `
+          <details>
+            <summary>Key clauses (${option.clauses.length})</summary>
+            <ul class="option-clauses">${option.clauses.map(clause => `<li>${Shield.escape(clause)}</li>`).join('')}</ul>
+          </details>` : ''}
         <p class="exclusions"><strong>Example exclusions</strong><br>${Shield.escape(option.exclusions)}</p>
         <div class="option-actions">
           <button type="button" data-add-option="${Shield.escape(option.id)}"${inBundle ? ' disabled aria-pressed="true"' : ''}>${inBundle ? 'Added to bundle' : 'Add to bundle'}</button>

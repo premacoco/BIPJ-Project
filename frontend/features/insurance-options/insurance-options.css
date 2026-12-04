@@ -1,7 +1,24 @@
 .option { display: flex; flex-direction: column; }
 .option .exclusions { margin-top: auto; padding-top: 1rem; }
 .option > p:nth-of-type(2) { color: var(--accent); }
+.option details summary { color: var(--accent); font-weight: 650; cursor: pointer; }
+.option-clauses { margin: 0.5rem 0 0; padding-inline-start: 1.15rem; color: var(--muted); display: grid; gap: 0.35rem; }
 .option-actions { margin-top: 1rem; }
 .option-actions button { width: 100%; }
 .bundle-item { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .bundle-hint { color: var(--muted); font-size: 0.92rem; }
+.bundle-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.bundle-stat {
+  display: grid; gap: 0.2rem; padding: 0.85rem 1rem; background: var(--tint);
+  border: 1px solid #bdded5; border-radius: 0.6rem;
+}
+.bundle-stat-label { font-size: 0.875rem; font-weight: 700; color: var(--muted); }
+.bundle-stat-value { font-size: 1.45rem; font-weight: 800; color: var(--accent); line-height: 1.2; }
+.bundle-stat-meta { font-size: 0.875rem; color: var(--muted); }
+.bundle-section {
+  margin-top: 1rem; padding: 0.95rem 1rem; background: var(--canvas);
+  border: 1px solid var(--line); border-radius: 0.65rem; display: grid; gap: 0.65rem;
+}
+.bundle-sublist { margin: 0.35rem 0 0; padding-inline-start: 1.2rem; color: var(--muted); display: grid; gap: 0.2rem; }
+.bundle-subheading { color: var(--ink); margin-top: 0.25rem; }
+.clause-list li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.45rem; }

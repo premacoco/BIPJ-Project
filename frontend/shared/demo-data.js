@@ -24,6 +24,11 @@ window.ShieldDemoData = (() => {
       providers: 'Summit Digital',
       premium: 680,
       covers: [['Cyber', 'Incident response and data recovery', 50000, 'Summit Digital']],
+      clauses: [
+        'Includes 24-hour cyber incident response hotline and forensic triage.',
+        'Covers restoration of cloud and point-of-sale data from verified backups.',
+        'Claims must be notified within 72 hours of suspected breach discovery.'
+      ],
       exclusions: 'Known incidents and outages limited to third-party platforms.'
     },
     {
@@ -34,6 +39,11 @@ window.ShieldDemoData = (() => {
       covers: [
         ['Assets', 'Stock and contents', 100000, 'Harbour Assurance'],
         ['Supply chain', 'Goods in transit', 50000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Provides warehouse-to-warehouse transit cover for declared retail stock.',
+        'Values damaged stock and premises contents on a replacement-cost basis.',
+        'Applies a S$1,000 deductible per transit or property claim.'
       ],
       exclusions: 'Routine wear, packaging faults and loss caused solely by shipment delays.'
     },
@@ -46,6 +56,11 @@ window.ShieldDemoData = (() => {
         ['Cyber', 'Incident response', 100000, 'Summit Digital'],
         ['Assets', 'Equipment and contents', 200000, 'Harbour Assurance'],
         ['Supply chain', 'Named supplier interruption', 75000, 'Harbour Assurance']
+      ],
+      clauses: [
+        'Applies a 72-hour waiting period to named supplier interruption claims.',
+        'Covers emergency equipment hire and overtime recovery expenses.',
+        'Includes an annual aggregate cyber response limit across listed systems.'
       ],
       exclusions: 'Unlisted suppliers and equipment that fails through routine wear.'
     }

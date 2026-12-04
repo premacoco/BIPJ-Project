@@ -18,7 +18,7 @@
     return;
   }
 
-  const totalPremium = selected.reduce((sum, option) => sum + option.premium, 0);
+  const { totalPremium } = Shield.summarizeBundle(selected);
 
   container.innerHTML = `
     <div class="two-columns">
@@ -35,13 +35,9 @@
                 <strong>${money(option.premium)} / year</strong>
               </div>
               <p>${escape(option.providers)}</p>
-              <p>${option.covers.map(([risk, cover, limit]) => `${escape(risk)}: ${escape(cover)} (${money(limit)})`).join(' · ')}</p>
             </li>`).join('')}
         </ul>
-        <div class="section-row">
-          <strong>Total annual premium (illustrative)</strong>
-          <strong>${money(totalPremium)}</strong>
-        </div>
+        ${Shield.renderBundleSummary(selected)}
       </section>
       <section class="panel" aria-labelledby="checkout-heading">
         <h2 id="checkout-heading">Fictional payment details</h2>
