@@ -49,6 +49,9 @@
               <option>GIRO</option>
             </select>
           </label>
+          <label>Card number (fictional)
+            <input name="cardNumber" type="text" inputmode="numeric" autocomplete="off" required minlength="13" maxlength="23" placeholder="0000 0000 0000 0000">
+          </label>
           <label>Billing organisation
             <input name="organisation" required maxlength="100" value="${escape(Shield.state.profile.name)}">
           </label>
@@ -71,9 +74,14 @@
   const form = document.getElementById('payment-form');
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const { method, organisation, email, confirm } = Shield.formValues(form);
+    const { method, cardNumber, organisation, email, confirm } = Shield.formValues(form);
+    const cardLength = cardNumber.replace(/\s+/g, '').length;
     if (!organisation || !email || confirm !== 'on') {
       Shield.notify('payment-feedback', 'Complete the sample billing details and confirm the checkout notice.');
+      return;
+    }
+    if (cardLength < 13 || cardLength > 19) {
+      Shield.notify('payment-feedback', 'Enter a card number between 13 and 19 characters.');
       return;
     }
 
