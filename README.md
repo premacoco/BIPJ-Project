@@ -18,6 +18,14 @@ The public workspace saves profile, policy, claim and review edits in browser st
 
 Choose **Get started** to create an SME account or redeem an insurer invite. After SME signup, the login page confirms that the account was created. Log in to open the **Overview dashboard**, with **Log out** in the sidebar. Insurer signup and login open the protected **Claims inbox**. Account and session records last until the local preview stops. **Explore workspace** also opens the sample SME pages without signing in.
 
+### Profile and name suggestions
+
+Use **My profile** at the bottom of the sidebar. Both roles can edit their display name. The signup email and organisation are shown as read-only. The SME organisation comes from **Business Profile**, and the insurer organisation comes from its invite.
+
+To test the suggestions, enter `mei.tan@example.test` at signup and choose **Use Mei Tan**. After logging in as an SME, enter `https://bright-harbour.example` in **Business Profile → Company website**, choose **Use Bright Harbour**, and save. Open **My profile** to see the saved business name. For an insurer, redeem an invite and check that **My profile** shows the invite's organisation.
+
+Both suggestions are generated in the browser by reading the text of the email or website address. They require no external lookup. The Node preview stores the account name in memory, and the SME business details use the existing browser storage.
+
 ### Generate an insurer invite
 
 Stop any running preview with **Ctrl+C** in its terminal. From the project root, run this command in PowerShell to start the preview on port 8080 with a fresh invite.

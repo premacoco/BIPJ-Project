@@ -25,6 +25,7 @@ window.ShieldShell = (() => {
         </nav>
         <a class="sidebar-footer" href="${root}index.html">Back to home</a>
         <div class="sidebar-session" data-sme-session hidden>
+          <a class="sidebar-profile-link" href="/account/profile">My profile<span data-sme-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>
@@ -51,14 +52,22 @@ window.ShieldShell = (() => {
 
   async function bindSmeSession(shell, root) {
     if (window.location.protocol === 'file:') return;
+    let account;
     try {
       const response = await fetch(root + 'api/auth/session');
-      if (!response.ok || (await response.json()).role !== 'sme') return;
+      if (!response.ok) return;
+      account = await response.json();
+      if (account.role !== 'sme') return;
     } catch {
       return;
     }
 
     const session = shell.querySelector('[data-sme-session]');
+    const name = session.querySelector('[data-sme-name]');
+    if (account.displayName) {
+      name.textContent = account.displayName;
+      name.hidden = false;
+    }
     const logout = session.querySelector('[data-sme-logout]');
     const feedback = session.querySelector('[data-sme-session-feedback]');
     session.hidden = false;

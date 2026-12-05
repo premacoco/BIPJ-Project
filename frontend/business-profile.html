@@ -25,6 +25,10 @@
         <h2>Organisation details</h2>
         <form id="profile-form">
           <div class="form-grid">
+            <div class="stack">
+              <label>Company website<input type="url" name="website" autocomplete="url" maxlength="254" placeholder="https://bright-harbour.example"></label>
+              <button type="button" class="secondary" id="use-company-name" hidden></button>
+            </div>
             <label>Business name<input name="name" required maxlength="100"></label>
             <label>UEN<input name="uen" required maxlength="30"></label>
             <label>Industry<select name="industry" required><option>Retail &amp; wholesale</option><option>Technology services</option><option>Manufacturing</option><option>Other services</option></select></label>

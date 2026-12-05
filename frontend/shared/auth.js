@@ -14,6 +14,27 @@
     }
     accountType.addEventListener('change', updateInvite);
     updateInvite();
+
+    const email = form.elements.namedItem('email');
+    const displayName = form.elements.namedItem('displayName');
+    const useSuggestion = form.querySelector('[data-suggest-name]');
+    let suggestion = '';
+    function suggestName() {
+      const words = email.value.trim().split('@')[0].split('+')[0].split(/[._-]/);
+      const looksLikeName = email.validity.valid && email.value.includes('@') &&
+        words.length > 1 && words.every(word => /^\p{L}+$/u.test(word));
+      suggestion = looksLikeName ? words.map(word => word[0].toUpperCase() + word.slice(1).toLowerCase()).join(' ') : '';
+      useSuggestion.hidden = !suggestion || Boolean(displayName.value.trim()) || suggestion.length > 80;
+      useSuggestion.textContent = `Use ${suggestion}`;
+    }
+    email.addEventListener('input', suggestName);
+    displayName.addEventListener('input', suggestName);
+    useSuggestion.addEventListener('click', () => {
+      displayName.value = suggestion;
+      useSuggestion.hidden = true;
+      displayName.focus();
+    });
+    suggestName();
   }
 
   const feedback = document.getElementById('account-feedback');

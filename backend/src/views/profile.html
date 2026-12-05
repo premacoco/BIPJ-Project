@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My profile | SME Shield AI</title>
+  <link rel="stylesheet" href="/shared/styles.css">
+  <script src="/shared/auth.js" defer></script>
+  <script src="/shared/demo-data.js" defer></script>
+  <script src="/shared/app-shell.js" defer></script>
+  <script src="/shared/main.js" defer></script>
+  <script src="/shared/profile.js" defer></script>
+</head>
+<body class="workspace" data-account-role="{{role}}">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-profile-shell>
+    <aside class="sidebar" id="workspace-nav" aria-label="Workspace navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <nav aria-label="Workspace">
+        <a href="{{workspaceUrl}}">{{workspaceLabel}}</a>
+      </nav>
+      <a class="sidebar-footer" href="/">Back to home</a>
+      <div class="sidebar-session">
+        <a class="sidebar-profile-link" href="/account/profile" aria-current="page">My profile</a>
+        <form method="post" action="/api/auth/logout" data-account-form>
+          <button type="submit" class="secondary">Log out</button>
+        </form>
+      </div>
+    </aside>
+    <header class="topbar">
+      <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
+      <span class="topbar-title">My profile</span>
+    </header>
+  </div>
+  <main class="workspace-content" id="main-content" tabindex="-1">
+    <header class="page-header"><h1>My profile</h1></header>
+    <p class="feedback" id="account-feedback" role="status"></p>
+    <div class="two-columns">
+      <section class="panel" aria-labelledby="profile-details-heading">
+        <h2 id="profile-details-heading">My details</h2>
+        <dl class="stack">
+          <div><dt>Name</dt><dd><strong id="profile-name">{{displayName}}</strong></dd></div>
+          <div><dt>Email</dt><dd><strong>{{email}}</strong></dd></div>
+        </dl>
+        <button type="button" class="secondary" id="edit-profile-name">Edit name</button>
+        <form id="profile-name-form" method="post" action="/api/auth/profile" hidden>
+          <label>Display name<input name="displayName" autocomplete="name" maxlength="80" required></label>
+          <div class="actions">
+            <button type="submit">Save name</button>
+            <button type="button" class="secondary" id="cancel-profile-edit">Cancel</button>
+          </div>
+        </form>
+        <p class="feedback" id="profile-name-feedback" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="profile-organisation-heading">
+        <h2 id="profile-organisation-heading">Organisation</h2>
+        <p><strong id="profile-organisation">{{organisation}}</strong></p>
+        <a href="/business-profile.html" id="profile-business-link" hidden>Open Business Profile</a>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

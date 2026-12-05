@@ -1,6 +1,4 @@
 .insurer-content > .feedback:empty { display: none; }
-.insurer-logout { margin: 0.45rem 0.55rem 0; }
-.insurer-logout button { width: 100%; }
 .insurer-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .insurer-metric { border-block-start: 3px solid #69a99a; }
 .insurer-metric[data-status="review"] { border-block-start-color: #6a9cbe; }

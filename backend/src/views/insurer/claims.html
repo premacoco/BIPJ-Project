@@ -22,9 +22,12 @@
         <a href="/account/insurer" aria-current="page">Claims inbox</a>
       </nav>
       <a class="sidebar-footer" href="/">Back to home</a>
-      <form method="post" action="/api/auth/logout" data-account-form class="insurer-logout">
-        <button type="submit" class="secondary">Log out</button>
-      </form>
+      <div class="sidebar-session">
+        <a class="sidebar-profile-link" href="/account/profile">My profile<span>{{displayName}}</span></a>
+        <form method="post" action="/api/auth/logout" data-account-form>
+          <button type="submit" class="secondary">Log out</button>
+        </form>
+      </div>
     </aside>
     <header class="topbar">
       <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>

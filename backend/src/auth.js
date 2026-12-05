@@ -8,6 +8,7 @@ const sessionCookie = 'shield_session';
 const sessionSeconds = 8 * 60 * 60;
 const smeDashboard = '/features/insurance-management%20-Favian/dashboard.html';
 const insurerView = new URL('./views/insurer/claims.html', import.meta.url);
+const profileView = new URL('./views/profile.html', import.meta.url);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function digest(value) {
@@ -21,6 +22,20 @@ function respond(response, status, body, headers = {}) {
     ...headers
   });
   response.end(JSON.stringify(body));
+}
+
+async function serveView(request, response, view, values) {
+  const template = await readFile(view, 'utf8');
+  const html = template.replace(/\{\{(\w+)\}\}/g, (_, field) => (values[field] ?? '')
+    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'));
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end(request.method === 'HEAD' ? undefined : html);
+}
+
+function displayNameFrom(value) {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  return name && name.length <= 80 ? name : null;
 }
 
 function cookie(value, maxAge = sessionSeconds) {
@@ -106,6 +121,11 @@ export function createAuth(env) {
   async function register(request, response, body, login) {
     const { email, password } = login;
     const { accountType, inviteCode } = body;
+    const displayName = body.displayName === undefined ? '' : displayNameFrom(body.displayName);
+    if (displayName === null) {
+      respond(response, 400, { error: 'Enter a name of up to 80 characters.' });
+      return;
+    }
     if (accountType !== 'sme' && accountType !== 'insurer') {
       respond(response, 400, { error: 'Choose SME or Insurer.' });
       return;
@@ -131,7 +151,7 @@ export function createAuth(env) {
       respond(response, 409, { error: 'This invitation or email address has already been used.' });
       return;
     }
-    const account = { email, role: accountType, salt, key };
+    const account = { email, role: accountType, displayName, salt, key };
     if (accountType === 'insurer') {
       account.organisation = invitation.organisation;
       invitation = undefined;
@@ -197,7 +217,7 @@ export function createAuth(env) {
       return;
     }
 
-    if (path === '/account/sme' || path === '/account/insurer') {
+    if (['/account/sme', '/account/insurer', '/account/profile'].includes(path)) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
         return;
@@ -207,19 +227,28 @@ export function createAuth(env) {
         response.writeHead(303, { Location: '/login.html', 'Cache-Control': 'no-store' }).end();
         return;
       }
-      if (path !== `/account/${account.role}`) {
+      if (path !== '/account/profile' && path !== `/account/${account.role}`) {
         respond(response, 403, { error: 'This workspace is restricted to the other account type.' });
         return;
       }
-      if (account.role === 'sme') {
+      if (path === '/account/sme') {
         response.writeHead(303, { Location: smeDashboard, 'Cache-Control': 'no-store' }).end();
         return;
       }
-      const template = await readFile(insurerView, 'utf8');
-      const name = account.organisation.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-      const html = template.replace('{{organisation}}', () => name);
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      response.end(request.method === 'HEAD' ? undefined : html);
+      if (path === '/account/profile') {
+        await serveView(request, response, profileView, {
+          email: account.email,
+          displayName: account.displayName,
+          organisation: account.organisation,
+          role: account.role,
+          workspaceUrl: `/account/${account.role}`,
+          workspaceLabel: account.role === 'sme' ? 'Overview' : 'Claims inbox'
+        });
+      } else {
+        await serveView(request, response, insurerView, {
+          organisation: account.organisation, displayName: account.displayName
+        });
+      }
       return;
     }
 
@@ -227,7 +256,30 @@ export function createAuth(env) {
       if (request.method !== 'GET') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
       } else {
-        respond(response, 200, { role: accountFor(request)?.role ?? null });
+        const account = accountFor(request);
+        respond(response, 200, account ? { role: account.role, displayName: account.displayName } : { role: null });
+      }
+      return;
+    }
+
+    if (path === '/api/auth/profile') {
+      if (request.method !== 'PATCH') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PATCH' });
+        return;
+      }
+      const account = accountFor(request);
+      if (!account) {
+        respond(response, 401, { error: 'Log in to edit your profile.' });
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open your profile from the local preview.' });
+      } else {
+        const displayName = displayNameFrom((await readBody(request))?.displayName);
+        if (!displayName) {
+          respond(response, 400, { error: 'Enter a name of up to 80 characters.' });
+          return;
+        }
+        account.displayName = displayName;
+        respond(response, 200, { displayName });
       }
       return;
     }
