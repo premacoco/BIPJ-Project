@@ -9,21 +9,27 @@ window.ShieldShell = (() => {
     ['reviews', 'Reviews & alerts', 'features/reviews-alerts/index.html']
   ];
 
+  function accountPath(path) {
+    const prefix = window.location.pathname.match(/^\/account\/as\/[a-f0-9-]{36}(?=\/)/)?.[0] ?? '';
+    return prefix + path;
+  }
+
   function render(root, page, organisation, notificationOptions) {
     const shell = document.querySelector('[data-app-shell]');
     if (!shell) return;
 
     const active = navigation.find(([id]) => id === page);
+    const home = accountPath('') ? '/index.html' : `${root}index.html`;
     const link = ([id, label, url]) =>
       `<a href="${root}${url}"${id === page ? ' aria-current="page"' : ''}>${label}</a>`;
     shell.innerHTML = `
       <aside class="sidebar" id="workspace-nav" aria-label="Workspace navigation">
-        <a class="brand" href="${root}index.html"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+        <a class="brand" href="${home}"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
         <nav aria-label="Workspace">
           ${navigation.map(link).join('')}
         </nav>
         <div class="sidebar-session" data-sme-session hidden>
-          <a class="sidebar-profile-link" href="/account/profile"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
+          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>
@@ -44,15 +50,15 @@ window.ShieldShell = (() => {
 
     shell.querySelector('[data-organisation]').textContent = organisation;
     bindNavigation(shell);
-    bindSmeSession(shell, root);
+    bindSmeSession(shell);
     return bindTicketNotifications(shell.querySelector('[data-sme-notifications]'), root, notificationOptions);
   }
 
-  async function bindSmeSession(shell, root) {
-    if (window.location.protocol === 'file:') return;
+  async function bindSmeSession(shell) {
+    if (!accountPath('')) return;
     let account;
     try {
-      const response = await fetch(root + 'api/auth/session');
+      const response = await fetch(accountPath('/api/auth/session'));
       if (!response.ok) return;
       account = await response.json();
       if (account.role !== 'sme') return;
@@ -73,9 +79,9 @@ window.ShieldShell = (() => {
       logout.disabled = true;
       feedback.textContent = '';
       try {
-        const response = await fetch(root + 'api/auth/logout', { method: 'POST' });
+        const response = await fetch(accountPath('/api/auth/logout'), { method: 'POST' });
         if (!response.ok) throw new Error('Logout failed.');
-        window.location.assign(root + 'login.html');
+        window.location.assign('/login.html');
       } catch {
         feedback.textContent = 'Could not log out. Try again.';
         logout.disabled = false;
@@ -183,5 +189,5 @@ window.ShieldShell = (() => {
     document.querySelector('main').addEventListener('click', closeMenu);
   }
 
-  return { render, bindNavigation, bindNotificationMenu };
+  return { accountPath, render, bindNavigation, bindNotificationMenu };
 })();

@@ -32,7 +32,7 @@ const inviteSettings = configureInsurer ? {
   INSURER_INVITE_CODE: generatedCode
 } : process.env;
 const frontend = fileURLToPath(new URL('./frontend/', import.meta.url));
-const handleAuth = createAuth(inviteSettings);
+const { handleAuth, accountFor, needsSmeAccess } = createAuth(inviteSettings);
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -51,10 +51,36 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  const scope = /^\/account\/as\/([a-f0-9-]{36})(\/.*)$/.exec(pathname);
+  const accountId = scope?.[1];
+  if (scope) {
+    pathname = scope[2];
+    const account = accountFor(request, accountId);
+    if (!account) {
+      if (['GET', 'HEAD'].includes(request.method) && (pathname.endsWith('.html') || pathname.startsWith('/account/'))) {
+        response.writeHead(303, { Location: '/login.html', 'Cache-Control': 'no-store' }).end();
+      } else {
+        response.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        response.end(JSON.stringify({ error: 'Log in to open this account.' }));
+      }
+      return;
+    }
+    if (pathname.endsWith('.html') && account.role !== 'sme' &&
+        (pathname === '/business-profile.html' || pathname.startsWith('/features/'))) {
+      response.writeHead(403, { 'Cache-Control': 'no-store' }).end('This page is for SME accounts.');
+      return;
+    }
+    const featurePage = pathname.startsWith('/features/') && (pathname.endsWith('.html') || pathname.endsWith('/'));
+    if (featurePage && ['GET', 'HEAD'].includes(request.method) && needsSmeAccess(account)) {
+      response.writeHead(303, { Location: `/account/as/${accountId}/account/sme`, 'Cache-Control': 'no-store' }).end();
+      return;
+    }
+  }
+
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/account/') ||
       pathname === '/api/preview/claim-tickets' || pathname === '/api/insurer/claim-tickets') {
     try {
-      await handleAuth(request, response, pathname, `http://${host}:${server.address().port}`);
+      await handleAuth(request, response, pathname, `http://${host}:${server.address().port}`, accountId);
     } catch (error) {
       console.error('Account request failed:', error.message);
       if (!response.headersSent) response.writeHead(500, { 'Cache-Control': 'no-store' });

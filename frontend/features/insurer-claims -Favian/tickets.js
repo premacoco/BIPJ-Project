@@ -1,5 +1,6 @@
 window.InsurerTickets = (() => {
-  const reviewKey = 'sme-shield-insurer-reviews-v1';
+  const reviewKey = 'sme-shield-insurer-reviews-v1' + ShieldShell.accountPath('');
+  const ticketsPath = ShieldShell.accountPath('/api/insurer/claim-tickets');
   const { insurerKey } = ShieldDemoData;
   const organisation = insurerKey(document.getElementById('insurer-organisation').textContent);
   let delivered = [];
@@ -35,7 +36,7 @@ window.InsurerTickets = (() => {
 
   async function refreshDelivered() {
     const beforeReview = reviewVersion;
-    const response = await fetch('/api/insurer/claim-tickets', { cache: 'no-store' });
+    const response = await fetch(ticketsPath, { cache: 'no-store' });
     if (response.status === 401) {
       window.location.assign('/login.html');
       return false;
@@ -62,7 +63,7 @@ window.InsurerTickets = (() => {
   }
 
   async function updateReview(ticket, status, document) {
-    const response = await fetch('/api/insurer/claim-tickets', {
+    const response = await fetch(ticketsPath, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: ticket.id, status, document })
@@ -84,7 +85,7 @@ window.InsurerTickets = (() => {
   }
 
   function url(ticket) {
-    return '/account/insurer?' + new URLSearchParams({ ticket: ticket.id });
+    return ShieldShell.accountPath('/account/insurer') + '?' + new URLSearchParams({ ticket: ticket.id });
   }
 
   return { reviewKey, load, refreshDelivered, markRead, updateReview, url };

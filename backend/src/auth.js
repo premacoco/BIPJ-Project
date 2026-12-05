@@ -1,9 +1,11 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { createPreviewDelivery } from './features/insurer-claims/preview-delivery.js';
 import { createSmeOrganisations } from './features/insurance-management/sme-organisations.js';
+import { createInsurerAccess } from './features/insurer-claims/insurer-access.js';
 import { createInsurerInvites, inviteMinutes } from './features/insurer-claims/insurer-invites.js';
+import { createAssessments } from './features/risk-assessment/assessments.js';
 
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'shield_session';
@@ -74,13 +76,15 @@ export function createAuth(env) {
   const delivery = createPreviewDelivery();
   const smeOrganisations = createSmeOrganisations(email => accounts.get(email));
   const insurerInvites = createInsurerInvites(env);
+  const insurerAccess = createInsurerAccess();
+  const assessments = createAssessments();
 
   function sessionToken(request) {
     return request.headers.cookie?.split(';').map(part => part.trim())
       .find(part => part.startsWith(sessionCookie + '='))?.slice(sessionCookie.length + 1);
   }
 
-  function accountFor(request) {
+  function browserSession(request) {
     const token = sessionToken(request);
     const session = sessions.get(token);
     if (!session) return null;
@@ -88,19 +92,44 @@ export function createAuth(env) {
       sessions.delete(token);
       return null;
     }
-    return accounts.get(session.email);
+    return session;
+  }
+
+  function accountFor(request, accountId) {
+    const session = browserSession(request);
+    if (!session) return null;
+    const id = accountId ?? (session.accountsById.size === 1 ? session.accountsById.keys().next().value : null);
+    return accounts.get(session.accountsById.get(id)) ?? null;
+  }
+
+  function needsSmeAccess(account) {
+    const workspace = smeOrganisations.context(account);
+    return Boolean(workspace?.canRequestByDomain || workspace?.joinPending);
   }
 
   function signIn(request, response, account, status) {
-    sessions.delete(sessionToken(request));
-    const token = randomBytes(32).toString('base64url');
-    sessions.set(token, { email: account.email, expires: Date.now() + sessionSeconds * 1000 });
-    respond(response, status, { destination: `/account/${account.role}` }, { 'Set-Cookie': cookie(token) });
+    let session = browserSession(request);
+    const headers = {};
+    if (!session) {
+      const token = randomBytes(32).toString('base64url');
+      session = { accountsById: new Map(), expires: Date.now() + sessionSeconds * 1000 };
+      sessions.set(token, session);
+      headers['Set-Cookie'] = cookie(token);
+    }
+    session.accountsById.set(account.id, account.email);
+    respond(response, status, { destination: `/account/as/${account.id}/account/${account.role}` }, headers);
   }
 
-  function endSession(request, response, status, destination) {
-    sessions.delete(sessionToken(request));
-    respond(response, status, { destination }, { 'Set-Cookie': cookie('', 0) });
+  function endSession(request, response, accountId) {
+    const session = browserSession(request);
+    const account = accountFor(request, accountId);
+    if (account) session.accountsById.delete(account.id);
+    const headers = {};
+    if (!session || session.accountsById.size === 0) {
+      sessions.delete(sessionToken(request));
+      headers['Set-Cookie'] = cookie('', 0);
+    }
+    respond(response, 200, { destination: '/login.html' }, headers);
   }
 
   async function register(request, response, body, login) {
@@ -136,17 +165,18 @@ export function createAuth(env) {
       respond(response, 403, { error: 'The invite changed or expired. Request a fresh code.' });
       return;
     }
-    const account = { email, role: accountType, displayName, salt, key };
+    const account = { id: randomUUID(), email, role: accountType, displayName, salt, key };
     if (accountType === 'insurer') {
       account.organisation = insurerInvites.organisation;
       account.organisationDomain = insurerInvites.domain;
       insurerInvites.consume(email);
+      insurerAccess.addAccount(account);
     } else {
       account.smeOrganisationId = smeOrganisations.create(email);
     }
     accounts.set(email, account);
     if (account.role === 'sme') {
-      endSession(request, response, 201, '/login.html?registered=1');
+      respond(response, 201, { destination: '/login.html?registered=1' });
     } else {
       signIn(request, response, account, 201);
     }
@@ -161,17 +191,20 @@ export function createAuth(env) {
     signIn(request, response, account, 200);
   }
 
-  return async function handleAuth(request, response, path, origin) {
+  async function handleAuth(request, response, path, origin, accountId) {
+    const account = accountFor(request, accountId);
+    const prefix = accountId ? `/account/as/${accountId}` : '';
     if (path === '/api/insurer/claim-tickets') {
       if (!['GET', 'PATCH'].includes(request.method)) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, PATCH' });
         return;
       }
-      const account = accountFor(request);
       if (!account) {
         respond(response, 401, { error: 'Please log in to open the insurer inbox.' });
       } else if (account.role !== 'insurer') {
         respond(response, 403, { error: 'This inbox is restricted to insurer accounts.' });
+      } else if (insurerAccess.context(account)?.status !== 'approved') {
+        respond(response, 403, { error: 'Your insurer account owner must approve access to the claims inbox.' });
       } else if (request.method === 'GET') {
         respond(response, 200, { tickets: delivery.forInsurer(account.organisation) });
       } else if (request.headers.origin !== origin) {
@@ -185,20 +218,23 @@ export function createAuth(env) {
     if (path === '/api/preview/claim-tickets') {
       if (!['PUT', 'POST', 'PATCH'].includes(request.method)) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT, POST, PATCH' });
+      } else if (accountId && (account?.role !== 'sme' || !smeOrganisations.context(account)?.businessProfile)) {
+        respond(response, 403, { error: 'Open this claim from your SME account.' });
       } else if (request.headers.origin !== origin) {
         respond(response, 403, { error: 'Open Claims Centre from this preview to share tickets.' });
       } else if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
         respond(response, 415, { error: 'Expected a JSON request.' });
       } else {
         const body = await readBody(request, request.method === 'PUT' ? 1024 * 1024 : 4096);
+        const organisationId = accountId ? account.smeOrganisationId : undefined;
         if (request.method === 'PUT') {
-          const updates = delivery.publish(body);
+          const updates = delivery.publish(body, organisationId);
           if (updates) respond(response, 200, { saved: true, updates });
           else respond(response, 400, { error: 'Unable to save this set of tickets.' });
         } else if (request.method === 'POST') {
-          respond(response, 200, { updates: delivery.updates(body?.source) });
+          respond(response, 200, { updates: delivery.updates(body?.source, organisationId) });
         } else {
-          const { status, ...reply } = delivery.recordResponse(body);
+          const { status, ...reply } = delivery.recordResponse(body, organisationId);
           respond(response, status, reply);
         }
       }
@@ -210,9 +246,13 @@ export function createAuth(env) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
         return;
       }
-      const account = accountFor(request);
       if (!account) {
         response.writeHead(303, { Location: '/login.html', 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+      if (!accountId) {
+        const query = new URL(request.url, 'http://localhost').search;
+        response.writeHead(303, { Location: `/account/as/${account.id}${path}${query}`, 'Cache-Control': 'no-store' }).end();
         return;
       }
       if (path !== '/account/profile' && path !== `/account/${account.role}`) {
@@ -222,22 +262,28 @@ export function createAuth(env) {
       if (path === '/account/sme') {
         const destination = smeOrganisations.context(account).businessProfile
           ? smeDashboard : '/business-profile.html?setup=1';
-        response.writeHead(303, { Location: destination, 'Cache-Control': 'no-store' }).end();
+        response.writeHead(303, { Location: prefix + destination, 'Cache-Control': 'no-store' }).end();
         return;
       }
       if (path === '/account/profile') {
         if (account.role === 'sme') {
-          response.writeHead(303, { Location: '/business-profile.html?account=1', 'Cache-Control': 'no-store' }).end();
+          response.writeHead(303, { Location: `${prefix}/business-profile.html?account=1`, 'Cache-Control': 'no-store' }).end();
           return;
         }
         await serveView(request, response, profileView, {
+          accountPrefix: prefix,
           displayName: account.displayName,
           organisation: account.organisation,
-          organisationDomain: account.organisationDomain
+          organisationDomain: account.organisationDomain,
+          inboxHidden: insurerAccess.context(account)?.status === 'approved' ? '' : 'hidden'
         });
       } else {
+        if (insurerAccess.context(account)?.status !== 'approved') {
+          response.writeHead(303, { Location: `${prefix}/account/profile#insurer-access`, 'Cache-Control': 'no-store' }).end();
+          return;
+        }
         await serveView(request, response, insurerView, {
-          organisation: account.organisation, displayName: account.displayName
+          accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName
         });
       }
       return;
@@ -248,7 +294,10 @@ export function createAuth(env) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
         return;
       }
-      const context = smeOrganisations.context(accountFor(request));
+      const context = accountId ? smeOrganisations.context(account) : null;
+      if (context?.businessProfile) {
+        context.assessment = assessments.summary(context.id, context.businessProfile.industry);
+      }
       response.writeHead(200, {
         'Content-Type': 'text/javascript; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -258,18 +307,51 @@ export function createAuth(env) {
       return;
     }
 
+    if (path === '/api/auth/risk-assessment') {
+      if (!['GET', 'POST'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, POST' });
+        return;
+      }
+      if (!account) {
+        respond(response, 401, { error: 'Log in to open your assessment.' });
+        return;
+      }
+      if (request.method === 'GET') {
+        const workspace = smeOrganisations.context(account);
+        if (!workspace?.businessProfile) {
+          respond(response, 403, { error: 'Set up or join an SME before starting the assessment.' });
+          return;
+        }
+        respond(response, 200, assessments.forOrganisation(workspace.id, workspace.businessProfile.industry));
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open the assessment from this preview.' });
+      } else {
+        const body = await readBody(request);
+        const workspace = smeOrganisations.context(accountFor(request, accountId));
+        if (!workspace?.businessProfile) {
+          respond(response, 403, { error: 'Set up or join an SME before saving an assessment.' });
+          return;
+        }
+        const { status, ...result } = assessments.save(workspace.id, workspace.businessProfile.industry, body);
+        respond(response, status, result);
+      }
+      return;
+    }
+
     if (path === '/api/auth/business-profile') {
       if (request.method !== 'PUT') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT' });
         return;
       }
-      const account = accountFor(request);
       if (!account) {
         respond(response, 401, { error: 'Log in to manage your business profile.' });
       } else if (request.headers.origin !== origin) {
         respond(response, 403, { error: 'Log in to the SME account that owns this business profile.' });
       } else {
         const { status, ...result } = smeOrganisations.saveProfile(account, await readBody(request));
+        if (status === 200) {
+          result.assessment = assessments.summary(account.smeOrganisationId, result.profile.industry);
+        }
         respond(response, status, result);
       }
       return;
@@ -281,7 +363,6 @@ export function createAuth(env) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: methods.join(', ') });
         return;
       }
-      const account = accountFor(request);
       const context = smeOrganisations.context(account);
       if (!account) {
         respond(response, 401, { error: 'Log in to manage SME access.' });
@@ -309,6 +390,27 @@ export function createAuth(env) {
       } else {
         const body = await readBody(request);
         const { status, ...result } = smeOrganisations.decideRequest(context.id, body?.id, body?.action);
+        respond(response, status, result);
+      }
+      return;
+    }
+
+    if (path === '/api/auth/insurer-access') {
+      const methods = ['GET', 'POST', 'PATCH'];
+      if (!methods.includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: methods.join(', ') });
+      } else if (!account) {
+        respond(response, 401, { error: 'Log in to manage insurer access.' });
+      } else if (!insurerAccess.context(account) || (request.method !== 'GET' && request.headers.origin !== origin)) {
+        respond(response, 403, { error: 'Open the insurer workspace to manage access.' });
+      } else if (request.method === 'GET') {
+        respond(response, 200, insurerAccess.overview(account));
+      } else if (request.method === 'POST') {
+        const { status, ...result } = insurerAccess.requestAccess(account);
+        respond(response, status, result);
+      } else {
+        const body = await readBody(request);
+        const { status, ...result } = insurerAccess.decideRequest(accountFor(request, accountId), body);
         respond(response, status, result);
       }
       return;
@@ -346,7 +448,6 @@ export function createAuth(env) {
       if (request.method !== 'GET') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
       } else {
-        const account = accountFor(request);
         respond(response, 200, account ? { role: account.role, displayName: account.displayName, email: account.email } : { role: null });
       }
       return;
@@ -357,7 +458,6 @@ export function createAuth(env) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PATCH' });
         return;
       }
-      const account = accountFor(request);
       if (!account) {
         respond(response, 401, { error: 'Log in to edit your profile.' });
       } else if (request.headers.origin !== origin) {
@@ -387,7 +487,7 @@ export function createAuth(env) {
       return;
     }
     if (path === '/api/auth/logout') {
-      endSession(request, response, 200, '/login.html');
+      endSession(request, response, accountId);
       return;
     }
 
@@ -404,5 +504,7 @@ export function createAuth(env) {
 
     if (path === '/api/auth/signup') await register(request, response, body, login);
     else await logIn(request, response, login);
-  };
+  }
+
+  return { handleAuth, accountFor, needsSmeAccess };
 }

@@ -16,13 +16,17 @@ The public workspace saves profile, policy, claim and review edits in browser st
 
 ## Account access wireframe
 
-Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile go straight to **Overview**. Insurer signup and login open the protected **Claims inbox**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
+Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile go straight to **Overview**. Insurer accounts with access go straight to **Claims inbox**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
+
+To test two accounts in one browser, open the same preview's **Log in** page in a new tab and sign in to the second account there. Each tab keeps its own account URL, so refreshing or logging out in one tab leaves the other account in place.
 
 ### Set up an SME Business Profile
 
 The owner enters the business name, UEN, industry and optional website once per SME. Business Profile links to Bizfile for the UEN and ACRA’s guide to registered business activities. Annual revenue range is optional in the **Risk & BCP Assessment** questionnaire.
 
-To test domain matching, save the profile from `owner@bright-harbour.example` and then log in as `teammate@bright-harbour.example`. Click **Request access**. On the owner’s account, open **Account → Team access requests** and approve the requester. On the second account, click **Check access** to open Overview with the existing profile. The preview uses an exact match against the owner’s signup email domain. Use **Join using a UEN** when the owner used a different domain, the domain matches several SMEs, or the email uses a common personal provider such as Gmail or Outlook. The owner should confirm who is requesting access because the preview does not verify SME email addresses.
+After a member saves the assessment, **Account → Business profile** shows the next review date in place of **Start risk assessment**. The review is due on the one-year anniversary, or when the SME's industry changes. When a review is due, **Review risk assessment** opens the questionnaire. SME members can view the current results and previous assessment summaries from **Risk & BCP assessment** in the sidebar. The preview keeps signed-in assessments in Node memory until the server stops.
+
+To test domain matching, save the profile from `owner@bright-harbour.example` and then log in as `teammate@bright-harbour.example`. If the teammate is already signed in and has no business profile, refresh their tab after the owner saves. Click **Request access**. On the owner’s account, open **Account → Team access requests** and approve the requester. On the second account, click **Check access** to open Overview and see the shared profile under **Account**. The preview uses an exact match against the owner’s signup email domain. When the domain cannot identify the SME, use **Join using a UEN** above the setup form. The join form asks only for the existing profile's UEN. The owner should confirm who is requesting access because the preview does not verify SME email addresses.
 
 ### Profile and name suggestions
 
@@ -40,7 +44,10 @@ Stop the previous preview with **Ctrl+C**. Start the preview with an approved in
 node preview.mjs --insurer-domain harbour-assurance.example --organisation "Harbour Assurance"
 ```
 
-Open the printed URL and select **Get started → Insurer**. Enter `mei.tan@harbour-assurance.example` and click **Request invite code**. Copy the code from the preview terminal and use it with the same email to register. For a second account, use `daniel.lim@harbour-assurance.example` and request his own code. Both profiles display **Harbour Assurance** and its approved domain.
+1. Open the printed URL and select **Get started → Insurer**. Enter `mei.tan@harbour-assurance.example`, click **Request invite code**, and copy the code from the preview terminal into the signup form. Submit the form. The first insurer to register becomes the owner and opens **Claims inbox**.
+2. In another tab, sign up as `daniel.lim@harbour-assurance.example` using that address's own invite code. On **Account**, click **Request access**.
+3. In Mei's tab, open **Account → Team access requests**. Click **Refresh requests** if the page is already open, then **Approve** Daniel. The **Decline** button leaves the inbox locked and allows Daniel to request access again.
+4. In Daniel's tab, click **Check access** to open **Claims inbox**. Both accounts see their insurer's claims. Only the first account can approve or decline team requests.
 
 The server matches the exact approved domain, stores a hash of each code in memory, and ties it to its recipient. Codes expire after 10 minutes, work once, and are replaced when the same address requests a fresh code. A different staff member on the approved domain can request a new code while the preview stays running.
 

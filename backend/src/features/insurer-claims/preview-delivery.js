@@ -30,24 +30,27 @@ function ticketFrom(value) {
 
 export function createPreviewDelivery() {
   const snapshots = new Map();
+  const snapshotKey = (source, organisationId) => `${organisationId ?? 'sample'}:${source}`;
 
-  function updates(source) {
-    return (snapshots.get(source) ?? []).map(({ id, review }) => ({ id, review }));
+  function updates(source, organisationId) {
+    if (typeof source !== 'string') return [];
+    return (snapshots.get(snapshotKey(source, organisationId)) ?? []).map(({ id, review }) => ({ id, review }));
   }
 
-  function publish(body) {
+  function publish(body, organisationId) {
     if (typeof body?.source !== 'string' || !/^[a-z0-9-]{12,64}$/i.test(body.source) ||
         !Array.isArray(body.tickets)) return null;
     const tickets = body.tickets.map(ticketFrom);
     if (tickets.some(ticket => ticket === null) || new Set(tickets.map(ticket => ticket.id)).size !== tickets.length) return null;
-    const previous = new Map((snapshots.get(body.source) ?? []).map(ticket => [ticket.id, ticket]));
-    if (tickets.length) snapshots.set(body.source, tickets.map(ticket => {
+    const key = snapshotKey(body.source, organisationId);
+    const previous = new Map((snapshots.get(key) ?? []).map(ticket => [ticket.id, ticket]));
+    if (tickets.length) snapshots.set(key, tickets.map(ticket => {
       const saved = previous.get(ticket.id);
       const review = saved && insurerKey(saved.insurer) === insurerKey(ticket.insurer) ? saved.review : defaultReview();
       return { ...ticket, review };
     }));
-    else snapshots.delete(body.source);
-    return updates(body.source);
+    else snapshots.delete(key);
+    return updates(body.source, organisationId);
   }
 
   function forInsurer(organisation) {
@@ -81,8 +84,9 @@ export function createPreviewDelivery() {
     return { status: 200, message, ticket };
   }
 
-  function recordResponse(body) {
-    const ticket = (snapshots.get(body?.source) ?? []).find(ticket => ticket.id === body?.id);
+  function recordResponse(body, organisationId) {
+    if (typeof body?.source !== 'string') return { status: 404, error: 'Document request unavailable.' };
+    const ticket = (snapshots.get(snapshotKey(body.source, organisationId)) ?? []).find(ticket => ticket.id === body.id);
     const request = ticket?.review.requests.find(request => request.id === body.requestId);
     if (!request) return { status: 404, error: 'Document request unavailable.' };
     if (request.response) return { status: 409, error: 'A document is already recorded for this request.' };
@@ -95,7 +99,7 @@ export function createPreviewDelivery() {
     const { review } = ticket;
     if (review.requests.every(item => item.response)) review.status = 'Documents received';
     review.activity.push({ message: `Document received · ${document.name}`, date: new Date().toISOString().slice(0, 10) });
-    return { status: 200, updates: updates(body.source) };
+    return { status: 200, updates: updates(body.source, organisationId) };
   }
 
   return { publish, forInsurer, updates, recordReview, recordResponse };

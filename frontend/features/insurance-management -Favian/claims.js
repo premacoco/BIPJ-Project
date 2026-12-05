@@ -7,7 +7,7 @@
   const today = ShieldDemoData.dateFromToday;
   const { statuses, group, statusLabel, reference, anchor, recipients } = ClaimRecords;
   const sourceKey = Shield.storageKey + '-ticket-source';
-  const deliveryUrl = '/api/preview/claim-tickets';
+  const deliveryUrl = ShieldShell.accountPath('/api/preview/claim-tickets');
   let deliveryQueue = Promise.resolve();
   let polling = false;
 

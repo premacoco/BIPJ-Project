@@ -9,6 +9,7 @@
   <script src="/shared/auth.js" defer></script>
   <script src="/shared/app-shell.js" defer></script>
   <script src="/shared/profile.js" defer></script>
+  <script src="/features/insurer-claims%20-Favian/access.js" defer></script>
 </head>
 <body class="workspace">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -16,11 +17,11 @@
     <aside class="sidebar" id="workspace-nav" aria-label="Workspace navigation">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
       <nav aria-label="Workspace">
-        <a href="/account/insurer">Claims inbox</a>
+        <a href="{{accountPrefix}}/account/insurer" id="insurer-inbox-link" {{inboxHidden}}>Claims inbox</a>
       </nav>
       <div class="sidebar-session">
-        <a class="sidebar-profile-link" href="/account/profile" aria-current="page">Account<span data-account-name>{{displayName}}</span></a>
-        <form method="post" action="/api/auth/logout" data-account-form>
+        <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile" aria-current="page">Account<span data-account-name>{{displayName}}</span></a>
+        <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
           <button type="submit" class="secondary">Log out</button>
         </form>
       </div>
@@ -43,6 +44,26 @@
         </dl>
       </section>
     </div>
+    <section class="panel" id="insurer-access" aria-labelledby="insurer-access-heading" hidden>
+      <h2 id="insurer-access-heading">Claims inbox access</h2>
+      <p id="insurer-access-status" hidden></p>
+      <ul class="plain-list" id="insurer-access-requests" hidden></ul>
+      <div class="actions">
+        <button type="button" id="request-insurer-access" hidden>Request access</button>
+        <button type="button" class="secondary" id="refresh-insurer-access" hidden>Check access</button>
+      </div>
+      <p class="feedback" id="insurer-access-feedback" role="status"></p>
+      <template id="insurer-access-request">
+        <li>
+          <strong data-request-name></strong>
+          <p data-request-email></p>
+          <div class="actions">
+            <button type="button" data-decision="approve">Approve</button>
+            <button type="button" class="secondary" data-decision="decline">Decline</button>
+          </div>
+        </li>
+      </template>
+    </section>
   </main>
 </body>
 </html>

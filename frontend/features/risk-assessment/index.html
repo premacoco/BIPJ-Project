@@ -26,7 +26,8 @@
       <section class="panel">
         <h2>Preparedness questionnaire</h2>
         <p>Industry <strong id="assessment-industry"></strong> · <a href="../../business-profile.html">Edit profile</a></p>
-        <form id="bcp-form">
+        <p id="assessment-review-note" hidden></p>
+        <form id="bcp-form" hidden>
           <div id="questions"></div>
           <label>Annual revenue range (optional)
             <select name="revenueRange">
@@ -40,6 +41,7 @@
           </label>
           <button>Save assessment</button>
         </form>
+        <p class="feedback" id="assessment-feedback" role="status"></p>
       </section>
       <section class="panel" id="bcp-result" aria-live="polite"></section>
     </div>

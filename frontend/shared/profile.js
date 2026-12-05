@@ -46,7 +46,7 @@
 
   async function loadPersonalDetails() {
     try {
-      const response = await fetch('/api/auth/session');
+      const response = await fetch(ShieldShell.accountPath('/api/auth/session'));
       if (!response.ok) throw new Error('Could not load your personal details.');
       const account = await response.json();
       if (!account.role) {
@@ -83,7 +83,7 @@
     cancel.disabled = true;
     feedback.textContent = '';
     try {
-      const response = await fetch(form.action, {
+      const response = await fetch(ShieldShell.accountPath(form.getAttribute('action')), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ displayName: input.value.trim() })

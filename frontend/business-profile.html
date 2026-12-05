@@ -32,14 +32,19 @@
         <button type="submit">Request access</button>
       </form>
       <div id="sme-join-pending" hidden>
-        <p>Your request is pending. Ask the SME owner to approve it in Business Profile.</p>
+        <p>Your request is pending. The SME owner can approve it under <strong>Account → Team access requests</strong>.</p>
         <div class="actions">
-          <a class="button" href="/account/sme">Check access</a>
+          <a class="button" href="./account/sme">Check access</a>
           <button type="button" class="secondary" id="cancel-sme-join">Cancel request</button>
         </div>
       </div>
       <p class="feedback" id="sme-join-feedback" role="status"></p>
     </section>
+    <div class="actions" id="sme-setup-options" hidden>
+      <strong id="sme-existing-profile-prompt" hidden>Already have a business profile?</strong>
+      <button type="button" class="secondary" id="start-sme-profile">Set up a business profile</button>
+      <button type="button" class="secondary" id="start-sme-join">Join using a UEN</button>
+    </div>
     <div class="two-columns" id="sme-profile-details">
       <section class="panel" aria-labelledby="sme-profile-heading">
         <h2 id="sme-profile-heading">Business profile</h2>
@@ -59,9 +64,19 @@
               <a href="https://www.acra.gov.sg/register/business/choosing-reserving-a-business-name/finding-the-right-ssic-code/" target="_blank" rel="noopener">Look up registered business activities</a>
             </div>
           </div>
-          <div class="actions"><button type="submit">Save profile</button><a class="button secondary" id="profile-assessment-link" href="./features/risk-assessment/index.html">Start risk assessment</a></div>
-          <p class="feedback" id="profile-feedback" role="status"></p>
         </form>
+        <dl class="profile-facts" id="sme-member-profile" hidden>
+          <div><dt>Business name</dt><dd data-profile-field="name"></dd></div>
+          <div><dt>UEN</dt><dd data-profile-field="uen"></dd></div>
+          <div><dt>Industry</dt><dd data-profile-field="industry"></dd></div>
+          <div><dt>Company website</dt><dd data-profile-field="website"></dd></div>
+        </dl>
+        <div class="actions" id="sme-profile-actions">
+          <button type="submit" id="save-sme-profile" form="profile-form">Save profile</button>
+          <a class="button secondary" id="profile-assessment-link" href="./features/risk-assessment/index.html">Start risk assessment</a>
+        </div>
+        <p id="profile-assessment-status" hidden></p>
+        <p class="feedback" id="profile-feedback" role="status"></p>
       </section>
       <div class="stack">
         <section class="panel" id="sme-access-requests" hidden>
@@ -73,10 +88,6 @@
         </section>
         <section class="panel" id="sample-profile-policies"><h2>Existing policies</h2><p>Review your sample policy records or compare fictional coverage options across categories.</p><a href="./features/policies-gaps/policies.html">View policy records</a></section>
       </div>
-    </div>
-    <div class="actions" id="sme-setup-options" hidden>
-      <button type="button" class="secondary" id="start-sme-profile">Set up a business profile</button>
-      <button type="button" class="secondary" id="start-sme-join">Join using a UEN</button>
     </div>
   </main>
 </body>

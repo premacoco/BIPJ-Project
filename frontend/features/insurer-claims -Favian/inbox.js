@@ -1,6 +1,7 @@
 (() => {
   const { escape, date, notify } = Shield;
   const { load, refreshDelivered, markRead, updateReview, url } = InsurerTickets;
+  const inboxPath = ShieldShell.accountPath('/account/insurer');
   const ticketId = new URLSearchParams(window.location.search).get('ticket');
   const inbox = document.getElementById('insurer-inbox');
   const filter = document.getElementById('insurer-filter');
@@ -71,13 +72,13 @@
 
   function renderDetail(ticket) {
     if (!ticket) {
-      detail.innerHTML = '<a href="/account/insurer">Back to claims inbox</a><h1>Ticket unavailable</h1><p>Choose a ticket from your organisation’s inbox.</p>';
+      detail.innerHTML = `<a href="${inboxPath}">Back to claims inbox</a><h1>Ticket unavailable</h1><p>Choose a ticket from your organisation’s inbox.</p>`;
       return;
     }
     const { status, activity, requests } = ticket.review;
     document.title = `${ticket.number} | Claims inbox | SME Shield AI`;
     detail.innerHTML = `
-      <a href="/account/insurer">Back to claims inbox</a>
+      <a href="${inboxPath}">Back to claims inbox</a>
       <header class="page-header section-row">
         <div><h1>${escape(ticket.number)}</h1><p>${escape(ticket.business)} · ${escape(ticket.category)} incident</p></div>
         ${statusBadge(status)}

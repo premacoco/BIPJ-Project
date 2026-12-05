@@ -1,0 +1,57 @@
+import { randomUUID } from 'node:crypto';
+
+export function createInsurerAccess() {
+  const members = new Map();
+  let ownerId;
+
+  function addAccount(account) {
+    ownerId ??= account.id;
+    members.set(account.id, {
+      account, status: account.id === ownerId ? 'approved' : 'not-requested', requestId: null
+    });
+  }
+
+  function context(account) {
+    const member = members.get(account?.id);
+    return member ? { status: member.status, canManageAccess: account.id === ownerId } : null;
+  }
+
+  function overview(account) {
+    const access = context(account);
+    const requests = access?.canManageAccess
+      ? [...members.values()].filter(member => member.status === 'pending').map(member => ({
+        id: member.requestId, name: member.account.displayName, email: member.account.email
+      }))
+      : [];
+    return { access, requests };
+  }
+
+  function requestAccess(account) {
+    const member = members.get(account?.id);
+    if (!member || member.status === 'approved') {
+      return { status: 409, error: 'This account does not need to request insurer access.' };
+    }
+    if (member.status === 'pending') return { status: 200, ...overview(account) };
+
+    member.status = 'pending';
+    member.requestId = randomUUID();
+    return { status: 201, ...overview(account) };
+  }
+
+  function decideRequest(owner, body) {
+    if (!context(owner)?.canManageAccess) {
+      return { status: 403, error: 'The insurer account owner manages access requests.' };
+    }
+    if (!['approve', 'decline'].includes(body?.action)) {
+      return { status: 400, error: 'Choose Approve or Decline.' };
+    }
+    const member = [...members.values()].find(entry => entry.status === 'pending' && entry.requestId === body.id);
+    if (!member) return { status: 404, error: 'This access request is no longer pending.' };
+
+    member.status = body.action === 'approve' ? 'approved' : 'declined';
+    member.requestId = null;
+    return { status: 200, ...overview(owner) };
+  }
+
+  return { addAccount, context, overview, requestAccess, decideRequest };
+}

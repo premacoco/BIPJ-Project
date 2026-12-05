@@ -10,6 +10,7 @@
     return;
   }
   const assessmentLink = document.getElementById('profile-assessment-link');
+  const saveProfile = document.getElementById('save-sme-profile');
   const setupOptions = document.getElementById('sme-setup-options');
   const startProfile = document.getElementById('start-sme-profile');
   const startJoin = document.getElementById('start-sme-join');
@@ -20,7 +21,8 @@
   const pending = document.getElementById('sme-join-pending');
   const requestPanel = document.getElementById('sme-access-requests');
   const requestList = document.getElementById('sme-request-list');
-  const accessPath = '/api/auth/sme-access';
+  const accessPath = ShieldShell.accountPath('/api/auth/sme-access');
+  const workspacePath = ShieldShell.accountPath('/account/sme');
   for (const [field, value] of Object.entries(Shield.state.profile)) {
     const input = form.elements.namedItem(field);
     if (input) input.value = value;
@@ -68,6 +70,7 @@
   function showSetup(mode) {
     const byDomain = mode === 'domain';
     setupOptions.hidden = mode === 'pending';
+    document.getElementById('sme-existing-profile-prompt').hidden = mode !== 'create';
     startProfile.hidden = mode === 'create';
     startJoin.hidden = mode === 'join';
     details.hidden = mode !== 'create';
@@ -100,6 +103,21 @@
     }
   }
 
+  function showAssessmentStatus() {
+    const assessment = workspace.assessment;
+    const status = document.getElementById('profile-assessment-status');
+    assessmentLink.hidden = !workspace.businessProfile || Boolean(assessment && !assessment.isDue);
+    document.getElementById('sme-profile-actions').hidden = saveProfile.hidden && assessmentLink.hidden;
+    assessmentLink.textContent = assessment ? 'Review risk assessment' : 'Start risk assessment';
+    status.hidden = !assessment;
+    if (!assessment) return;
+    status.textContent = assessment.industryChanged
+      ? 'Review due because the industry changed.'
+      : assessment.isDue
+        ? `Risk assessment review due ${Shield.date(assessment.reviewDate)}.`
+        : `Risk assessment complete. Next review ${Shield.date(assessment.reviewDate)}.`;
+  }
+
   if (workspace) {
     document.getElementById('sample-profile-policies').hidden = true;
     details.classList.toggle('two-columns', Boolean(workspace.businessProfile && workspace.canManageProfile));
@@ -110,7 +128,6 @@
       document.getElementById('profile-setup-description').hidden = Boolean(workspace.businessProfile);
       document.querySelector('[data-personal-profile]').hidden = false;
     }
-    assessmentLink.hidden = !workspace.businessProfile;
     if (!workspace.businessProfile) {
       document.getElementById('sme-profile-heading').textContent = 'Set up your business profile';
       if (workspace.joinPending) showSetup('pending');
@@ -119,11 +136,17 @@
       requestPanel.hidden = false;
       refreshRequests();
     } else {
-      for (const input of form.elements) input.disabled = true;
-      useSuggestion.hidden = true;
-      form.querySelector('[type="submit"]').hidden = true;
-      Shield.notify('profile-feedback', 'The SME profile owner manages these details.');
+      form.hidden = true;
+      saveProfile.hidden = true;
+      const summary = document.getElementById('sme-member-profile');
+      summary.querySelectorAll('[data-profile-field]').forEach(field => {
+        const value = workspace.businessProfile[field.dataset.profileField];
+        field.textContent = value;
+        field.parentElement.hidden = !value;
+      });
+      summary.hidden = false;
     }
+    showAssessmentStatus();
   }
 
   startProfile.addEventListener('click', () => {
@@ -146,6 +169,7 @@
       await workspaceRequest(accessPath, 'POST', request);
       Shield.notify('sme-join-feedback', '');
       showSetup('pending');
+      pending.querySelector('a').focus();
     } catch (error) {
       Shield.notify('sme-join-feedback', error.message);
     } finally {
@@ -158,7 +182,7 @@
     button.disabled = true;
     try {
       await workspaceRequest(accessPath, 'DELETE');
-      window.location.assign('/account/sme');
+      window.location.assign(workspacePath);
     } catch (error) {
       Shield.notify('sme-join-feedback', error.message);
     } finally {
@@ -191,17 +215,17 @@
       Shield.notify('profile-feedback', 'Enter a business name and UEN.');
       return;
     }
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
+    saveProfile.disabled = true;
     try {
       if (workspace) {
         const firstSave = !workspace.businessProfile;
-        const { profile: saved } = await workspaceRequest('/api/auth/business-profile', 'PUT', profile);
+        const { profile: saved, assessment } = await workspaceRequest(ShieldShell.accountPath('/api/auth/business-profile'), 'PUT', profile);
         workspace.businessProfile = saved;
+        workspace.assessment = assessment;
         Shield.state.profile = saved;
-        assessmentLink.hidden = false;
+        showAssessmentStatus();
         if (firstSave) {
-          window.location.assign('/account/sme');
+          window.location.assign(workspacePath);
           return;
         }
       } else {
@@ -218,7 +242,7 @@
     } catch (error) {
       Shield.notify('profile-feedback', error.message);
     } finally {
-      submit.disabled = false;
+      saveProfile.disabled = false;
     }
   });
 
