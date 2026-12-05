@@ -9,7 +9,10 @@ import { inviteMinutes } from './backend/src/features/insurer-claims/insurer-inv
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { invite: { type: 'string' }, organisation: { type: 'string' }, 'insurer-domain': { type: 'string' } }
+  options: {
+    invite: { type: 'string', multiple: true }, insurer: { type: 'string', multiple: true },
+    organisation: { type: 'string' }, 'insurer-domain': { type: 'string' }
+  }
 });
 const host = '127.0.0.1';
 const port = Number(positionals[0] ?? 8080);
@@ -17,22 +20,22 @@ if (positionals.length > 1 || !Number.isInteger(port) || port < 0 || port > 6553
   throw new Error('Use node preview.mjs with an optional port number.');
 }
 
-const inviteEmail = values.invite?.trim();
-const inviteOrganisation = values.organisation?.trim();
-const insurerDomain = values['insurer-domain']?.trim();
-const configureInsurer = Object.keys(values).length > 0;
-if (configureInsurer && (!inviteOrganisation || (!inviteEmail && !insurerDomain))) {
-  throw new Error('Pass --organisation with --insurer-domain or a startup --invite email.');
-}
-const generatedCode = inviteEmail ? randomBytes(24).toString('base64url') : undefined;
-const inviteSettings = configureInsurer ? {
-  INSURER_INVITE_EMAIL: inviteEmail,
-  INSURER_INVITE_ORGANISATION: inviteOrganisation,
-  INSURER_APPROVED_DOMAIN: insurerDomain,
-  INSURER_INVITE_CODE: generatedCode
+const configuredInsurers = (values.insurer ?? []).map(entry => {
+  const separator = entry.indexOf('=');
+  if (separator < 1) throw new Error('Pass each insurer as --insurer "domain=Organisation name".');
+  return { domain: entry.slice(0, separator), organisation: entry.slice(separator + 1) };
+});
+const startupInvites = (values.invite ?? []).map(email => ({
+  email: email.trim().toLowerCase(), code: randomBytes(24).toString('base64url')
+}));
+const inviteSettings = Object.keys(values).length ? {
+  INSURER_INVITE_ORGANISATION: values.organisation,
+  INSURER_APPROVED_DOMAIN: values['insurer-domain']
 } : process.env;
 const frontend = fileURLToPath(new URL('./frontend/', import.meta.url));
-const { handleAuth, accountFor, needsSmeAccess } = createAuth(inviteSettings);
+const { handleAuth, accountFor, needsSmeAccess, approvedInsurers } = createAuth(inviteSettings, {
+  approvedInsurers: configuredInsurers, startupInvites
+});
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -130,14 +133,14 @@ server.on('error', error => {
 
 server.listen(port, host, () => {
   console.log(`Preview available at http://${host}:${server.address().port}/`);
-  const domain = inviteSettings.INSURER_APPROVED_DOMAIN?.trim() || inviteSettings.INSURER_INVITE_EMAIL?.trim().split('@').at(-1);
-  if (domain) {
-    console.log(`Approved insurer domain: ${domain} (${inviteSettings.INSURER_INVITE_ORGANISATION})`);
-    if (generatedCode) {
-      console.log(`Insurer invite ready for ${inviteEmail} (${inviteMinutes} minutes)`);
-      console.log(`Invite code: ${generatedCode}`);
-    }
-  } else {
-    console.log('To enable insurer invitations, start the preview with --insurer-domain and --organisation.');
+  for (const { domain, organisation } of approvedInsurers) {
+    console.log(`Approved insurer domain: ${domain} (${organisation})`);
+  }
+  for (const { email, code } of startupInvites) {
+    console.log(`Insurer invite ready for ${email} (${inviteMinutes} minutes)`);
+    console.log(`Invite code: ${code}`);
+  }
+  if (!approvedInsurers.length) {
+    console.log('To enable insurer invitations, start the preview with --insurer "domain=Organisation name".');
   }
 });

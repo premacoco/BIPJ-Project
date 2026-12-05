@@ -1,4 +1,4 @@
-function insurerKey(name) {
+export function insurerKey(name) {
   const key = name.trim().toLowerCase().replace(/\s+/g, ' ');
   return /^(harbour assurance|strait mutual|summit digital)(?: demo| \(demo\))$/.exec(key)?.[1] ?? key;
 }

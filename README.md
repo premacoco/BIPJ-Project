@@ -31,7 +31,6 @@ To test domain matching, save the profile from `owner@bright-harbour.example` an
 ### Profile and name suggestions
 
 Use **Account** at the bottom of the sidebar. Both roles can edit their display name and see their signup email under **Personal details**. For SMEs, the same page shows the **Business profile**. The owner can edit it and manage **Team access requests**. Insurers see their approved organisation and email domain under **Insurer details**.
-
 To test the suggestions, enter `mei.tan@example.test` at signup and choose **Use Mei Tan**. After logging in as an SME, enter `https://bright-harbour.example` in **Business profile → Company website**, choose **Use Bright Harbour**, and save. Open **Account** to see the saved business name. For an insurer, redeem an invite and check that **Account** shows the invite's organisation.
 
 Both suggestions are generated in the browser by reading the text of the email or website address. They require no external lookup. The Node preview stores signed-in users' display names and SME business profiles in memory. The public sample workspace keeps its own browser records.
@@ -44,7 +43,15 @@ Stop the previous preview with **Ctrl+C**. Start the preview with an approved in
 node preview.mjs --insurer-domain harbour-assurance.example --organisation "Harbour Assurance"
 ```
 
-1. Open the printed URL and select **Get started → Insurer**. Enter `mei.tan@harbour-assurance.example`, click **Request invite code**, and copy the code from the preview terminal into the signup form. Submit the form. The first insurer to register becomes the owner and opens **Claims inbox**.
+To enable both insurer domains on one preview, run this in CMD or PowerShell.
+
+```cmd
+node preview.mjs 8080 --insurer "harbour-assurance.example=Harbour Assurance" --insurer "strait-mutual.example=Strait Mutual"
+```
+
+Open `http://127.0.0.1:8080` for the SME and both insurers. An insurer user requests an invite from the signup page, then copies the code for their address from the terminal. Harbour Assurance and Strait Mutual each have their own owner, team requests, and claims inbox.
+
+1. Open the printed URL and select **Get started → Insurer**. Enter an email on the approved domain, such as `mei@harbour-assurance.example`, and click **Request invite code**. Enter the code printed for that email in the terminal and submit the signup form. The first account registered for that insurer becomes its owner and opens **Claims inbox**.
 2. In another tab, sign up as `daniel.lim@harbour-assurance.example` using that address's own invite code. On **Account**, click **Request access**.
 3. In Mei's tab, open **Account → Team access requests**. Click **Refresh requests** if the page is already open, then **Approve** Daniel. The **Decline** button leaves the inbox locked and allows Daniel to request access again.
 4. In Daniel's tab, click **Check access** to open **Claims inbox**. Both accounts see their insurer's claims. Only the first account can approve or decline team requests.

@@ -70,12 +70,12 @@ async function readBody(request, limit = 4096) {
   }
 }
 
-export function createAuth(env) {
+export function createAuth(env, insurerConfig) {
   const accounts = new Map();
   const sessions = new Map();
   const delivery = createPreviewDelivery();
   const smeOrganisations = createSmeOrganisations(email => accounts.get(email));
-  const insurerInvites = createInsurerInvites(env);
+  const insurerInvites = createInsurerInvites(env, insurerConfig);
   const insurerAccess = createInsurerAccess();
   const assessments = createAssessments();
 
@@ -135,6 +135,7 @@ export function createAuth(env) {
   async function register(request, response, body, login) {
     const { email, password } = login;
     const { accountType, inviteCode } = body;
+    const insurer = insurerInvites.organisationFor(email);
     const displayName = body.displayName === undefined ? '' : displayNameFrom(body.displayName);
     if (displayName === null) {
       respond(response, 400, { error: 'Enter a name of up to 80 characters.' });
@@ -149,7 +150,7 @@ export function createAuth(env) {
       return;
     }
 
-    if (accountType === 'insurer' && !insurerInvites.matches(email, inviteCode)) {
+    if (accountType === 'insurer' && (!insurer || !insurerInvites.matches(email, inviteCode))) {
       respond(response, 403, { error: 'The invite code is invalid, expired, or issued for a different email. Request a fresh code.' });
       return;
     }
@@ -167,8 +168,8 @@ export function createAuth(env) {
     }
     const account = { id: randomUUID(), email, role: accountType, displayName, salt, key };
     if (accountType === 'insurer') {
-      account.organisation = insurerInvites.organisation;
-      account.organisationDomain = insurerInvites.domain;
+      account.organisation = insurer.organisation;
+      account.organisationDomain = insurer.domain;
       insurerInvites.consume(email);
       insurerAccess.addAccount(account);
     } else {
@@ -427,19 +428,20 @@ export function createAuth(env) {
       }
       const body = await readBody(request);
       const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const insurer = insurerInvites.organisationFor(email);
       if (!emailPattern.test(email) || email.length > 254) {
         respond(response, 400, { error: 'Enter a valid work email address.' });
-      } else if (!insurerInvites.organisation) {
+      } else if (!insurerInvites.organisations.length) {
         respond(response, 503, { error: 'Start the preview with an approved insurer domain and organisation.' });
-      } else if (!insurerInvites.accepts(email)) {
-        respond(response, 403, { error: 'Use a work email on the approved insurer domain.' });
+      } else if (!insurer) {
+        respond(response, 403, { error: 'Use a work email on an approved insurer domain.' });
       } else if (accounts.has(email)) {
         respond(response, 409, { error: 'This email is already registered. Log in to continue.' });
       } else {
         const code = insurerInvites.issue(email);
-        console.log(`Insurer invite for ${email} (${insurerInvites.organisation}, ${inviteMinutes} minutes)`);
+        console.log(`Insurer invite for ${email} (${insurer.organisation}, ${inviteMinutes} minutes)`);
         console.log(`Invite code: ${code}`);
-        respond(response, 201, { organisation: insurerInvites.organisation, expiresInMinutes: inviteMinutes });
+        respond(response, 201, { organisation: insurer.organisation, expiresInMinutes: inviteMinutes });
       }
       return;
     }
@@ -506,5 +508,5 @@ export function createAuth(env) {
     else await logIn(request, response, login);
   }
 
-  return { handleAuth, accountFor, needsSmeAccess };
+  return { handleAuth, accountFor, needsSmeAccess, approvedInsurers: insurerInvites.organisations };
 }
