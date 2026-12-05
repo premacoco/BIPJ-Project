@@ -5,24 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Business profile | SME Shield AI</title>
   <link rel="stylesheet" href="./shared/styles.css">
+  <link rel="stylesheet" href="./shared/profile.css">
   <script src="./shared/demo-data.js" defer></script>
   <script src="./shared/app-shell.js" defer></script>
+  <script src="./api/auth/workspace-context.js" defer></script>
   <script src="./shared/main.js" defer></script>
   <script src="./business-profile.js" defer></script>
+  <script src="./shared/profile.js" defer></script>
 </head>
 <body class="workspace" data-page="profile" data-root="./">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div data-app-shell></div>
   <main id="main-content" tabindex="-1" class="workspace-content">
-    <p class="demo-banner"><strong>Sample workspace</strong> Use fictional information. Records are stored in this browser.</p>
+    <p class="demo-banner"><strong>Sample workspace</strong> Use fictional information for this preview.</p>
     <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
-    <header class="page-header">
+    <header class="page-header" id="profile-page-header">
       <h1>Business profile</h1>
-      <p>Your industry helps tailor the business continuity questionnaire.</p>
+      <p id="profile-setup-description">Your industry helps tailor the business continuity questionnaire.</p>
     </header>
-    <div class="two-columns">
-      <section class="panel">
-        <h2>Organisation details</h2>
+    <section class="panel" data-personal-profile aria-labelledby="profile-details-heading" hidden></section>
+    <section class="panel" id="sme-join-panel" hidden>
+      <h2>Request access to your SME</h2>
+      <form id="sme-join-form">
+        <p id="sme-domain-match" hidden>Your work email domain matches an existing SME. Request access from the profile owner.</p>
+        <label id="sme-join-uen">Business UEN<input name="uen" maxlength="30" required></label>
+        <button type="submit">Request access</button>
+      </form>
+      <div id="sme-join-pending" hidden>
+        <p>Your request is pending. Ask the SME owner to approve it in Business Profile.</p>
+        <div class="actions">
+          <a class="button" href="/account/sme">Check access</a>
+          <button type="button" class="secondary" id="cancel-sme-join">Cancel request</button>
+        </div>
+      </div>
+      <p class="feedback" id="sme-join-feedback" role="status"></p>
+    </section>
+    <div class="two-columns" id="sme-profile-details">
+      <section class="panel" aria-labelledby="sme-profile-heading">
+        <h2 id="sme-profile-heading">Business profile</h2>
         <form id="profile-form">
           <div class="form-grid">
             <div class="stack">
@@ -30,17 +50,33 @@
               <button type="button" class="secondary" id="use-company-name" hidden></button>
             </div>
             <label>Business name<input name="name" required maxlength="100"></label>
-            <label>UEN<input name="uen" required maxlength="30"></label>
-            <label>Industry<select name="industry" required><option>Retail &amp; wholesale</option><option>Technology services</option><option>Manufacturing</option><option>Other services</option></select></label>
-            <label>Headcount<input name="headcount" required type="number" min="1" max="100000"></label>
-            <label>Annual revenue<select name="revenue"><option>Under S$500k</option><option>S$500k–S$1m</option><option>S$1m–S$5m</option><option>Over S$5m</option><option>Prefer not to say</option></select></label>
-            <label>Location<input name="location" maxlength="100"></label>
+            <div class="stack">
+              <label>UEN<input name="uen" required maxlength="30"></label>
+              <a href="https://www.bizfile.gov.sg/" target="_blank" rel="noopener">Find your UEN on Bizfile</a>
+            </div>
+            <div class="stack">
+              <label>Industry<select name="industry" required><option value="">Choose an industry</option><option>Retail &amp; wholesale</option><option>Technology services</option><option>Manufacturing</option><option>Other services</option></select></label>
+              <a href="https://www.acra.gov.sg/register/business/choosing-reserving-a-business-name/finding-the-right-ssic-code/" target="_blank" rel="noopener">Look up registered business activities</a>
+            </div>
           </div>
-          <div class="actions"><button>Save profile</button><a class="button secondary" href="./features/risk-assessment/index.html">Start risk assessment</a></div>
+          <div class="actions"><button type="submit">Save profile</button><a class="button secondary" id="profile-assessment-link" href="./features/risk-assessment/index.html">Start risk assessment</a></div>
           <p class="feedback" id="profile-feedback" role="status"></p>
         </form>
       </section>
-      <section class="panel"><h2>Existing policies</h2><p>Review your sample policy records or compare fictional coverage options across categories.</p><a href="./features/policies-gaps/policies.html">View policy records</a></section>
+      <div class="stack">
+        <section class="panel" id="sme-access-requests" hidden>
+          <h2>Team access requests</h2>
+          <p>This preview does not verify email addresses. Approve people you’ve confirmed work for this SME.</p>
+          <div id="sme-request-list"></div>
+          <button type="button" class="secondary" id="refresh-sme-requests">Refresh requests</button>
+          <p class="feedback" id="sme-request-feedback" role="status"></p>
+        </section>
+        <section class="panel" id="sample-profile-policies"><h2>Existing policies</h2><p>Review your sample policy records or compare fictional coverage options across categories.</p><a href="./features/policies-gaps/policies.html">View policy records</a></section>
+      </div>
+    </div>
+    <div class="actions" id="sme-setup-options" hidden>
+      <button type="button" class="secondary" id="start-sme-profile">Set up a business profile</button>
+      <button type="button" class="secondary" id="start-sme-join">Join using a UEN</button>
     </div>
   </main>
 </body>

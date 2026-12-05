@@ -1,0 +1,39 @@
+@layer pages {
+  .profile-identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem;
+    padding: clamp(0.8rem, 2vw, 1.2rem);
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: var(--canvas);
+  }
+
+  .profile-initials {
+    display: grid;
+    flex: none;
+    inline-size: 3.2rem;
+    block-size: 3.2rem;
+    place-content: center;
+    border-radius: 50%;
+    background: var(--tint);
+    color: var(--accent);
+    font-size: 1.2rem;
+    font-weight: 800;
+  }
+
+  .profile-identity-text { flex: 1 1 10rem; min-width: 0; }
+  .profile-identity-text strong { font-size: 1.12rem; }
+  .profile-identity-text p { font-size: 0.92rem; }
+  .profile-edit { max-width: 28rem; }
+
+  .profile-facts div + div {
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .profile-facts dt { color: var(--muted); font-size: 0.9rem; }
+  .profile-facts dd { font-weight: 650; }
+}

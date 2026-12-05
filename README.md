@@ -16,35 +16,35 @@ The public workspace saves profile, policy, claim and review edits in browser st
 
 ## Account access wireframe
 
-Choose **Get started** to create an SME account or redeem an insurer invite. After SME signup, the login page confirms that the account was created. Log in to open the **Overview dashboard**, with **Log out** in the sidebar. Insurer signup and login open the protected **Claims inbox**. Account and session records last until the local preview stops. **Explore workspace** also opens the sample SME pages without signing in.
+Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile go straight to **Overview**. Insurer signup and login open the protected **Claims inbox**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
+
+### Set up an SME Business Profile
+
+The owner enters the business name, UEN, industry and optional website once per SME. Business Profile links to Bizfile for the UEN and ACRA’s guide to registered business activities. Annual revenue range is optional in the **Risk & BCP Assessment** questionnaire.
+
+To test domain matching, save the profile from `owner@bright-harbour.example` and then log in as `teammate@bright-harbour.example`. Click **Request access**. On the owner’s account, open **Account → Team access requests** and approve the requester. On the second account, click **Check access** to open Overview with the existing profile. The preview uses an exact match against the owner’s signup email domain. Use **Join using a UEN** when the owner used a different domain, the domain matches several SMEs, or the email uses a common personal provider such as Gmail or Outlook. The owner should confirm who is requesting access because the preview does not verify SME email addresses.
 
 ### Profile and name suggestions
 
-Use **My profile** at the bottom of the sidebar. Both roles can edit their display name. The signup email and organisation are shown as read-only. The SME organisation comes from **Business Profile**, and the insurer organisation comes from its invite.
+Use **Account** at the bottom of the sidebar. Both roles can edit their display name and see their signup email under **Personal details**. For SMEs, the same page shows the **Business profile**. The owner can edit it and manage **Team access requests**. Insurers see their approved organisation and email domain under **Insurer details**.
 
-To test the suggestions, enter `mei.tan@example.test` at signup and choose **Use Mei Tan**. After logging in as an SME, enter `https://bright-harbour.example` in **Business Profile → Company website**, choose **Use Bright Harbour**, and save. Open **My profile** to see the saved business name. For an insurer, redeem an invite and check that **My profile** shows the invite's organisation.
+To test the suggestions, enter `mei.tan@example.test` at signup and choose **Use Mei Tan**. After logging in as an SME, enter `https://bright-harbour.example` in **Business profile → Company website**, choose **Use Bright Harbour**, and save. Open **Account** to see the saved business name. For an insurer, redeem an invite and check that **Account** shows the invite's organisation.
 
-Both suggestions are generated in the browser by reading the text of the email or website address. They require no external lookup. The Node preview stores the account name in memory, and the SME business details use the existing browser storage.
+Both suggestions are generated in the browser by reading the text of the email or website address. They require no external lookup. The Node preview stores signed-in users' display names and SME business profiles in memory. The public sample workspace keeps its own browser records.
 
-### Generate an insurer invite
+### Request an insurer invite
 
-Stop any running preview with **Ctrl+C** in its terminal. From the project root, run this command in PowerShell to start the preview on port 8080 with a fresh invite.
+Stop the previous preview with **Ctrl+C**. Start the preview with an approved insurer domain and its organisation name.
 
 ```powershell
-node preview.mjs --invite insurer@example.test --organisation "Your test organisation"
+node preview.mjs --insurer-domain harbour-assurance.example --organisation "Harbour Assurance"
 ```
 
-The `--invite` flag supplies the recipient's email and tells `preview.mjs` to generate the code automatically using `randomBytes(24).toString('base64url')`. The server keeps the code's hash with the email and insurer organisation in memory. Once the preview starts, PowerShell shows these lines with the generated code in place of the placeholder.
+Open the printed URL and select **Get started → Insurer**. Enter `mei.tan@harbour-assurance.example` and click **Request invite code**. Copy the code from the preview terminal and use it with the same email to register. For a second account, use `daniel.lim@harbour-assurance.example` and request his own code. Both profiles display **Harbour Assurance** and its approved domain.
 
-```text
-Preview available at http://127.0.0.1:8080/
-Insurer invite ready for insurer@example.test
-Invite code: <generated code>
-```
+The server matches the exact approved domain, stores a hash of each code in memory, and ties it to its recipient. Codes expire after 10 minutes, work once, and are replaced when the same address requests a fresh code. A different staff member on the approved domain can request a new code while the preview stays running.
 
-Open the printed URL, select **Get started → Insurer**, and enter the printed email and code. Each invite works once. After signup, use **Log in** to return to the account. Restarting the preview clears the wireframe accounts and generates a fresh code when you use the same command. Use fictional credentials throughout.
-
-If you started with `node preview.mjs`, rerun it with both flags above to generate an invite. If PowerShell says port 8080 is already in use, stop the previous preview in its terminal and rerun the command. The code prints after the server starts successfully.
+The terminal stands in for email delivery during the walkthrough. A transactional email service can send the same code later. PostgreSQL can persist accounts and invite records across server restarts.
 
 ### Insurer claims walkthrough
 

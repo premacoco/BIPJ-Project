@@ -179,14 +179,13 @@
   }
   .sidebar .brand { padding-inline: 0.45rem; }
   .sidebar nav { display: grid; gap: 0.25rem; margin-block: 1.5rem; }
-  .sidebar nav a, .sidebar-footer {
+  .sidebar nav a {
     display: block; padding: 0.59rem 0.7rem; border-radius: 0.45rem;
     color: #d6e4e9; text-decoration: none; font-size: 0.95rem;
   }
-  .sidebar nav a:hover, .sidebar-footer:hover { background: #224754; color: #fff; }
+  .sidebar nav a:hover { background: #224754; color: #fff; }
   .sidebar nav a[aria-current="page"] { background: #d9f3ea; color: #153d35; }
-  .sidebar-footer { margin-top: auto; }
-  .sidebar-session { margin: 0.45rem 0.55rem 0; }
+  .sidebar-session { margin: auto 0.55rem 0; }
   .sidebar-profile-link {
     display: block; margin-block-end: 0.45rem; padding: 0.55rem 0.7rem;
     color: #fff; background: #224754; border-radius: 0.5rem; text-decoration: none;

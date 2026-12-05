@@ -2,7 +2,6 @@ window.ShieldShell = (() => {
   const navigation = [
     ['dashboard', 'Overview', 'features/insurance-management%20-Favian/dashboard.html'],
     ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
-    ['profile', 'Business profile', 'business-profile.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],
@@ -23,16 +22,15 @@ window.ShieldShell = (() => {
         <nav aria-label="Workspace">
           ${navigation.map(link).join('')}
         </nav>
-        <a class="sidebar-footer" href="${root}index.html">Back to home</a>
         <div class="sidebar-session" data-sme-session hidden>
-          <a class="sidebar-profile-link" href="/account/profile">My profile<span data-sme-name hidden></span></a>
+          <a class="sidebar-profile-link" href="/account/profile"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>
       </aside>
       <header class="topbar">
         <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
-        <span class="topbar-title">${active?.[1] ?? 'Workspace'}</span>
+        <span class="topbar-title">${active?.[1] ?? (page === 'profile' ? 'Business profile' : 'Workspace')}</span>
         <span class="organisation" data-organisation></span>
         <details class="topbar-notifications" data-sme-notifications>
           <summary><span aria-hidden="true">🔔</span><span class="notification-label">Notifications</span><span class="badge" data-ticket-count aria-live="polite" hidden></span></summary>
@@ -63,7 +61,7 @@ window.ShieldShell = (() => {
     }
 
     const session = shell.querySelector('[data-sme-session]');
-    const name = session.querySelector('[data-sme-name]');
+    const name = session.querySelector('[data-account-name]');
     if (account.displayName) {
       name.textContent = account.displayName;
       name.hidden = false;

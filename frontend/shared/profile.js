@@ -1,19 +1,66 @@
 (() => {
+  const shell = document.querySelector('[data-profile-shell]');
+  if (shell) ShieldShell.bindNavigation(shell);
+  const card = document.querySelector('[data-personal-profile]');
+  if (!card || card.hidden) return;
+
+  card.innerHTML = `
+    <h2 id="profile-details-heading">Personal details</h2>
+    <div class="profile-identity" hidden>
+      <span class="profile-initials" aria-hidden="true"></span>
+      <div class="profile-identity-text">
+        <strong id="profile-name"></strong>
+        <p id="profile-email"></p>
+      </div>
+      <button type="button" class="secondary" id="edit-profile-name">Edit name</button>
+    </div>
+    <form id="profile-name-form" class="profile-edit" action="/api/auth/profile" hidden>
+      <label>Display name<input name="displayName" autocomplete="name" maxlength="80" required></label>
+      <div class="actions">
+        <button type="submit">Save name</button>
+        <button type="button" class="secondary" id="cancel-profile-edit">Cancel</button>
+      </div>
+    </form>
+    <p class="feedback" id="profile-name-feedback" role="status"></p>`;
+
+  const identity = card.querySelector('.profile-identity');
+  const initials = card.querySelector('.profile-initials');
   const name = document.getElementById('profile-name');
+  const email = document.getElementById('profile-email');
   const edit = document.getElementById('edit-profile-name');
   const form = document.getElementById('profile-name-form');
   const cancel = document.getElementById('cancel-profile-edit');
   const input = form.elements.namedItem('displayName');
   const submit = form.querySelector('[type="submit"]');
   const feedback = document.getElementById('profile-name-feedback');
-  let savedName = name.textContent;
-  if (!savedName) name.textContent = 'Add your name';
+  let savedName = '';
 
-  ShieldShell.bindNavigation(document.querySelector('[data-profile-shell]'));
-  if (document.body.dataset.accountRole === 'sme') {
-    document.getElementById('profile-organisation').textContent = Shield.state.profile.name;
-    document.getElementById('profile-business-link').hidden = false;
+  function renderName(displayName) {
+    savedName = displayName;
+    name.textContent = displayName || 'Add your name';
+    const words = (displayName || email.textContent).trim().split(/\s+/);
+    const first = Array.from(words[0])[0] ?? '';
+    const last = words.length > 1 ? Array.from(words.at(-1))[0] : '';
+    initials.textContent = (first + last).toUpperCase();
   }
+
+  async function loadPersonalDetails() {
+    try {
+      const response = await fetch('/api/auth/session');
+      if (!response.ok) throw new Error('Could not load your personal details.');
+      const account = await response.json();
+      if (!account.role) {
+        window.location.replace('/login.html');
+        return;
+      }
+      email.textContent = account.email;
+      renderName(account.displayName);
+      identity.hidden = false;
+    } catch (error) {
+      feedback.textContent = error.message;
+    }
+  }
+  loadPersonalDetails();
 
   function finishEditing() {
     form.hidden = true;
@@ -47,8 +94,11 @@
       }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? 'Could not save your name.');
-      savedName = result.displayName;
-      name.textContent = savedName;
+      renderName(result.displayName);
+      document.querySelectorAll('[data-account-name]').forEach(label => {
+        label.textContent = savedName;
+        label.hidden = false;
+      });
       finishEditing();
       feedback.textContent = 'Name updated.';
     } catch (error) {

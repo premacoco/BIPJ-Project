@@ -1,5 +1,7 @@
 window.Shield = (() => {
-  const key = 'sme-shield-demo-v1';
+  const smeWorkspace = window.ShieldSmeWorkspace ?? null;
+  const key = smeWorkspace ? `sme-shield-workspace-${smeWorkspace.id}` : 'sme-shield-demo-v1';
+  const emptyProfile = { name: '', uen: '', industry: '', website: '' };
   const root = document.body.dataset.root ?? './';
   const page = document.body.dataset.page;
   let state = ShieldDemoData.create();
@@ -14,13 +16,15 @@ window.Shield = (() => {
     } catch {
       storageAvailable = false;
     }
+    if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     if (!Array.isArray(state.bundle)) state.bundle = [];
   }
   refresh();
 
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify(state));
+      const records = smeWorkspace ? { ...state, profile: undefined } : state;
+      localStorage.setItem(key, JSON.stringify(records));
     } catch {
       storageAvailable = false;
       document.querySelectorAll('[data-storage-notice]').forEach(notice => {
@@ -40,6 +44,7 @@ window.Shield = (() => {
 
   function reset() {
     state = ShieldDemoData.create();
+    if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     save();
   }
 
@@ -244,7 +249,7 @@ window.Shield = (() => {
       </div>`;
   }
 
-  updateTicketNotifications = ShieldShell.render(root, page, state.profile.name, {
+  updateTicketNotifications = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
     claims: state.claims, storageKey: key, date, escape
   });
   if (!storageAvailable) {
@@ -254,7 +259,7 @@ window.Shield = (() => {
   }
 
   return {
-    storageKey: key, refresh,
+    storageKey: key, refresh, smeWorkspace,
     get state() { return state; },
     root, save, reset, escape, money, date, uid, notify, formValues, renewals,
     gapExposure, totalUncovered, gapBreakdown, renderGapChart, summarizeBundle, renderBundleSummary

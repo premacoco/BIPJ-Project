@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./risk-assessment.css">
   <script src="../../shared/demo-data.js" defer></script>
   <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../api/auth/workspace-context.js" defer></script>
   <script src="../../shared/main.js" defer></script>
   <script src="./risk-assessment.js" defer></script>
 </head>
@@ -25,7 +26,20 @@
       <section class="panel">
         <h2>Preparedness questionnaire</h2>
         <p>Industry <strong id="assessment-industry"></strong> · <a href="../../business-profile.html">Edit profile</a></p>
-        <form id="bcp-form"><div id="questions"></div><button>Save assessment</button></form>
+        <form id="bcp-form">
+          <div id="questions"></div>
+          <label>Annual revenue range (optional)
+            <select name="revenueRange">
+              <option value="">Choose a range</option>
+              <option>Under S$500k</option>
+              <option>S$500k–S$1m</option>
+              <option>S$1m–S$5m</option>
+              <option>Over S$5m</option>
+              <option>Prefer not to say</option>
+            </select>
+          </label>
+          <button>Save assessment</button>
+        </form>
       </section>
       <section class="panel" id="bcp-result" aria-live="polite"></section>
     </div>

@@ -1,7 +1,9 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { createPreviewDelivery } from './features/insurer-claims/preview-delivery.js';
+import { createSmeOrganisations } from './features/insurance-management/sme-organisations.js';
+import { createInsurerInvites, inviteMinutes } from './features/insurer-claims/insurer-invites.js';
 
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'shield_session';
@@ -9,11 +11,7 @@ const sessionSeconds = 8 * 60 * 60;
 const smeDashboard = '/features/insurance-management%20-Favian/dashboard.html';
 const insurerView = new URL('./views/insurer/claims.html', import.meta.url);
 const profileView = new URL('./views/profile.html', import.meta.url);
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function digest(value) {
-  return createHash('sha256').update(value).digest();
-}
+const emailPattern = /^[^\s@\x00-\x1f\x7f]+@[^\s@\x00-\x1f\x7f]+\.[^\s@\x00-\x1f\x7f]+$/;
 
 function respond(response, status, body, headers = {}) {
   response.writeHead(status, {
@@ -74,16 +72,8 @@ export function createAuth(env) {
   const accounts = new Map();
   const sessions = new Map();
   const delivery = createPreviewDelivery();
-  const code = env.INSURER_INVITE_CODE?.trim();
-  const intendedEmail = env.INSURER_INVITE_EMAIL?.trim().toLowerCase();
-  const organisation = env.INSURER_INVITE_ORGANISATION?.trim();
-  let invitation;
-  if (code || intendedEmail || organisation) {
-    if (!code || code.length < 24 || !emailPattern.test(intendedEmail ?? '') || !organisation) {
-      throw new Error('Set INSURER_INVITE_EMAIL, INSURER_INVITE_ORGANISATION and an INSURER_INVITE_CODE of at least 24 characters.');
-    }
-    invitation = { codeHash: digest(code), email: intendedEmail, organisation };
-  }
+  const smeOrganisations = createSmeOrganisations(email => accounts.get(email));
+  const insurerInvites = createInsurerInvites(env);
 
   function sessionToken(request) {
     return request.headers.cookie?.split(';').map(part => part.trim())
@@ -113,11 +103,6 @@ export function createAuth(env) {
     respond(response, status, { destination }, { 'Set-Cookie': cookie('', 0) });
   }
 
-  function matchesInvite(email, inviteCode) {
-    return invitation?.email === email && typeof inviteCode === 'string' &&
-      timingSafeEqual(invitation.codeHash, digest(inviteCode.trim()));
-  }
-
   async function register(request, response, body, login) {
     const { email, password } = login;
     const { accountType, inviteCode } = body;
@@ -130,31 +115,34 @@ export function createAuth(env) {
       respond(response, 400, { error: 'Choose SME or Insurer.' });
       return;
     }
-    if (accountType === 'insurer' && !invitation) {
-      respond(response, 403, { error: 'There is no active insurer invite. Log in if you already created your account, or ask for a new invite.' });
-      return;
-    }
-    if (accountType === 'insurer' && !matchesInvite(email, inviteCode)) {
-      respond(response, 403, { error: 'Enter a valid insurer invite issued for this email address.' });
-      return;
-    }
-    if (accounts.has(email) || (accountType === 'sme' && invitation?.email === email)) {
+    if (accounts.has(email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
       respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
       return;
     }
 
+    if (accountType === 'insurer' && !insurerInvites.matches(email, inviteCode)) {
+      respond(response, 403, { error: 'The invite code is invalid, expired, or issued for a different email. Request a fresh code.' });
+      return;
+    }
     const salt = randomBytes(16);
     const key = await deriveKey(password, salt, 64);
 
     // Recheck after hashing so simultaneous requests cannot use the same email or invite twice.
-    if (accounts.has(email) || (accountType === 'insurer' && !matchesInvite(email, inviteCode))) {
-      respond(response, 409, { error: 'This invitation or email address has already been used.' });
+    if (accounts.has(email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
+      respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
+      return;
+    }
+    if (accountType === 'insurer' && !insurerInvites.matches(email, inviteCode)) {
+      respond(response, 403, { error: 'The invite changed or expired. Request a fresh code.' });
       return;
     }
     const account = { email, role: accountType, displayName, salt, key };
     if (accountType === 'insurer') {
-      account.organisation = invitation.organisation;
-      invitation = undefined;
+      account.organisation = insurerInvites.organisation;
+      account.organisationDomain = insurerInvites.domain;
+      insurerInvites.consume(email);
+    } else {
+      account.smeOrganisationId = smeOrganisations.create(email);
     }
     accounts.set(email, account);
     if (account.role === 'sme') {
@@ -232,17 +220,20 @@ export function createAuth(env) {
         return;
       }
       if (path === '/account/sme') {
-        response.writeHead(303, { Location: smeDashboard, 'Cache-Control': 'no-store' }).end();
+        const destination = smeOrganisations.context(account).businessProfile
+          ? smeDashboard : '/business-profile.html?setup=1';
+        response.writeHead(303, { Location: destination, 'Cache-Control': 'no-store' }).end();
         return;
       }
       if (path === '/account/profile') {
+        if (account.role === 'sme') {
+          response.writeHead(303, { Location: '/business-profile.html?account=1', 'Cache-Control': 'no-store' }).end();
+          return;
+        }
         await serveView(request, response, profileView, {
-          email: account.email,
           displayName: account.displayName,
           organisation: account.organisation,
-          role: account.role,
-          workspaceUrl: `/account/${account.role}`,
-          workspaceLabel: account.role === 'sme' ? 'Overview' : 'Claims inbox'
+          organisationDomain: account.organisationDomain
         });
       } else {
         await serveView(request, response, insurerView, {
@@ -252,12 +243,111 @@ export function createAuth(env) {
       return;
     }
 
+    if (path === '/api/auth/workspace-context.js') {
+      if (request.method !== 'GET') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+        return;
+      }
+      const context = smeOrganisations.context(accountFor(request));
+      response.writeHead(200, {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Cross-Origin-Resource-Policy': 'same-origin'
+      });
+      response.end(`window.ShieldSmeWorkspace = ${JSON.stringify(context)};`);
+      return;
+    }
+
+    if (path === '/api/auth/business-profile') {
+      if (request.method !== 'PUT') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT' });
+        return;
+      }
+      const account = accountFor(request);
+      if (!account) {
+        respond(response, 401, { error: 'Log in to manage your business profile.' });
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Log in to the SME account that owns this business profile.' });
+      } else {
+        const { status, ...result } = smeOrganisations.saveProfile(account, await readBody(request));
+        respond(response, status, result);
+      }
+      return;
+    }
+
+    if (path === '/api/auth/sme-access') {
+      const methods = ['GET', 'POST', 'PATCH', 'DELETE'];
+      if (!methods.includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: methods.join(', ') });
+        return;
+      }
+      const account = accountFor(request);
+      const context = smeOrganisations.context(account);
+      if (!account) {
+        respond(response, 401, { error: 'Log in to manage SME access.' });
+        return;
+      }
+      if (!context || (request.method !== 'GET' && request.headers.origin !== origin)) {
+        respond(response, 403, { error: 'Open the SME workspace to manage access.' });
+        return;
+      }
+      if (request.method === 'DELETE') {
+        respond(response, 200, smeOrganisations.cancelRequest(account));
+        return;
+      }
+      if (request.method === 'POST') {
+        const { status, ...result } = smeOrganisations.requestAccess(account, await readBody(request));
+        respond(response, status, result);
+        return;
+      }
+      if (!context.canManageProfile || !context.businessProfile) {
+        respond(response, 403, { error: 'The SME profile owner manages access requests.' });
+        return;
+      }
+      if (request.method === 'GET') {
+        respond(response, 200, { requests: smeOrganisations.listRequests(context.id) });
+      } else {
+        const body = await readBody(request);
+        const { status, ...result } = smeOrganisations.decideRequest(context.id, body?.id, body?.action);
+        respond(response, status, result);
+      }
+      return;
+    }
+
+    if (path === '/api/auth/insurer-invites') {
+      if (request.method !== 'POST') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+        return;
+      }
+      if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open signup from the local preview.' });
+        return;
+      }
+      const body = await readBody(request);
+      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (!emailPattern.test(email) || email.length > 254) {
+        respond(response, 400, { error: 'Enter a valid work email address.' });
+      } else if (!insurerInvites.organisation) {
+        respond(response, 503, { error: 'Start the preview with an approved insurer domain and organisation.' });
+      } else if (!insurerInvites.accepts(email)) {
+        respond(response, 403, { error: 'Use a work email on the approved insurer domain.' });
+      } else if (accounts.has(email)) {
+        respond(response, 409, { error: 'This email is already registered. Log in to continue.' });
+      } else {
+        const code = insurerInvites.issue(email);
+        console.log(`Insurer invite for ${email} (${insurerInvites.organisation}, ${inviteMinutes} minutes)`);
+        console.log(`Invite code: ${code}`);
+        respond(response, 201, { organisation: insurerInvites.organisation, expiresInMinutes: inviteMinutes });
+      }
+      return;
+    }
+
     if (path === '/api/auth/session') {
       if (request.method !== 'GET') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
       } else {
         const account = accountFor(request);
-        respond(response, 200, account ? { role: account.role, displayName: account.displayName } : { role: null });
+        respond(response, 200, account ? { role: account.role, displayName: account.displayName, email: account.email } : { role: null });
       }
       return;
     }

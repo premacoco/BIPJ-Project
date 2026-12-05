@@ -14,6 +14,8 @@
     industryQuestions[industry] ?? industryQuestions['Other services']
   ];
   const options = ['Yes', 'Partly', 'No', 'Unsure'];
+  const revenueRange = form.elements.namedItem('revenueRange');
+  revenueRange.value = Shield.state.bcp?.revenueRange ?? Shield.state.legacyRevenueRange ?? Shield.state.profile.revenue ?? '';
 
   document.getElementById('assessment-industry').textContent = industry;
 
@@ -29,6 +31,8 @@
     result.innerHTML = `
       <h2>Preparedness summary</h2>
       <p>Completed ${Shield.date(bcp.date)}</p>
+      ${bcp.revenueRange && bcp.revenueRange !== 'Prefer not to say'
+        ? `<p>Annual revenue range · ${Shield.escape(bcp.revenueRange)}</p>` : ''}
       <p class="preparedness-score">${questions.length - actions.length} of ${questions.length} practices in place</p>
       ${actions.length
         ? `<h3>Suggested actions</h3><ul class="plain-list">${actions.map(([, action]) => `<li>${action}</li>`).join('')}</ul>`
@@ -47,7 +51,8 @@
   form.addEventListener('submit', event => {
     event.preventDefault();
     const answers = questions.map((_, index) => form.elements.namedItem(`question-${index}`).value);
-    Shield.state.bcp = { industry, answers, date: ShieldDemoData.dateFromToday() };
+    Shield.state.bcp = { industry, answers, revenueRange: revenueRange.value, date: ShieldDemoData.dateFromToday() };
+    delete Shield.state.legacyRevenueRange;
     Shield.save();
     renderResult();
   });

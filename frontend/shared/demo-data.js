@@ -69,8 +69,7 @@ window.ShieldDemoData = (() => {
   function create() {
     return {
       profile: {
-        name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale',
-        headcount: '18', revenue: 'S$500k–S$1m', location: 'Singapore'
+        name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale', website: ''
       },
       policies: [
         { id: 'policy-1', name: 'Commercial property', insurer: 'Harbour Assurance', category: 'Assets', limit: 150000, renewal: dateFromToday(24), source: 'Sample record' },

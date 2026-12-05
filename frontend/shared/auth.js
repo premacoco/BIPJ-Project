@@ -16,6 +16,30 @@
     updateInvite();
 
     const email = form.elements.namedItem('email');
+    const requestInvite = form.querySelector('[data-request-insurer-invite]');
+    const inviteFeedback = form.querySelector('[data-insurer-invite-feedback]');
+    requestInvite.addEventListener('click', async () => {
+      if (!email.reportValidity()) return;
+      const recipient = email.value.trim();
+      requestInvite.disabled = true;
+      inviteFeedback.textContent = '';
+      try {
+        const response = await fetch('/api/auth/insurer-invites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: recipient })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? 'Could not request an insurer invite.');
+        code.value = '';
+        inviteFeedback.textContent = `Code issued for ${recipient} at ${result.organisation}. Check the preview terminal. It expires in ${result.expiresInMinutes} minutes.`;
+        code.focus();
+      } catch (error) {
+        inviteFeedback.textContent = error.message;
+      } finally {
+        requestInvite.disabled = false;
+      }
+    });
     const displayName = form.elements.namedItem('displayName');
     const useSuggestion = form.querySelector('[data-suggest-name]');
     let suggestion = '';
