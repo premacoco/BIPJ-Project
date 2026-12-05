@@ -5,7 +5,7 @@
   const filter = document.getElementById('claim-filter');
   const retryDelivery = document.getElementById('retry-ticket-delivery');
   const today = ShieldDemoData.dateFromToday;
-  const { statuses, group, statusLabel, reference, anchor, recipients } = ClaimRecords;
+  const { statuses, group, statusLabel, reference, anchor, recipients, refresh } = ClaimRecords;
   const sourceKey = Shield.storageKey + '-ticket-source';
   const deliveryUrl = ShieldShell.accountPath('/api/preview/claim-tickets');
   let deliveryQueue = Promise.resolve();
@@ -26,6 +26,7 @@
   }
 
   function updateReviews(updates) {
+    refresh();
     const reviews = new Map(updates.map(({ id, review }) => [id, review]));
     const changed = [];
     let filterChanged = false;
@@ -64,41 +65,54 @@
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? 'Ticket sync failed.');
     updateReviews(result.updates);
+    return result.updates;
   }
 
-  function syncTickets() {
+  function deliveryTickets() {
     const { claims, profile } = Shield.state;
-    const tickets = claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
+    return claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
       number: ticket.number, insurer: ticket.insurer, date: ticket.date,
       policies: ticket.policies, documents: ticket.documents,
       id: ticketId(claim, ticket.number), business: profile.name,
       category: claim.category, incidentDate: claim.incidentDate, description: claim.description
     })));
-    deliveryQueue = deliveryQueue.then(async () => {
-      try {
-        let source = localStorage.getItem(sourceKey);
-        if (!source && !tickets.length) return;
-        if (!source) {
-          source = Shield.uid();
-          localStorage.setItem(sourceKey, source);
-        }
-        await deliveryRequest('PUT', { source, tickets });
-        retryDelivery.hidden = true;
-        notify('ticket-delivery-feedback', tickets.length ? 'Tickets synced to the insurer inbox.' : '');
-      } catch {
-        retryDelivery.hidden = false;
-        notify('ticket-delivery-feedback', 'Could not reach the insurer inbox. Check that the updated preview is running, then retry delivery.');
+  }
+
+  async function publishTickets() {
+    try {
+      refresh();
+      const tickets = deliveryTickets();
+      let source = localStorage.getItem(sourceKey);
+      if (!source && !tickets.length) return;
+      if (!source) {
+        source = Shield.uid();
+        localStorage.setItem(sourceKey, source);
       }
-    });
+      await deliveryRequest('PUT', { source, tickets });
+      retryDelivery.hidden = true;
+      notify('ticket-delivery-feedback', tickets.length ? `Tickets delivered on ${window.location.host}.` : '');
+    } catch {
+      retryDelivery.hidden = false;
+      notify('ticket-delivery-feedback', 'The preview could not sync your tickets. Retry delivery and open the insurer inbox at the same address.');
+    }
+  }
+
+  function syncTickets() {
+    deliveryQueue = deliveryQueue.then(publishTickets);
   }
 
   function pollReviews() {
-    if (polling || !Shield.state.claims.some(claim => claim.tickets?.length)) return;
+    if (polling) return;
     polling = true;
     deliveryQueue = deliveryQueue.then(async () => {
       try {
+        refresh();
+        const tickets = deliveryTickets();
+        if (!tickets.length) return;
         const source = localStorage.getItem(sourceKey);
-        if (source) await deliveryRequest('POST', { source });
+        const updates = source ? await deliveryRequest('POST', { source }) : [];
+        const deliveredIds = new Set(updates.map(update => update.id));
+        if (tickets.some(ticket => !deliveredIds.has(ticket.id))) await publishTickets();
       } catch {
         // Keep the last known statuses visible until the preview reconnects.
       } finally {
@@ -154,6 +168,7 @@
               <span class="badge" data-ticket-status>${escape(ticket.review?.status === 'New' ? 'Awaiting review' : ticket.review?.status ?? 'Submitted')}</span>
             </div>
             <p>Created ${date(ticket.date)} · ${ticket.policies.map(escape).join(', ')}</p>
+            ${ticket.review?.decisionReason ? `<p><strong>Insurer’s reason</strong> ${escape(ticket.review.decisionReason)}</p>` : ''}
             ${ticket.documents.length ? renderDocuments(ticket.documents) : '<p>No supporting documents included.</p>'}
             ${renderRequests(claim, ticket)}
           </article>`).join('')}</div>
@@ -254,6 +269,7 @@
 
   filter.addEventListener('change', () => {
     notify('claim-list-feedback', '');
+    refresh();
     render();
   });
 
@@ -265,6 +281,7 @@
       return;
     }
 
+    refresh();
     const { state } = Shield;
     const packs = state.policies.filter(policy => policy.category === incident.category).map(policy => ({
       policy: policy.name, insurer: policy.insurer,
@@ -291,6 +308,7 @@
     if (!button) return;
 
     const { claim: id } = button.closest('[data-claim]').dataset;
+    refresh();
     const { state } = Shield;
     const index = state.claims.findIndex(claim => claim.id === id);
     if (index === -1) return;
@@ -310,7 +328,9 @@
     const { pack, item } = event.target.dataset;
     if (pack === undefined || item === undefined) return;
     const article = event.target.closest('[data-claim]');
+    refresh();
     const claim = Shield.state.claims.find(claim => claim.id === article.dataset.claim);
+    if (!claim) { render(); return; }
     claim.packs[pack].items[item].done = event.target.checked;
     Shield.save();
     article.querySelector('[data-claim-feedback]').textContent = 'Checklist updated.';
@@ -319,7 +339,9 @@
   list.addEventListener('submit', event => {
     event.preventDefault();
     const article = event.target.closest('[data-claim]');
+    refresh();
     const claim = Shield.state.claims.find(claim => claim.id === article.dataset.claim);
+    if (!claim) { render(); return; }
     const feedback = article.querySelector('[data-claim-feedback]');
     const submission = article.querySelector('[data-claim-submission]');
     if (event.target.matches('[data-submission-form]')) {
@@ -347,6 +369,7 @@
       document.getElementById(`${anchor(claim)}-tickets`).focus();
       const ticketNumbers = tickets.map(ticket => ticket.number).join(', ');
       notify('claim-list-feedback', `${tickets.length === 1 ? 'Ticket' : 'Tickets'} created successfully · ${ticketNumbers}.`);
+      notify('ticket-delivery-feedback', 'Sending tickets to the insurer inbox…');
       syncTickets();
       return;
     }

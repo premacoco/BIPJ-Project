@@ -7,10 +7,12 @@ const text = (value, maxLength) => typeof value === 'string' && value.length <= 
 const defaultReview = () => ({ status: 'New', activity: [], requests: [] });
 const transitions = {
   New: ['In review'],
-  'In review': ['Documents requested', 'Review complete'],
+  'In review': ['Documents requested', 'Approved', 'Declined', 'Review complete'],
   'Documents requested': ['Documents requested'],
   'Documents received': ['In review', 'Documents requested'],
-  'Review complete': []
+  'Review complete': [],
+  Approved: [],
+  Declined: []
 };
 
 function ticketFrom(value) {
@@ -74,6 +76,13 @@ export function createPreviewDelivery() {
       if (!name || name.length > 200) return { status: 400, error: 'Enter the name of the document you need.' };
       review.requests.push({ id: String(review.requests.length + 1), name });
       message = `Document requested · ${name}`;
+    } else if (status === 'Approved' || status === 'Declined') {
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (!reason || reason.length > 1000) {
+        return { status: 400, error: 'Enter a reason to share with the SME.' };
+      }
+      review.decisionReason = reason;
+      message = status === 'Approved' ? 'Claim approved' : 'Claim declined';
     } else {
       message = status === 'In review'
         ? (review.status === 'New' ? 'Review started' : 'Review resumed')

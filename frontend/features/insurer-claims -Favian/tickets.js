@@ -1,8 +1,6 @@
 window.InsurerTickets = (() => {
   const reviewKey = 'sme-shield-insurer-reviews-v1' + ShieldShell.accountPath('');
   const ticketsPath = ShieldShell.accountPath('/api/insurer/claim-tickets');
-  const { insurerKey } = ShieldDemoData;
-  const organisation = insurerKey(document.getElementById('insurer-organisation').textContent);
   let delivered = [];
   let deliveredVersion = '[]';
   let reviewVersion = 0;
@@ -16,17 +14,8 @@ window.InsurerTickets = (() => {
   }
 
   function load() {
-    Shield.refresh();
-    const { claims, profile } = Shield.state;
     const reviews = storedReviews();
-    const local = [...claims].reverse().flatMap(claim => (claim.tickets ?? [])
-      .filter(ticket => insurerKey(ticket.insurer) === organisation)
-      .map(ticket => ({
-        ...ticket, id: `${claim.id}:${ticket.number}`, business: profile.name, category: claim.category,
-        incidentDate: claim.incidentDate, description: claim.description
-      })));
-    const byId = new Map([...local, ...delivered].map(ticket => [ticket.id, ticket]));
-    return [...byId.values()].sort((first, second) => second.date.localeCompare(first.date)).map(ticket => ({
+    return [...delivered].sort((first, second) => second.date.localeCompare(first.date)).map(ticket => ({
       ...ticket, review: {
         ...(ticket.review ?? { status: 'New', activity: [], requests: [] }),
         read: reviews[ticket.id]?.read === true
@@ -62,11 +51,11 @@ window.InsurerTickets = (() => {
     }
   }
 
-  async function updateReview(ticket, status, document) {
+  async function updateReview(ticket, change) {
     const response = await fetch(ticketsPath, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: ticket.id, status, document })
+      body: JSON.stringify({ id: ticket.id, ...change })
     });
     if (response.status === 401) {
       window.location.assign('/login.html');

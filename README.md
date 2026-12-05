@@ -55,9 +55,9 @@ The terminal stands in for email delivery during the walkthrough. A transactiona
 
 ### Insurer claims walkthrough
 
-Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Redeem the insurer invite or log in to open **Claims inbox**. In the inbox, open the new ticket using its number or the notification bell, start the review, then record a document request.
+Use the same preview address and port for both tabs. For example, open the SME workspace and the insurer inbox on `http://127.0.0.1:8081`. Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Log in as an insurer with inbox access, then open the new ticket using its number or the bell. Click **Start review** and request a document such as a repair quotation.
 
-The preview server delivers sample tickets and review updates between browsers on the same preview address. Claims Centre shows each submitted ticket's status as set by its insurer. When an insurer requests a document, record a sample file in Claims Centre and share it on that ticket. The preview shares file names and types. The server's review state lasts until the preview stops. Reopening Claims Centre after a restart republishes the tickets saved in that SME browser.
+In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, open the ticket, click **Resume review**, then approve or decline the claim and record a reason. The SME sees the decision and its reason on the same ticket. The preview shares document names and types. If the server is missing a ticket still saved in the SME's browser, Claims Centre resends it. Review history is held in Node memory, and two preview processes do not share ticket data.
 
 After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
 
