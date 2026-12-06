@@ -2,7 +2,7 @@ window.ShieldShell = (() => {
   const navigation = [
     ['dashboard', 'Overview', 'features/insurance-management%20-Favian/dashboard.html'],
     ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
-    ['profile', 'business profile', 'business-profile.html'],
+    ['profile', 'Business profile', 'business-profile.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],
@@ -38,7 +38,7 @@ window.ShieldShell = (() => {
               <button type="submit" class="secondary">Reset demo</button>
             </form>
           </div>
-          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
+          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}">Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>

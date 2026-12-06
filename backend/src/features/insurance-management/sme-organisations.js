@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-const industries = new Set(['Retail & wholesale', 'Technology services', 'Manufacturing', 'Other services']);
 const personalEmailDomains = new Set([
   'aol.com', 'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'icloud.com', 'live.com',
   'me.com', 'msn.com', 'outlook.com', 'proton.me', 'protonmail.com', 'yahoo.com', 'yahoo.com.sg',
@@ -15,9 +14,12 @@ function validateProfile(body) {
   if (!body || ['name', 'uen', 'industry', 'website'].some(field => typeof body[field] !== 'string')) return null;
   const name = body.name.trim();
   const uen = body.uen.trim().toUpperCase();
-  const { industry } = body;
+  const industry = body.industry.trim();
+  if (body.address !== undefined && typeof body.address !== 'string') return null;
+  const address = body.address?.trim() ?? '';
   const website = body.website.trim();
-  if (!name || name.length > 100 || !uen || uen.length > 30 || !industries.has(industry) || website.length > 254) {
+  if (!name || name.length > 100 || !uen || uen.length > 30 || !industry ||
+      industry.length > 200 || address.length > 300 || website.length > 254) {
     return null;
   }
   if (website) {
@@ -27,7 +29,7 @@ function validateProfile(body) {
       return null;
     }
   }
-  return { name, uen, industry, website };
+  return { name, uen, industry, address, website };
 }
 
 export function createSmeOrganisations(findAccount) {
