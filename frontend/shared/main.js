@@ -4,14 +4,23 @@ window.Shield = (() => {
   const emptyProfile = { name: '', uen: '', industry: '', website: '' };
   const root = document.body.dataset.root ?? './';
   const page = document.body.dataset.page;
-  let state = ShieldDemoData.create();
+  let state = initialState();
   let storageAvailable = true;
   let updateTicketNotifications;
+
+  function initialState() {
+    const records = ShieldDemoData.create();
+    if (smeWorkspace?.sample) {
+      records.claims = [structuredClone(smeWorkspace.sample.claim)];
+      records.nextClaimNumber = smeWorkspace.sample.claim.number + 1;
+    }
+    return records;
+  }
 
   function refresh() {
     try {
       const saved = localStorage.getItem(key);
-      state = { ...ShieldDemoData.create(), ...JSON.parse(saved) };
+      state = { ...initialState(), ...JSON.parse(saved) };
       if (saved) ShieldDemoData.updateSavedLabels(state);
     } catch {
       storageAvailable = false;
@@ -20,6 +29,8 @@ window.Shield = (() => {
     if (!Array.isArray(state.bundle)) state.bundle = [];
   }
   refresh();
+  const browserReset = document.getElementById('reset-demo');
+  if (smeWorkspace?.sample && browserReset) browserReset.hidden = true;
 
   function save() {
     try {

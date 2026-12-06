@@ -22,6 +22,7 @@
         <a href="{{accountPrefix}}/account/insurer" aria-current="page">Claims inbox</a>
       </nav>
       <div class="sidebar-session">
+        <a class="sidebar-profile-link" href="/login.html#sample-accounts" {{sampleHidden}}>Sample accounts</a>
         <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile">Account<span>{{displayName}}</span></a>
         <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
           <button type="submit" class="secondary">Log out</button>

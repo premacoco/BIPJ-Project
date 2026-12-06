@@ -62,7 +62,16 @@
   }
 
   const feedback = document.getElementById('account-feedback');
-  const registered = new URLSearchParams(window.location.search).get('registered') === '1';
+  const search = new URLSearchParams(window.location.search);
+  const sampleAccounts = document.getElementById('sample-accounts');
+  if (sampleAccounts) {
+    fetch('/api/auth/demo').then(response => response.ok ? response.json() : null).then(demo => {
+      if (!demo?.enabled) return;
+      sampleAccounts.hidden = false;
+      document.getElementById('sample-reset-feedback').hidden = search.get('sampleReset') !== '1';
+    }).catch(() => { /* The standard login form is usable without sample accounts. */ });
+  }
+  const registered = search.get('registered') === '1';
   if (registered && form.getAttribute('action') === '/api/auth/login') {
     feedback.textContent = 'Account created. Log in to continue.';
   }

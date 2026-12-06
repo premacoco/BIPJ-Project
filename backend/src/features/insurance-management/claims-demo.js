@@ -1,0 +1,56 @@
+import { randomUUID } from 'node:crypto';
+import { createInsurerAccess } from '../insurer-claims/insurer-access.js';
+import { createPreviewDelivery } from '../insurer-claims/preview-delivery.js';
+import { createAssessments } from '../risk-assessment/assessments.js';
+import { createSmeOrganisations } from './sme-organisations.js';
+
+export function createClaimsDemo() {
+  const sample = {
+    delivery: createPreviewDelivery(),
+    insurerAccess: createInsurerAccess(),
+    smeOrganisations: createSmeOrganisations(() => undefined),
+    assessments: createAssessments(),
+    source: randomUUID()
+  };
+
+  const profile = { name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale', website: '' };
+  const sme = {
+    id: randomUUID(), role: 'sme', email: 'sme@meridian-goods.example', displayName: 'Alex Tan', sample
+  };
+  sme.smeOrganisationId = sample.smeOrganisations.create(sme.email);
+  sample.smeOrganisations.saveProfile(sme, profile);
+
+  const insurer = {
+    id: randomUUID(), role: 'insurer', email: 'claims@harbour-assurance.example', displayName: 'Mei Lim',
+    organisation: 'Harbour Assurance', organisationDomain: 'harbour-assurance.example', sample
+  };
+  sample.insurerAccess.addAccount(insurer);
+  sample.accounts = { sme, insurer };
+
+  const date = new Date().toISOString().slice(0, 10);
+  const photo = { name: 'stockroom-damage.jpg', type: 'Photographs of damage' };
+  const quotation = { name: 'stockroom-door-repair.pdf', type: 'Repair or replacement quotations' };
+  const ticket = {
+    number: 'TKT-001-01', insurer: insurer.organisation, date, policies: ['Commercial property'], documents: [photo]
+  };
+  const claim = {
+    id: randomUUID(), number: 1, category: 'Assets', incidentDate: date,
+    description: 'A storm damaged the stockroom door at Meridian Goods. The door frame needs repair.',
+    status: 'Submitted', documents: [photo, quotation], tickets: [ticket],
+    packs: [{
+      policy: ticket.policies[0], insurer: ticket.insurer,
+      items: [photo.type, 'Asset inventory or proof of ownership', quotation.type].map(label => ({ label, done: true }))
+    }],
+    history: [{ date, status: 'Draft created' }, { date, status: 'Submission tickets created' }]
+  };
+  const id = `${claim.id}:${ticket.number}`;
+  sample.delivery.publish({
+    source: sample.source,
+    tickets: [{ ...ticket, id, business: profile.name, category: claim.category,
+      incidentDate: claim.incidentDate, description: claim.description }]
+  }, sme.smeOrganisationId);
+  sample.delivery.recordReview(insurer.organisation, { id, status: 'In review' });
+  sample.delivery.recordReview(insurer.organisation, { id, status: 'Documents requested', document: 'Repair quotation' });
+  sample.claim = claim;
+  return sample;
+}

@@ -170,6 +170,7 @@
   .public-footer { color: var(--muted); border-top: 1px solid var(--line); flex-wrap: wrap; }
   .access-wrap { display: grid; place-items: center; min-height: 58vh; padding: 2rem 1.25rem; background: var(--canvas); }
   .access-panel { max-width: 38rem; box-shadow: var(--shadow); }
+  .sample-login { border-top: 1px solid var(--line); padding-top: 1rem; }
 
   .workspace { --sidebar-width: 15rem; }
   .sidebar {
@@ -194,6 +195,8 @@
   .sidebar-profile-link span { display: block; font-size: 0.875rem; overflow-wrap: anywhere; }
   .sidebar-session button { width: 100%; }
   .sidebar-session p { color: #d6e4e9; }
+  .sidebar-sample { margin-bottom: 0.6rem; }
+  .sidebar-sample form { margin-bottom: 0.45rem; }
   .topbar {
     position: sticky; top: 0; z-index: 2; min-height: 4rem; display: flex; gap: 0.75rem;
     align-items: center; margin-left: var(--sidebar-width); padding: 0.55rem clamp(1rem, 3vw, 2.4rem);

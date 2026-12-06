@@ -30,6 +30,22 @@
           <button type="submit">Log in</button>
         </form>
         <p><a href="./signup.html">Create an account</a></p>
+        <section class="sample-login stack" id="sample-accounts" aria-labelledby="sample-accounts-heading" hidden>
+          <h2 id="sample-accounts-heading">Sample accounts</h2>
+          <p>Review a shared claim as Meridian Goods or Harbour Assurance.</p>
+          <div class="actions">
+            <form method="post" action="/api/auth/demo/sme">
+              <button type="submit">Log in as SME</button>
+            </form>
+            <form method="post" action="/api/auth/demo/insurer" target="_blank" rel="noopener">
+              <button type="submit" class="secondary">Log in as Insurer <span class="sr-only">(opens in a new tab)</span></button>
+            </form>
+          </div>
+          <form method="post" action="/api/auth/demo/reset">
+            <button type="submit" class="text-button">Reset demo</button>
+          </form>
+          <p class="feedback" id="sample-reset-feedback" role="status" hidden>Sample data restored. Open both roles again to continue.</p>
+        </section>
       </div>
     </section>
   </main>

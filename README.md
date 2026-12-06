@@ -14,6 +14,21 @@ Open http://127.0.0.1:8080/ and choose **Explore workspace**. The frontend has n
 
 The public workspace saves profile, policy, claim and review edits in browser storage when available. Supporting file names are stored locally. **Restore sample data** on the dashboard restores the sample records.
 
+### Show the claims demo
+
+Start the local preview in demo mode.
+
+```sh
+node preview.mjs --demo
+```
+
+1. Open `http://127.0.0.1:8080/login.html` and choose **Log in as SME** under **Sample accounts**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
+2. Use **Log in as Insurer** in the SME sidebar to open Harbour Assurance in a second tab. Both tabs use the same sample ticket.
+3. In the SME tab, open the ticket from **Claim actions**, choose `stockroom-door-repair.pdf` and click **Share document**. In the insurer tab, open the ticket, click **Resume review** and record a decision. Check the decision in the SME tab.
+4. Click **Reset demo** in the SME sidebar or on the login page to restore the scenario. Open both roles again after resetting.
+
+Each browser session has its own sample data. The standard login and signup forms are available in demo mode. To test insurer invites in the same preview, add `--demo` to your usual insurer startup command.
+
 ## Account access wireframe
 
 Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile go straight to **Overview**. Insurer accounts with access go straight to **Claims inbox**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.

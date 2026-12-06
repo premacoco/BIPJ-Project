@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { createClaimsDemo } from './features/insurance-management/claims-demo.js';
 import { createPreviewDelivery } from './features/insurer-claims/preview-delivery.js';
 import { createSmeOrganisations } from './features/insurance-management/sme-organisations.js';
 import { createInsurerAccess } from './features/insurer-claims/insurer-access.js';
@@ -70,14 +71,16 @@ async function readBody(request, limit = 4096) {
   }
 }
 
-export function createAuth(env, insurerConfig) {
+export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) {
   const accounts = new Map();
   const sessions = new Map();
-  const delivery = createPreviewDelivery();
-  const smeOrganisations = createSmeOrganisations(email => accounts.get(email));
+  const regular = {
+    delivery: createPreviewDelivery(),
+    smeOrganisations: createSmeOrganisations(email => accounts.get(email)),
+    insurerAccess: createInsurerAccess(),
+    assessments: createAssessments()
+  };
   const insurerInvites = createInsurerInvites(env, insurerConfig);
-  const insurerAccess = createInsurerAccess();
-  const assessments = createAssessments();
 
   function sessionToken(request) {
     return request.headers.cookie?.split(';').map(part => part.trim())
@@ -99,15 +102,15 @@ export function createAuth(env, insurerConfig) {
     const session = browserSession(request);
     if (!session) return null;
     const id = accountId ?? (session.accountsById.size === 1 ? session.accountsById.keys().next().value : null);
-    return accounts.get(session.accountsById.get(id)) ?? null;
+    return session.accountsById.get(id) ?? null;
   }
 
   function needsSmeAccess(account) {
-    const workspace = smeOrganisations.context(account);
+    const workspace = (account?.sample ?? regular).smeOrganisations.context(account);
     return Boolean(workspace?.canRequestByDomain || workspace?.joinPending);
   }
 
-  function signIn(request, response, account, status) {
+  function beginSession(request) {
     let session = browserSession(request);
     const headers = {};
     if (!session) {
@@ -116,8 +119,17 @@ export function createAuth(env, insurerConfig) {
       sessions.set(token, session);
       headers['Set-Cookie'] = cookie(token);
     }
-    session.accountsById.set(account.id, account.email);
-    respond(response, status, { destination: `/account/as/${account.id}/account/${account.role}` }, headers);
+    return { session, headers };
+  }
+
+  function openAccount(session, account) {
+    session.accountsById.set(account.id, account);
+    return `/account/as/${account.id}/account/${account.role}`;
+  }
+
+  function signIn(request, response, account, status) {
+    const { session, headers } = beginSession(request);
+    respond(response, status, { destination: openAccount(session, account) }, headers);
   }
 
   function endSession(request, response, accountId) {
@@ -125,11 +137,44 @@ export function createAuth(env, insurerConfig) {
     const account = accountFor(request, accountId);
     if (account) session.accountsById.delete(account.id);
     const headers = {};
-    if (!session || session.accountsById.size === 0) {
+    if (!session || (!session.sample && session.accountsById.size === 0)) {
       sessions.delete(sessionToken(request));
       headers['Set-Cookie'] = cookie('', 0);
     }
     respond(response, 200, { destination: '/login.html' }, headers);
+  }
+
+  function openDemo(request, response, path, origin) {
+    if (path === '/api/auth/demo' && request.method === 'GET') {
+      respond(response, 200, { enabled: demoEnabled });
+      return;
+    }
+    if (!demoEnabled) {
+      respond(response, 404, { error: 'Sample accounts are available in demo mode.' });
+      return;
+    }
+    if (request.method !== 'POST' || request.headers.origin !== origin) {
+      respond(response, 403, { error: 'Open the sample accounts from the preview login page.' });
+      return;
+    }
+    if (path === '/api/auth/demo/reset') {
+      const session = browserSession(request);
+      if (session?.sample) {
+        for (const account of Object.values(session.sample.accounts)) session.accountsById.delete(account.id);
+        delete session.sample;
+      }
+      response.writeHead(303, { Location: '/login.html?sampleReset=1#sample-accounts', 'Cache-Control': 'no-store' }).end();
+      return;
+    }
+    const role = path === '/api/auth/demo/sme' ? 'sme' : path === '/api/auth/demo/insurer' ? 'insurer' : null;
+    if (!role) {
+      respond(response, 404, { error: 'Sample account unavailable.' });
+      return;
+    }
+    const { session, headers } = beginSession(request);
+    session.sample ??= createClaimsDemo();
+    const destination = openAccount(session, session.sample.accounts[role]);
+    response.writeHead(303, { ...headers, Location: destination, 'Cache-Control': 'no-store' }).end();
   }
 
   async function register(request, response, body, login) {
@@ -171,9 +216,9 @@ export function createAuth(env, insurerConfig) {
       account.organisation = insurer.organisation;
       account.organisationDomain = insurer.domain;
       insurerInvites.consume(email);
-      insurerAccess.addAccount(account);
+      regular.insurerAccess.addAccount(account);
     } else {
-      account.smeOrganisationId = smeOrganisations.create(email);
+      account.smeOrganisationId = regular.smeOrganisations.create(email);
     }
     accounts.set(email, account);
     if (account.role === 'sme') {
@@ -193,7 +238,13 @@ export function createAuth(env, insurerConfig) {
   }
 
   async function handleAuth(request, response, path, origin, accountId) {
+    if (path === '/api/auth/demo' || path.startsWith('/api/auth/demo/')) {
+      openDemo(request, response, path, origin);
+      return;
+    }
     const account = accountFor(request, accountId);
+    const sample = account?.sample;
+    const { delivery, smeOrganisations, insurerAccess, assessments } = sample ?? regular;
     const prefix = accountId ? `/account/as/${accountId}` : '';
     if (path === '/api/insurer/claim-tickets') {
       if (!['GET', 'PATCH'].includes(request.method)) {
@@ -228,14 +279,15 @@ export function createAuth(env, insurerConfig) {
       } else {
         const body = await readBody(request, request.method === 'PUT' ? 1024 * 1024 : 4096);
         const organisationId = accountId ? account.smeOrganisationId : undefined;
+        const tickets = accountId ? delivery : regular.delivery;
         if (request.method === 'PUT') {
-          const updates = delivery.publish(body, organisationId);
+          const updates = tickets.publish(body, organisationId);
           if (updates) respond(response, 200, { saved: true, updates });
           else respond(response, 400, { error: 'Unable to save this set of tickets.' });
         } else if (request.method === 'POST') {
-          respond(response, 200, { updates: delivery.updates(body?.source, organisationId) });
+          respond(response, 200, { updates: tickets.updates(body?.source, organisationId) });
         } else {
-          const { status, ...reply } = delivery.recordResponse(body, organisationId);
+          const { status, ...reply } = tickets.recordResponse(body, organisationId);
           respond(response, status, reply);
         }
       }
@@ -276,6 +328,7 @@ export function createAuth(env, insurerConfig) {
           displayName: account.displayName,
           organisation: account.organisation,
           organisationDomain: account.organisationDomain,
+          sampleHidden: sample ? '' : 'hidden',
           inboxHidden: insurerAccess.context(account)?.status === 'approved' ? '' : 'hidden'
         });
       } else {
@@ -284,7 +337,8 @@ export function createAuth(env, insurerConfig) {
           return;
         }
         await serveView(request, response, insurerView, {
-          accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName
+          accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName,
+          sampleHidden: sample ? '' : 'hidden'
         });
       }
       return;
@@ -298,6 +352,14 @@ export function createAuth(env, insurerConfig) {
       const context = accountId ? smeOrganisations.context(account) : null;
       if (context?.businessProfile) {
         context.assessment = assessments.summary(context.id, context.businessProfile.industry);
+        if (sample) {
+          const claim = structuredClone(sample.claim);
+          const updates = delivery.updates(sample.source, context.id);
+          for (const ticket of claim.tickets) {
+            ticket.review = updates.find(({ id }) => id === `${claim.id}:${ticket.number}`)?.review;
+          }
+          context.sample = { claim, source: sample.source };
+        }
       }
       response.writeHead(200, {
         'Content-Type': 'text/javascript; charset=utf-8',
@@ -450,7 +512,9 @@ export function createAuth(env, insurerConfig) {
       if (request.method !== 'GET') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
       } else {
-        respond(response, 200, account ? { role: account.role, displayName: account.displayName, email: account.email } : { role: null });
+        respond(response, 200, account ? {
+          role: account.role, displayName: account.displayName, email: account.email, ...(sample ? { sample: true } : {})
+        } : { role: null });
       }
       return;
     }

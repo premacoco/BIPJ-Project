@@ -29,6 +29,14 @@ window.ShieldShell = (() => {
           ${navigation.map(link).join('')}
         </nav>
         <div class="sidebar-session" data-sme-session hidden>
+          <div class="sidebar-sample" data-sample-controls hidden>
+            <form method="post" action="/api/auth/demo/insurer" target="_blank" rel="noopener">
+              <button type="submit" class="secondary">Log in as Insurer <span class="sr-only">(opens in a new tab)</span></button>
+            </form>
+            <form method="post" action="/api/auth/demo/reset">
+              <button type="submit" class="secondary">Reset demo</button>
+            </form>
+          </div>
           <a class="sidebar-profile-link" href="${accountPath('/account/profile')}"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
@@ -67,6 +75,7 @@ window.ShieldShell = (() => {
     }
 
     const session = shell.querySelector('[data-sme-session]');
+    session.querySelector('[data-sample-controls]').hidden = !account.sample;
     const name = session.querySelector('[data-account-name]');
     if (account.displayName) {
       name.textContent = account.displayName;
