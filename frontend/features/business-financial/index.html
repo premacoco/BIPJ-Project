@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business &amp; financial data | SME Shield AI</title>
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="./business-financial.css">
+  <script src="../../shared/demo-data.js" defer></script>
+  <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../api/auth/workspace-context.js" defer></script>
+  <script src="../../shared/main.js" defer></script>
+  <script src="../../shared/business-financial-data.js" defer></script>
+  <script src="./business-financial.js" defer></script>
+</head>
+<body class="workspace" data-page="business-financial" data-root="../../">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Frontend prototype</strong> Use fictional information. Data is saved in this browser only.</p>
+    <header class="page-header"><h1>Business &amp; financial data</h1><p>Keep your business details and reporting snapshots together for future risk and coverage reviews.</p></header>
+    <p id="financial-feedback" class="feedback" role="status"></p>
+    <section class="panel">
+      <div class="section-row"><h2>Business information</h2><a href="../../business-profile.html">Edit business profile</a></div>
+      <dl id="business-identity" class="financial-summary"></dl>
+      <p>Name, UEN and industry come from your existing business profile.</p>
+      <form id="business-data-form">
+        <div class="form-grid">
+          <label>Number of employees<input type="number" name="employees" required min="0" max="1000000" step="1"></label>
+          <label>Number of business locations<input type="number" name="locations" required min="1" max="1000000" step="1"></label>
+        </div>
+        <label>Main business activities<textarea name="activities" required maxlength="1000" rows="3" placeholder="For example, retail sales and online distribution"></textarea></label>
+        <button>Save business information</button>
+        <p id="business-feedback" class="feedback" role="status"></p>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="section-row"><h2>Latest financial information</h2><button id="add-record" type="button">Add financial record</button></div>
+      <p>Latest means the most recent reporting end date. All amounts are in SGD.</p>
+      <div id="latest-record"></div>
+    </section>
+    <section class="panel" id="record-editor" hidden>
+      <h2 id="editor-title" tabindex="-1">Add financial record</h2>
+      <p>Enter values manually, or choose a document to preview simulated extraction. Review every value before saving.</p>
+      <div id="upload-zone" class="upload-zone">
+        <label>Choose a financial document<input id="financial-file" type="file" accept=".pdf,.csv,.xlsx" aria-describedby="upload-help"></label>
+        <p id="upload-help">Or drag and drop one PDF, CSV or XLSX here (up to 10 MB).</p>
+        <p><strong>Simulated extraction:</strong> file contents are not read or uploaded. Every file produces the same fictional 2025 financial values. Only its name and type are saved after confirmation.</p>
+        <p id="upload-status" role="status"></p>
+      </div>
+      <form id="financial-form">
+        <fieldset id="financial-fields">
+          <legend>Reporting period and amounts</legend>
+          <div class="form-grid">
+            <label>Reporting period start<input type="date" name="periodStart" required min="2000-01-01" max="2099-12-31"></label>
+            <label>Reporting period end<input type="date" name="periodEnd" required min="2000-01-01" max="2099-12-31"></label>
+          </div>
+          <div id="amount-fields" class="form-grid"></div>
+          <label class="checkbox"><input type="checkbox" name="reviewed" required>I have reviewed the reporting period and financial values.</label>
+        </fieldset>
+        <p>Saving a different reporting period creates a new snapshot. To correct an existing period, open its Edit action in history.</p>
+        <div class="actions"><button id="save-record">Confirm &amp; save record</button><button type="button" class="secondary" id="cancel-record">Cancel</button></div>
+        <p id="record-feedback" class="feedback" role="status"></p>
+      </form>
+    </section>
+    <section class="panel"><h2>Financial record history</h2><p>View, edit or delete snapshots. Submission dates are retained when you edit the same period.</p><div id="record-history" class="stack"></div></section>
+    <section class="panel"><h2>Compare financial records</h2><p>Compare any two saved periods. Changes are descriptive and do not trigger a risk assessment.</p><div id="comparison"></div></section>
+  </main>
+</body>
+</html>

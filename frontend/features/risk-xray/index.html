@@ -10,6 +10,8 @@
   <script src="../../shared/app-shell.js" defer></script>
   <script src="../../api/auth/workspace-context.js" defer></script>
   <script src="../../shared/main.js" defer></script>
+  <script src="./pdf-reader.js" defer></script>
+  <script src="./assets/samples.js" defer></script>
   <script src="./risk-xray.js" defer></script>
 </head>
 <body class="workspace" data-page="risk-xray" data-root="../../">
@@ -20,16 +22,51 @@
     <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
     <header class="page-header">
       <h1>AI Risk X-Ray</h1>
-      <p>See how financial and policy records could be used to flag potential coverage gaps.</p>
+      <p>You do not need to be an insurance expert. Describe how your business runs and the Risk X-Ray turns that into a plain-language picture of where you may be exposed. Everything here is illustrative.</p>
     </header>
     <div class="two-columns">
       <section class="panel">
-        <h2>Sample records</h2>
-        <p>Select a fictional scenario to preview the analysis. Results are illustrative.</p>
+        <h2>Tell us about your business</h2>
+        <p>Tick what applies to how you operate today. Nothing here is advice, and you can change your answers any time.</p>
+        <div class="xray-scan">
+          <span class="xray-scan-label">Start from a document</span>
+          <p class="xray-scan-hint">Have a business profile, financial summary or insurance schedule as a PDF? Drop it in and the Risk X-Ray reads it to fill your answers. It is read in your browser and never uploaded.</p>
+          <label class="scan-drop" id="scan-drop">
+            <input type="file" id="scan-file" accept="application/pdf,.pdf" hidden>
+            <span class="scan-drop-main">Drop a PDF here, or choose a file</span>
+            <span class="scan-drop-sub">Read on your device. Use a PDF with selectable text.</span>
+          </label>
+          <div class="scan-samples">
+            <span class="scan-samples-label">No file handy? Try a sample:</span>
+            <span id="scan-samples"></span>
+          </div>
+          <p class="feedback" id="scan-feedback" role="status"></p>
+        </div>
+        <div class="xray-presets">
+          <span class="xray-presets-label">Start from an example</span>
+          <div class="xray-preset-buttons">
+            <button type="button" class="secondary" data-preset="retailer">Retailer</button>
+            <button type="button" class="secondary" data-preset="manufacturer">Manufacturer</button>
+            <button type="button" class="secondary" data-preset="services">Service provider</button>
+          </div>
+        </div>
         <form id="xray-form">
-          <label>Scenario<select name="scenario"><option value="retailer">Retailer with digital sales and stock</option><option value="manufacturer">Manufacturer with critical equipment</option><option value="services">Service provider with outsourced IT</option></select></label>
-          <div id="record-list" class="sample-records"></div>
-          <button>Run sample assessment</button>
+          <div class="xray-field">
+            <label for="xray-revenue">Annual business revenue</label>
+            <select id="xray-revenue" name="revenue">
+              <option value="micro">Under $250k</option>
+              <option value="small">$250k to $1M</option>
+              <option value="mid" selected>$1M to $5M</option>
+              <option value="large">Over $5M</option>
+            </select>
+            <p class="xray-field-hint">We use this only to size the illustrative figures. It stays in this browser.</p>
+          </div>
+          <fieldset class="xray-traits">
+            <legend>How your business runs</legend>
+            <div id="trait-list"></div>
+          </fieldset>
+          <button>Run the X-Ray</button>
+          <p class="feedback" id="xray-feedback" role="status"></p>
         </form>
       </section>
       <section class="panel" id="xray-results" aria-live="polite"></section>

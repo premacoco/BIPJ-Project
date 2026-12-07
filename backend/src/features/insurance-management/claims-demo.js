@@ -13,7 +13,13 @@ export function createClaimsDemo() {
     source: randomUUID()
   };
 
-  const profile = { name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale', website: '' };
+  const profile = {
+    name: 'Meridian Goods',
+    uen: 'SAMPLE-001',
+    industry: 'Retail & wholesale',
+    address: '10 Anson Road, #18-04 International Plaza, Singapore 079903',
+    website: ''
+  };
   const sme = {
     id: randomUUID(), role: 'sme', email: 'sme@meridian-goods.example', displayName: 'Alex Tan', sample
   };

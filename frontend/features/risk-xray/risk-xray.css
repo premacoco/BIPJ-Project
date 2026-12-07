@@ -1,3 +1,530 @@
-.sample-records, .finding { padding: 0.85rem; background: var(--canvas); border-radius: 0.55rem; }
-.sample-records ul { margin-block: 0.55rem 0; padding-inline-start: 1.25rem; }
-.finding p { margin-top: 0.5rem; }
+.xray-presets {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.xray-presets-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.xray-preset-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.xray-preset-buttons button {
+  min-height: 2.3rem;
+  padding: 0.38rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.xray-traits {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.xray-traits legend {
+  padding: 0;
+  margin-bottom: 0.2rem;
+  font-weight: 650;
+  font-size: 0.94rem;
+}
+.trait {
+  padding: 0.8rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.trait:hover {
+  border-color: #b6cecb;
+}
+.trait:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.trait-text {
+  display: grid;
+  gap: 0.15rem;
+}
+.trait-text strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+.trait-hint {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.finding {
+  padding: 0.95rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.finding > * + * {
+  margin-top: 0.5rem;
+}
+.finding-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.gap-exposure span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.gap-amount-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.gap-amount-link:hover {
+  color: var(--accent-hover);
+}
+.risk-summary {
+  padding: 0.75rem 0.9rem;
+  background: var(--tint);
+  border-radius: 0.55rem;
+  color: #234e46;
+}
+.risk-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.xray-scan {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  margin-bottom: 1rem;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.xray-scan-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.xray-scan-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0;
+}
+.scan-drop {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: center;
+  text-align: center;
+  padding: 1.1rem 0.85rem;
+  background: var(--surface);
+  border: 1.5px dashed #9ebfb8;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.scan-drop:hover,
+.scan-drop:focus-within {
+  border-color: var(--accent);
+}
+.scan-drop.is-drag {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.scan-drop-main {
+  font-weight: 650;
+  color: var(--ink);
+}
+.scan-drop-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.scan-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+.scan-samples-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.scan-sample {
+  padding: 0.3rem 0.7rem;
+  min-height: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.scan-sample:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.finding-statutory {
+  font-size: 0.9rem;
+  color: #7a3312;
+  padding: 0.5rem 0.65rem;
+  background: #fbeee6;
+  border-left: 3px solid var(--focus);
+  border-radius: 0.35rem;
+}
+
+.xray-field {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+.xray-field label {
+  font-weight: 650;
+  font-size: 0.94rem;
+}
+.xray-field select {
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.xray-field select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.xray-field-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.score-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.finding-score {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.finding-score-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.finding-score-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.finding-score-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.finding-score-value span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.score-meter {
+  height: 0.5rem;
+  background: var(--tint);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.score-meter-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.score-factors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.score-factors li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.score-points {
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.score-points span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.method-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 0.5rem 0.65rem;
+  background: var(--canvas);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.3rem;
+}
+.finding-basis {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.finding-basis a {
+  white-space: nowrap;
+}
+.sources {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.sources h3 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+}
+.sources ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.sources li {
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.sources-blurb {
+  color: var(--muted);
+}
+.sources-note {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.25rem 0 1rem;
+}
+.report-actions-hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* The one-page summary lives off-screen and only appears when the owner prints or saves it. */
+.report-sheet {
+  display: none;
+}
+@media print {
+  body > *:not(.report-sheet) {
+    display: none !important;
+  }
+  .report-sheet {
+    display: block;
+    color: #16201e;
+    font-size: 11pt;
+    line-height: 1.5;
+  }
+  @page {
+    margin: 14mm;
+  }
+  .report-sheet a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .report-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 2px solid var(--accent);
+  }
+  .report-kicker {
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin: 0;
+  }
+  .report-name {
+    font-size: 19pt;
+    font-weight: 800;
+    margin: 0.1rem 0 0;
+  }
+  .report-sub {
+    font-size: 9.5pt;
+    color: #5a6966;
+    margin: 0.15rem 0 0;
+  }
+  .report-brand {
+    font-size: 10pt;
+    font-weight: 800;
+    color: var(--accent);
+    margin: 0;
+    white-space: nowrap;
+  }
+  .report-intro {
+    margin: 0.9rem 0 0;
+    font-size: 10pt;
+  }
+  .report-headline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin: 0.9rem 0;
+    padding: 0.7rem 0.9rem;
+    background: #eef4f2;
+    border-radius: 0.4rem;
+  }
+  .report-headline-label {
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #5a6966;
+  }
+  .report-headline strong {
+    font-size: 22pt;
+    font-weight: 800;
+    color: #16201e;
+  }
+  .report-headline-sub {
+    font-size: 9.5pt;
+    color: #5a6966;
+  }
+  .report-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.4rem 0 0.9rem;
+  }
+  .report-table th {
+    text-align: left;
+    font-size: 8.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #5a6966;
+    border-bottom: 1px solid #c9d6d2;
+    padding: 0.3rem 0.5rem;
+  }
+  .report-table td {
+    padding: 0.5rem;
+    border-bottom: 1px solid #e2eae7;
+    vertical-align: top;
+    font-size: 9.5pt;
+  }
+  .report-table tr {
+    page-break-inside: avoid;
+  }
+  .report-center {
+    text-align: center;
+  }
+  .report-cat {
+    display: block;
+    font-size: 8.5pt;
+    color: #5a6966;
+    margin-top: 0.1rem;
+  }
+  .report-basis {
+    display: block;
+    font-size: 8.5pt;
+    color: #5a6966;
+    margin-top: 0.25rem;
+  }
+  .report-badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 8.5pt;
+    font-weight: 700;
+  }
+  .report-high {
+    background: #f6d9cb;
+    color: #7a3312;
+  }
+  .report-medium {
+    background: #f6ecc9;
+    color: #6b5410;
+  }
+  .report-low {
+    background: #d8ece4;
+    color: #1f5244;
+  }
+  .report-required {
+    background: #e4ebf7;
+    color: #274b7a;
+  }
+  .report-score {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .report-score span {
+    font-weight: 600;
+    color: #5a6966;
+  }
+  .report-amount {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .report-amount span {
+    display: block;
+    font-weight: 500;
+    font-size: 8.5pt;
+    color: #5a6966;
+  }
+  .report-notes p {
+    margin: 0 0 0.4rem;
+    font-size: 9pt;
+    color: #3a4744;
+  }
+  .report-foot {
+    margin-top: 0.8rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #c9d6d2;
+    font-size: 8.5pt;
+    color: #5a6966;
+  }
+}

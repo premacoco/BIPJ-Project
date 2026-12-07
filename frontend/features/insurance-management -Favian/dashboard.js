@@ -10,14 +10,15 @@
     const claimsPath = './claims.html';
     const reviewsPath = root + 'features/reviews-alerts/index.html';
     const due = renewals();
-    const openGaps = gaps.filter(gap => gap.status !== 'Verified addressed');
+    const openGaps = gaps.filter(gap => Shield.gapExposure(gap).uncovered > 0);
     const uncoveredTotal = Shield.totalUncovered(gaps);
     const draftClaims = claims.filter(claim => group(claim) === 'draft');
     const openClaims = claims.filter(claim => group(claim) === 'open');
     const today = ShieldDemoData.dateFromToday();
+    const hasGaps = Boolean(xray || gaps.length);
     const metrics = [
       ['Active policy records', policies.filter(policy => policy.renewal >= today).length, policiesPath],
-      ['Open potential gaps', xray ? openGaps.length : 'Pending', xray ? policiesPath : xrayPath, xray ? `${Shield.money(uncoveredTotal)} est. not covered` : ''],
+      ['Open potential gaps', hasGaps ? openGaps.length : 'Pending', hasGaps ? policiesPath : xrayPath, hasGaps ? `${Shield.money(uncoveredTotal)} est. not covered` : ''],
       ['Renewals to review', due.length, reviewsPath],
       ['Draft claims', draftClaims.length, claimsPath + '?status=draft#claims-records'],
       ['Open claims', openClaims.length, claimsPath + '?status=open#claims-records']
