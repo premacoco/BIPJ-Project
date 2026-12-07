@@ -1,7 +1,7 @@
 window.Shield = (() => {
   const smeWorkspace = window.ShieldSmeWorkspace ?? null;
   const key = smeWorkspace ? `sme-shield-workspace-${smeWorkspace.id}` : 'sme-shield-demo-v1';
-  const emptyProfile = { name: '', uen: '', industry: '', website: '' };
+  const emptyProfile = { name: '', uen: '', industry: '', address: '', website: '' };
   const root = document.body.dataset.root ?? './';
   const page = document.body.dataset.page;
   let state = initialState();
@@ -97,17 +97,97 @@ window.Shield = (() => {
       .sort((first, second) => first.renewal.localeCompare(second.renewal));
   }
 
-  function gapExposure(gap) {
-    const estimated = Number(gap?.uncoveredAmount ?? ShieldDemoData.gapEstimates?.[gap?.id] ?? 0);
-    const policy = gap?.status === 'Verified addressed'
-      ? state.policies.find(record => record.id === gap.policyId) ?? null
-      : null;
-    const uncovered = policy ? Math.max(0, estimated - Number(policy.limit || 0)) : estimated;
-    return { estimated, uncovered, policy };
+  function matchingOptionForPolicy(policy) {
+    if (!policy) return null;
+    return ShieldDemoData.insuranceOptions?.find(option =>
+      policy.optionId === option.id ||
+      policy.name === option.name ||
+      option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
+    ) ?? null;
+  }
+
+  function isPurchasedPolicy(policy) {
+    return Boolean(policy?.optionId || policy?.source === 'Sample bundle checkout' || matchingOptionForPolicy(policy));
+  }
+
+  function allocateGapCoverage(gaps = state.gaps, policies = state.policies) {
+    const verifiedIds = new Set(
+      gaps.filter(gap => gap?.status === 'Verified addressed' && gap.policyId).map(gap => gap.policyId)
+    );
+    const pool = policies
+      .filter(policy => isPurchasedPolicy(policy) || verifiedIds.has(policy.id))
+      .map(policy => ({
+        policy,
+        option: matchingOptionForPolicy(policy),
+        purchased: isPurchasedPolicy(policy),
+        remaining: Math.max(0, Number(policy.limit || 0))
+      }));
+
+    const entries = gaps.map(gap => ({
+      gap,
+      estimated: Math.max(0, Number(gap?.uncoveredAmount ?? ShieldDemoData.gapEstimates?.[gap?.id] ?? 0)),
+      covered: 0,
+      applied: []
+    }));
+
+    function apply(entry, item) {
+      const need = entry.estimated - entry.covered;
+      if (need <= 0 || item.remaining <= 0) return;
+      const amount = Math.min(need, item.remaining);
+      entry.covered += amount;
+      item.remaining -= amount;
+      const existing = entry.applied.find(record => record.policy.id === item.policy.id);
+      if (existing) existing.amount += amount;
+      else entry.applied.push({ policy: item.policy, amount });
+    }
+
+    for (const entry of entries) {
+      if (entry.gap?.status !== 'Verified addressed' || !entry.gap.policyId) continue;
+      const linked = pool.find(item => item.policy.id === entry.gap.policyId && item.policy.category === entry.gap.category);
+      if (linked) apply(entry, linked);
+    }
+
+    const prioritisedEntries = [...entries].sort((first, second) =>
+      Number(second.gap?.severity === 'High') - Number(first.gap?.severity === 'High')
+    );
+
+    for (const entry of prioritisedEntries) {
+      for (const item of pool) {
+        if (!item.purchased || item.policy.category !== entry.gap?.category) continue;
+        if (item.option?.targetGaps?.includes(entry.gap?.id)) apply(entry, item);
+      }
+    }
+
+    for (const entry of prioritisedEntries) {
+      for (const item of pool) {
+        if (!item.purchased || item.policy.category !== entry.gap?.category) continue;
+        apply(entry, item);
+      }
+    }
+
+    return new Map(entries.map(entry => {
+      const uncovered = Math.max(0, entry.estimated - entry.covered);
+      const appliedPolicies = entry.applied.map(record => record.policy);
+      return [entry.gap, {
+        estimated: entry.estimated,
+        covered: entry.covered,
+        uncovered,
+        applied: entry.applied,
+        policies: appliedPolicies,
+        policy: appliedPolicies[0] ?? null
+      }];
+    }));
+  }
+
+  function gapExposure(gap, gaps = state.gaps, policies = state.policies) {
+    if (!gap) return { estimated: 0, covered: 0, uncovered: 0, applied: [], policies: [], policy: null };
+    const list = gaps.includes(gap) ? gaps : [...gaps.filter(item => item?.id !== gap.id), gap];
+    return allocateGapCoverage(list, policies).get(gap);
   }
 
   function totalUncovered(gaps = state.gaps) {
-    return gaps.reduce((sum, gap) => sum + gapExposure(gap).uncovered, 0);
+    const allocations = allocateGapCoverage(gaps, state.policies);
+    return gaps.reduce((sum, gap) => sum + (allocations.get(gap)?.uncovered ?? 0), 0);
   }
 
   const areaColors = {
@@ -290,6 +370,6 @@ window.Shield = (() => {
     get state() { return state; },
     root, save, reset, escape, money, date, uid, notify, formValues, renewals,
     gapExposure, totalUncovered, gapBreakdown, renderGapChart,
-    summarizeBundle, renderBundleSummary, isOptionPurchased
+    summarizeBundle, renderBundleSummary, isOptionPurchased, isPurchasedPolicy
   };
 })();

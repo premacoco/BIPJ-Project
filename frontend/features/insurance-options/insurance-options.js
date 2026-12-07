@@ -5,6 +5,7 @@
   const tabList = document.querySelector('.option-tabs');
   const recommendedCountBadge = document.getElementById('count-recommended');
   const allCountBadge = document.getElementById('count-all');
+  const customBundlePanel = document.getElementById('custom-bundle-panel');
   const bundleList = document.getElementById('bundle-list');
   const bundleTotal = document.getElementById('bundle-total');
   const bundleHint = document.getElementById('bundle-hint');
@@ -25,6 +26,205 @@
 
   function uncoveredGaps() {
     return Shield.state.gaps.filter(gap => Shield.gapExposure(gap).uncovered > 0);
+  }
+
+  function buildCustomisedBundle(available = availableOptions(), openGaps = uncoveredGaps()) {
+    if (!openGaps.length || !available.length) return null;
+
+    const needByCategory = new Map();
+    let totalNeed = 0;
+    for (const gap of openGaps) {
+      const { uncovered } = Shield.gapExposure(gap);
+      needByCategory.set(gap.category, (needByCategory.get(gap.category) ?? 0) + uncovered);
+      totalNeed += uncovered;
+    }
+
+    const candidates = available.filter(option =>
+      option.covers.some(([risk, , limit]) => Number(limit || 0) > 0 && needByCategory.has(risk))
+    );
+    if (!candidates.length) return null;
+
+    function optionMatchesGap(option, gap) {
+      const hasCategoryCover = option.covers.some(([risk, , limit]) => risk === gap.category && Number(limit || 0) > 0);
+      if (!hasCategoryCover) return false;
+      if (Array.isArray(option.targetGaps) && Object.hasOwn(ShieldDemoData.gapEstimates, gap.id)) {
+        return option.targetGaps.includes(gap.id);
+      }
+      return true;
+    }
+
+    function scoreCombo(combo) {
+      const directLimits = new Map();
+      const allLimits = new Map();
+      let totalPremium = 0;
+
+      for (const plan of combo) {
+        totalPremium += Number(plan.premium || 0);
+        for (const [risk, , limit] of plan.covers) {
+          const amount = Number(limit || 0);
+          allLimits.set(risk, (allLimits.get(risk) ?? 0) + amount);
+          const targetsOpenInCategory = openGaps.some(gap => gap.category === risk && optionMatchesGap(plan, gap));
+          if (targetsOpenInCategory) {
+            directLimits.set(risk, (directLimits.get(risk) ?? 0) + amount);
+          }
+        }
+      }
+
+      const matchedGaps = openGaps.filter(gap => combo.some(plan => optionMatchesGap(plan, gap)));
+      let directCovered = 0;
+      let totalCovered = 0;
+      for (const [risk, needed] of needByCategory) {
+        directCovered += Math.min(needed, directLimits.get(risk) ?? 0);
+        totalCovered += Math.min(needed, allLimits.get(risk) ?? 0);
+      }
+
+      const gapCoverage = openGaps.map(gap => {
+        const { uncovered } = Shield.gapExposure(gap);
+        const matchingPlans = combo.filter(plan => optionMatchesGap(plan, gap));
+        const fallbackPlans = matchingPlans.length
+          ? matchingPlans
+          : combo.filter(plan => plan.covers.some(([risk, , limit]) => risk === gap.category && Number(limit || 0) > 0));
+        return { gap, uncovered, plans: fallbackPlans };
+      });
+
+      return {
+        options: [...combo],
+        matchedGapCount: matchedGaps.length,
+        directCovered,
+        totalCovered,
+        totalNeed,
+        fullyCoversDirect: matchedGaps.length === openGaps.length && directCovered >= totalNeed,
+        fullyCoversAmount: totalCovered >= totalNeed,
+        totalPremium,
+        gapCoverage
+      };
+    }
+
+    function isBetter(candidate, best) {
+      if (!best) return true;
+      return (
+        Number(candidate.fullyCoversDirect) - Number(best.fullyCoversDirect) ||
+        candidate.directCovered - best.directCovered ||
+        candidate.matchedGapCount - best.matchedGapCount ||
+        Number(candidate.fullyCoversAmount) - Number(best.fullyCoversAmount) ||
+        candidate.totalCovered - best.totalCovered ||
+        best.totalPremium - candidate.totalPremium ||
+        best.options.length - candidate.options.length
+      ) > 0;
+    }
+
+    let best = null;
+    const maxSize = Math.min(4, candidates.length);
+
+    function search(startIndex, current) {
+      if (current.length > 0) {
+        const scored = scoreCombo(current);
+        const redundant = current.length > 1 && current.some((_, idx) => {
+          const smaller = scoreCombo(current.filter((__, otherIdx) => otherIdx !== idx));
+          return smaller.directCovered === scored.directCovered &&
+            smaller.matchedGapCount === scored.matchedGapCount &&
+            smaller.totalCovered === scored.totalCovered;
+        });
+        if (!redundant && isBetter(scored, best)) best = scored;
+      }
+      if (current.length === maxSize) return;
+      for (let i = startIndex; i < candidates.length; i += 1) {
+        current.push(candidates[i]);
+        search(i + 1, current);
+        current.pop();
+      }
+    }
+
+    search(0, []);
+    return best;
+  }
+
+  function syncAutoCustomisedBundle() {
+    const openGaps = uncoveredGaps();
+    const recommendation = buildCustomisedBundle(availableOptions(), openGaps);
+    if (!recommendation) return null;
+
+    const signature = `${openGaps.map(gap => `${gap.id}:${Shield.gapExposure(gap).uncovered}`).join('|')}=>${recommendation.options.map(option => option.id).join(',')}`;
+    const shouldAutoApply =
+      (!Shield.state.bundle.length && Shield.state.autoBundleSignature !== signature) ||
+      (Shield.state.autoBundleApplied && Shield.state.autoBundleSignature !== signature);
+
+    if (shouldAutoApply) {
+      Shield.state.bundle = recommendation.options.map(option => option.id);
+      Shield.state.autoBundleSignature = signature;
+      Shield.state.autoBundleApplied = true;
+      Shield.save();
+    }
+    return recommendation;
+  }
+  syncAutoCustomisedBundle();
+
+  function renderCustomisedBundle() {
+    const allGaps = Shield.state.gaps;
+    const openGaps = uncoveredGaps();
+    if (!allGaps.length) {
+      customBundlePanel.hidden = true;
+      customBundlePanel.innerHTML = '';
+      return;
+    }
+
+    customBundlePanel.hidden = false;
+    if (!openGaps.length) {
+      customBundlePanel.innerHTML = `
+        <div class="section-row">
+          <h2 id="custom-bundle-heading">Customised gap bundle</h2>
+          <span class="badge">100% covered</span>
+        </div>
+        <p>All flagged coverage gaps from your Risk X-Ray assessment are currently covered by your policies (${Shield.money(0)} remaining gap).</p>`;
+      return;
+    }
+
+    const recommendation = buildCustomisedBundle(availableOptions(), openGaps);
+    if (!recommendation) {
+      customBundlePanel.innerHTML = `
+        <div class="section-row">
+          <h2 id="custom-bundle-heading">Customised gap bundle</h2>
+          <span class="badge warning">Remaining gap: ${Shield.money(Shield.totalUncovered(openGaps))}</span>
+        </div>
+        <p>No additional unpurchased plans are available to cover the remaining gap exposure.</p>`;
+      return;
+    }
+
+    const recommendedIds = recommendation.options.map(option => option.id);
+    const currentIds = Shield.state.bundle;
+    const isExactBundleSelected = recommendedIds.length === currentIds.length &&
+      recommendedIds.every(id => currentIds.includes(id));
+    const summary = Shield.summarizeBundle(recommendation.options);
+    const coverageBadge = recommendation.fullyCoversAmount
+      ? `Covers 100% of ${Shield.money(recommendation.totalNeed)} gaps`
+      : `Covers ${Shield.money(recommendation.totalCovered)} of ${Shield.money(recommendation.totalNeed)} gaps`;
+
+    customBundlePanel.innerHTML = `
+      <div class="section-row">
+        <div>
+          <h2 id="custom-bundle-heading">Customised bundle for your coverage gaps</h2>
+          <p>Automatically combines ${recommendation.options.length} ${recommendation.options.length === 1 ? 'policy plan' : 'different policy plans'} to address your open Risk X-Ray findings at the lowest combined annual premium.</p>
+        </div>
+        <span class="badge ${recommendation.fullyCoversAmount ? '' : 'warning'}">${coverageBadge}</span>
+      </div>
+      <div class="tailored-grid">
+        ${recommendation.options.map(option => `
+          <div class="tailored-plan-card">
+            <strong>${Shield.escape(option.name)}</strong>
+            <p>${Shield.escape(option.providers)} · <strong>${Shield.money(option.premium)}</strong> / year</p>
+            <p>${option.covers.map(([risk, cover, limit]) => `${Shield.escape(risk)}: ${Shield.escape(cover)} (${Shield.money(limit)})`).join(' · ')}</p>
+          </div>`).join('')}
+      </div>
+      <ul class="tailored-gap-list" aria-label="Gaps covered by this customised bundle">
+        ${recommendation.gapCoverage.map(({ gap, uncovered, plans }) => `
+          <li><span class="badge neutral">${Shield.escape(gap.title)} (${Shield.money(uncovered)}) → ${plans.map(plan => Shield.escape(plan.name)).join(' + ')}</span></li>`).join('')}
+      </ul>
+      <div class="actions">
+        <button type="button" id="apply-custom-bundle"${isExactBundleSelected ? ' disabled aria-pressed="true"' : ''}>
+          ${isExactBundleSelected ? 'Customised bundle selected' : 'Select customised bundle'}
+        </button>
+        <a class="button secondary" href="#bundle-panel">Review bundle (${Shield.money(summary.totalPremium)} / year · ${Shield.money(summary.totalCoverage)} cover)</a>
+      </div>`;
   }
 
   function evaluateGapFit(option, openGaps) {
@@ -225,10 +425,12 @@
     if (!option || Shield.state.bundle.includes(id)) return;
 
     Shield.state.bundle.push(id);
+    Shield.state.autoBundleApplied = false;
     Shield.save();
     Shield.notify('bundle-feedback', `${option.name} added to your bundle.`);
     render();
     renderBundle();
+    renderCustomisedBundle();
   });
 
   bundleList.addEventListener('click', event => {
@@ -238,10 +440,26 @@
     const id = button.dataset.removeOption;
     const option = options.find(item => item.id === id);
     Shield.state.bundle = Shield.state.bundle.filter(itemId => itemId !== id);
+    Shield.state.autoBundleApplied = false;
     Shield.save();
     Shield.notify('bundle-feedback', option ? `${option.name} removed from your bundle.` : 'Policy removed from your bundle.');
     render();
     renderBundle();
+    renderCustomisedBundle();
+  });
+
+  customBundlePanel.addEventListener('click', event => {
+    if (!event.target.closest('#apply-custom-bundle')) return;
+    const recommendation = buildCustomisedBundle(availableOptions(), uncoveredGaps());
+    if (!recommendation) return;
+
+    Shield.state.bundle = recommendation.options.map(option => option.id);
+    Shield.state.autoBundleApplied = true;
+    Shield.save();
+    Shield.notify('bundle-feedback', `Customised gap bundle selected (${recommendation.options.map(option => option.name).join(' + ')}).`);
+    render();
+    renderBundle();
+    renderCustomisedBundle();
   });
 
   proceedButton.addEventListener('click', () => {
@@ -268,4 +486,5 @@
   form.addEventListener('submit', event => event.preventDefault());
   render();
   renderBundle();
+  renderCustomisedBundle();
 })();

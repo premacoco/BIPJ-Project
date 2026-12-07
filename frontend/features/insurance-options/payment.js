@@ -19,6 +19,11 @@
   }
 
   const { totalPremium } = Shield.summarizeBundle(selected);
+  const workspace = Shield.smeWorkspace;
+  const loginProfile = workspace?.businessProfile ?? Shield.state.profile ?? {};
+  const defaultOrganisation = loginProfile.name || '';
+  const defaultAddress = loginProfile.address || loginProfile.location || '';
+  const defaultEmail = workspace?.accountEmail || loginProfile.email || '';
 
   container.innerHTML = `
     <div class="two-columns">
@@ -41,6 +46,9 @@
       </section>
       <section class="panel" aria-labelledby="checkout-heading">
         <h2 id="checkout-heading">Fictional payment details</h2>
+        ${(defaultOrganisation || defaultAddress)
+          ? '<p>Organisation and billing details have been pre-filled from your account profile.</p>'
+          : ''}
         <form id="payment-form">
           <label>Payment method
             <select name="method" required>
@@ -53,10 +61,13 @@
             <input name="cardNumber" type="text" inputmode="numeric" autocomplete="off" required minlength="13" maxlength="23" placeholder="0000 0000 0000 0000">
           </label>
           <label>Billing organisation
-            <input name="organisation" required maxlength="100" value="${escape(Shield.state.profile.name)}">
+            <input name="organisation" required maxlength="100" value="${escape(defaultOrganisation)}">
+          </label>
+          <label>Billing address
+            <textarea name="billingAddress" rows="2" required maxlength="300" placeholder="Registered business or billing address">${escape(defaultAddress)}</textarea>
           </label>
           <label>Billing email (fictional)
-            <input name="email" type="email" required maxlength="120" placeholder="finance@example.test">
+            <input name="email" type="email" required maxlength="120" value="${escape(defaultEmail)}" placeholder="finance@example.test">
           </label>
           <label class="checkbox">
             <input type="checkbox" name="confirm" required>
@@ -72,11 +83,37 @@
     </div>`;
 
   const form = document.getElementById('payment-form');
+
+  async function autofillFromSession() {
+    if (typeof fetch !== 'function') return;
+    try {
+      const sessionUrl = globalThis.ShieldShell?.accountPath
+        ? ShieldShell.accountPath('/api/auth/session')
+        : '/api/auth/session';
+      const response = await fetch(sessionUrl);
+      if (!response.ok) return;
+      const account = await response.json();
+      if (account?.role !== 'sme') return;
+
+      const emailField = form.elements.namedItem('email');
+      const orgField = form.elements.namedItem('organisation');
+      if (emailField && !emailField.value && account.email) {
+        emailField.value = account.email;
+      }
+      if (orgField && !orgField.value && account.displayName) {
+        orgField.value = account.displayName;
+      }
+    } catch {
+      // Static preview or offline session; synchronous profile defaults remain in place.
+    }
+  }
+  autofillFromSession();
+
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const { method, cardNumber, organisation, email, confirm } = Shield.formValues(form);
+    const { method, cardNumber, organisation, billingAddress, email, confirm } = Shield.formValues(form);
     const cardLength = cardNumber.replace(/\s+/g, '').length;
-    if (!organisation || !email || confirm !== 'on') {
+    if (!organisation || !billingAddress || !email || confirm !== 'on') {
       Shield.notify('payment-feedback', 'Complete the sample billing details and confirm the checkout notice.');
       return;
     }
@@ -85,6 +122,9 @@
       return;
     }
 
+    const beforeUncovered = new Map(
+      Shield.state.gaps.map(gap => [gap.id, Shield.gapExposure(gap).uncovered])
+    );
     const renewalDate = ShieldDemoData.dateFromToday(365);
     for (const option of selected) {
       for (const [risk, cover, limit, insurer] of option.covers) {
@@ -101,11 +141,26 @@
       }
     }
 
+    const today = ShieldDemoData.dateFromToday();
+    for (const gap of Shield.state.gaps) {
+      const previous = beforeUncovered.get(gap.id) ?? 0;
+      const current = Shield.gapExposure(gap);
+      if (current.uncovered >= previous) continue;
+      const appliedNames = current.applied.map(({ policy }) => policy.name).join(', ');
+      if (current.uncovered === 0) {
+        gap.status = 'Verified addressed';
+        gap.policyId = current.policy?.id ?? '';
+        gap.history.push({ date: today, message: `Covered by purchased policy (${appliedNames})` });
+      } else {
+        if (gap.status === 'Open') gap.status = 'In review';
+        gap.history.push({ date: today, message: `Partially covered by purchased policy (${money(previous - current.uncovered)} applied via ${appliedNames})` });
+      }
+    }
+
     Shield.state.bundle = [];
     Shield.save();
 
     const reference = `PAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const today = ShieldDemoData.dateFromToday();
     container.innerHTML = `
       <section class="panel" aria-live="polite">
         <div class="section-row">
@@ -113,7 +168,8 @@
           <span class="badge">${escape(reference)}</span>
         </div>
         <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
-        <p>The selected fictional cover items have been added to your policy records. Open <strong>My policies &amp; gaps</strong> to verify them against any flagged coverage gaps.</p>
+        <p><strong>Billing address:</strong> ${escape(billingAddress)}</p>
+        <p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>
         <div class="actions">
           <a class="button" href="../policies-gaps/policies.html">Review policies &amp; gaps</a>
           <a class="button secondary" href="./index.html">Back to insurance options</a>

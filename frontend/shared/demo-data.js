@@ -87,7 +87,7 @@ window.ShieldDemoData = (() => {
       id: 'retail-omni-guard',
       name: 'Omnichannel retail protection',
       providers: 'Summit Digital and Strait Mutual',
-      premium: 1190,
+      premium: 1520,
       targetGaps: ['cyber-recovery', 'cargo-delay'],
       covers: [
         ['Cyber', 'E-commerce recovery and POS restoration', 75000, 'Summit Digital'],
@@ -156,7 +156,7 @@ window.ShieldDemoData = (() => {
       id: 'industrial-complete',
       name: 'Industrial operations complete',
       providers: 'Harbour Assurance, Strait Mutual and Summit Digital',
-      premium: 2150,
+      premium: 2680,
       targetGaps: ['equipment-breakdown', 'supplier-interruption', 'cyber-recovery'],
       covers: [
         ['Assets', 'Production machinery and plant breakdown', 180000, 'Harbour Assurance'],
@@ -172,10 +172,13 @@ window.ShieldDemoData = (() => {
     }
   ];
 
+  const sampleAddress = '10 Anson Road, #18-04 International Plaza, Singapore 079903';
+
   function create() {
     return {
       profile: {
-        name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale', website: ''
+        name: 'Meridian Goods', uen: 'SAMPLE-001', industry: 'Retail & wholesale',
+        address: sampleAddress, website: ''
       },
       policies: [
         { id: 'policy-1', name: 'Commercial property', insurer: 'Harbour Assurance', category: 'Assets', limit: 150000, renewal: dateFromToday(24), source: 'Sample record' },
@@ -204,6 +207,7 @@ window.ShieldDemoData = (() => {
 
     if (state.profile.name === 'Meridian Goods (Demo)') state.profile.name = 'Meridian Goods';
     if (state.profile.uen === 'DEMO-001') state.profile.uen = 'SAMPLE-001';
+    if (state.profile.name === 'Meridian Goods' && !state.profile.address) state.profile.address = sampleAddress;
     for (const policy of state.policies) {
       policy.insurer = insurerName(policy.insurer, policy.name);
       if (policy.source === 'Demo bundle checkout') policy.source = 'Sample bundle checkout';

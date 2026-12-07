@@ -79,6 +79,7 @@
       reviewedChanges: Shield.state.changes.filter(change => change.major).map(change => change.id)
     };
 
+    const cancelledGaps = Shield.state.gaps.filter(gap => gap.source === 'Cancelled policy');
     const nextGaps = [];
     for (const [id, category, title, severity, evidence] of scenario.findings) {
       const uncoveredAmount = ShieldDemoData.gapEstimates[id] ?? 0;
@@ -93,7 +94,7 @@
         policyId: '', history: [{ date, message: 'Flagged by sample Risk X-Ray' }]
       });
     }
-    Shield.state.gaps = nextGaps;
+    Shield.state.gaps = [...nextGaps, ...cancelledGaps];
 
     Shield.save();
     renderResults();

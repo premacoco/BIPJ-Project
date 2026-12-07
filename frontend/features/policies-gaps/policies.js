@@ -71,14 +71,22 @@
   }
 
   function formatGapExposure(gap) {
-    const { estimated, uncovered, policy } = Shield.gapExposure(gap);
-    if (!policy) {
+    const { estimated, covered, uncovered, applied } = Shield.gapExposure(gap);
+    if (covered <= 0 || !applied.length) {
       return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (illustrative)`;
     }
+    const policyNames = applied.map(({ policy }) => escape(policy.name)).join(', ');
     if (uncovered === 0) {
-      return `Estimated amount not covered: <strong>${money(0)}</strong> (initial ${money(estimated)} exposure addressed by ${escape(policy.name)}, limit ${money(policy.limit)})`;
+      return `Estimated amount not covered: <strong>${money(0)}</strong> (initial ${money(estimated)} exposure covered by ${policyNames})`;
     }
-    return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (of ${money(estimated)} initial exposure; ${escape(policy.name)} limit is ${money(policy.limit)})`;
+    return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (${money(covered)} of ${money(estimated)} initial exposure covered by ${policyNames})`;
+  }
+
+  function gapBadgeState(gap) {
+    const { uncovered } = Shield.gapExposure(gap);
+    if (gap.status === 'Verified addressed') return { label: gap.status, resolved: true };
+    if (uncovered === 0) return { label: 'Covered by policy', resolved: true };
+    return { label: gap.status, resolved: false };
   }
 
   function renderGaps() {
@@ -88,8 +96,9 @@
         <div id="gap-summary">${Shield.renderGapChart(gaps, { highlightArea: highlightedArea })}</div>
         ${gaps.map(gap => {
       const matching = policies.filter(policy => policy.category === gap.category);
+      const badge = gapBadgeState(gap);
       return `<article class="managed-record">
-        <div class="section-row"><h3>${escape(gap.title)}</h3><span class="badge ${gap.status === 'Verified addressed' ? '' : 'warning'}">${escape(gap.status)}</span></div>
+        <div class="section-row"><h3>${escape(gap.title)}</h3><span class="badge ${badge.resolved ? '' : 'warning'}">${escape(badge.label)}</span></div>
         <p><strong>${escape(gap.category)}</strong> · ${escape(gap.severity)} priority · ${escape(gap.source)}</p>
         <p class="gap-exposure" data-gap-exposure>${formatGapExposure(gap)}</p>
         <p>${escape(gap.evidence)}</p>
@@ -111,8 +120,11 @@
     }).join('')}</div>` : '<p class="empty-state">Assessment not yet completed. Run a sample Risk X-Ray to see potential gaps here.</p>';
   }
 
-  function reopenLinkedGaps(id, message) {
-    for (const gap of Shield.state.gaps.filter(gap => gap.policyId === id)) {
+  function reopenLinkedGaps(id, category, message) {
+    for (const gap of Shield.state.gaps) {
+      const wasLinked = gap.policyId === id;
+      const nowUncovered = gap.category === category && gap.status === 'Verified addressed' && Shield.gapExposure(gap).uncovered > 0;
+      if (!wasLinked && !nowUncovered) continue;
       gap.policyId = '';
       gap.status = 'In review';
       gap.history.push({ date: today(), message });
@@ -134,14 +146,40 @@
       return;
     }
 
-    if (!window.confirm(`Cancel the policy “${policy.name}”? Linked gaps will return to review.`)) return;
+    if (!window.confirm(`Cancel the policy “${policy.name}”? Your coverage gaps will be updated.`)) return;
+    const beforeTotal = Shield.totalUncovered();
+    const wasPurchased = Shield.isPurchasedPolicy(policy);
     Shield.state.policies = Shield.state.policies.filter(record => record.id !== policy.id);
-    reopenLinkedGaps(policy.id, `Policy cancelled, verification reopened (${policy.name})`);
+    reopenLinkedGaps(policy.id, policy.category, `Policy cancelled, verification reopened (${policy.name})`);
+
+    if (!wasPurchased) {
+      const restoredGapAmount = Math.max(0, Shield.totalUncovered() - beforeTotal);
+      const additionalUncovered = Math.max(0, Number(policy.limit || 0) - restoredGapAmount);
+      const cancelledGapId = `cancelled-${policy.id}`;
+      if (additionalUncovered > 0 && !Shield.state.gaps.some(gap => gap.id === cancelledGapId)) {
+        Shield.state.gaps.push({
+          id: cancelledGapId,
+          category: policy.category,
+          title: `Cancelled policy: ${policy.name}`,
+          severity: 'High',
+          evidence: `${policy.name} (${policy.insurer}, limit ${money(policy.limit)}) was cancelled, leaving this ${policy.category.toLowerCase()} exposure uncovered.`,
+          uncoveredAmount: additionalUncovered,
+          source: 'Cancelled policy',
+          status: 'Open',
+          policyId: '',
+          history: [{ date: today(), message: `Flagged after cancelling ${policy.name} (${money(additionalUncovered)} uncovered)` }]
+        });
+      }
+    }
+
+    const addedGap = Math.max(0, Shield.totalUncovered() - beforeTotal);
     Shield.save();
     if (viewedId === policy.id) viewedId = null;
     renderPolicies();
     renderGaps();
-    notify('policy-feedback', 'Policy cancelled.');
+    notify('policy-feedback', addedGap > 0
+      ? `Policy cancelled. Coverage gap increased by ${money(addedGap)}.`
+      : 'Policy cancelled.');
   });
 
   policyDetails.addEventListener('click', event => {
@@ -177,8 +215,9 @@
     Shield.save();
     const record = statusForm.closest('article');
     const badge = record.querySelector('.badge');
-    badge.textContent = status;
-    badge.classList.toggle('warning', !gap.policyId);
+    const nextBadge = gapBadgeState(gap);
+    badge.textContent = nextBadge.label;
+    badge.classList.toggle('warning', !nextBadge.resolved);
     record.querySelector('[data-gap-exposure]').innerHTML = formatGapExposure(gap);
     document.getElementById('gap-summary').innerHTML = Shield.renderGapChart(Shield.state.gaps, { highlightArea: highlightedArea });
     statusForm.elements.namedItem('policyId').value = gap.policyId;
