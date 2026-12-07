@@ -23,6 +23,7 @@ window.ShieldDemoData = (() => {
       name: 'Digital operations',
       providers: 'Summit Digital',
       premium: 680,
+      targetGaps: ['cyber-recovery'],
       covers: [['Cyber', 'Incident response and data recovery', 50000, 'Summit Digital']],
       clauses: [
         'Includes 24-hour cyber incident response hotline and forensic triage.',
@@ -32,10 +33,45 @@ window.ShieldDemoData = (() => {
       exclusions: 'Known incidents and outages limited to third-party platforms.'
     },
     {
+      id: 'freight-delay-plus',
+      name: 'Freight & delivery delay cover',
+      providers: 'Strait Mutual',
+      premium: 760,
+      targetGaps: ['cargo-delay'],
+      covers: [
+        ['Supply chain', 'Delayed shipment revenue protection', 45000, 'Strait Mutual'],
+        ['Supply chain', 'Urgent rerouting and expedite costs', 30000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Covers verified revenue loss when inbound or outbound freight is delayed beyond 48 hours.',
+        'Reimburses approved air-freight or alternative carrier expedite charges.',
+        'Requires carrier bill of lading and delay notice within 14 days.'
+      ],
+      exclusions: 'Delays caused by customs documentation errors or embargoed routes.'
+    },
+    {
+      id: 'cloud-vendor-shield',
+      name: 'Cloud & vendor outage cover',
+      providers: 'Summit Digital',
+      premium: 940,
+      targetGaps: ['vendor-outage', 'cyber-recovery'],
+      covers: [
+        ['Cyber', 'Third-party IT and cloud outage interruption', 90000, 'Summit Digital'],
+        ['Cyber', 'Data restoration and breach response', 60000, 'Summit Digital']
+      ],
+      clauses: [
+        'Covers business interruption from unplanned outages at named SaaS, hosting or managed IT vendors.',
+        'Applies a 6-hour waiting period before downtime loss calculation begins.',
+        'Includes emergency migration and forensic investigation support.'
+      ],
+      exclusions: 'Scheduled maintenance windows and legacy software past end-of-life support.'
+    },
+    {
       id: 'stock-shipments',
       name: 'Stock and shipments',
       providers: 'Harbour Assurance and Strait Mutual',
       premium: 1050,
+      targetGaps: [],
       covers: [
         ['Assets', 'Stock and contents', 100000, 'Harbour Assurance'],
         ['Supply chain', 'Goods in transit', 50000, 'Strait Mutual']
@@ -48,10 +84,62 @@ window.ShieldDemoData = (() => {
       exclusions: 'Routine wear, packaging faults and loss caused solely by shipment delays.'
     },
     {
+      id: 'retail-omni-guard',
+      name: 'Omnichannel retail protection',
+      providers: 'Summit Digital and Strait Mutual',
+      premium: 1190,
+      targetGaps: ['cyber-recovery', 'cargo-delay'],
+      covers: [
+        ['Cyber', 'E-commerce recovery and POS restoration', 75000, 'Summit Digital'],
+        ['Supply chain', 'Import and last-mile delivery delay cover', 40000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Combines online storefront cyber recovery with retail shipment delay protection.',
+        'Covers payment gateway restoration and customer notification expenses.',
+        'Applies a S$500 deductible per delayed consignment claim.'
+      ],
+      exclusions: 'Chargeback fraud and seasonal carrier surcharges without a verified transit delay.'
+    },
+    {
+      id: 'supplier-resilience',
+      name: 'Supplier & logistics resilience',
+      providers: 'Harbour Assurance and Strait Mutual',
+      premium: 1240,
+      targetGaps: ['supplier-interruption', 'cargo-delay'],
+      covers: [
+        ['Supply chain', 'Contingent supplier premises interruption', 90000, 'Harbour Assurance'],
+        ['Supply chain', 'Alternative freight and customs expedite', 40000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Extends business interruption cover to physical damage or shutdown at named tier-1 suppliers.',
+        'Covers extra cost of working to source temporary substitute components.',
+        'Applies a 48-hour waiting period for supplier premises disruption.'
+      ],
+      exclusions: 'Supplier insolvency, contract cancellation or unnamed secondary subcontractors.'
+    },
+    {
+      id: 'machinery-breakdown',
+      name: 'Machinery & plant breakdown',
+      providers: 'Harbour Assurance',
+      premium: 1320,
+      targetGaps: ['equipment-breakdown'],
+      covers: [
+        ['Assets', 'Standalone critical machinery breakdown', 150000, 'Harbour Assurance'],
+        ['Assets', 'Temporary replacement plant hire', 40000, 'Harbour Assurance']
+      ],
+      clauses: [
+        'Covers sudden mechanical or electrical breakdown of scheduled production machinery.',
+        'Includes emergency air-freight of spare parts and temporary equipment rental.',
+        'Requires manufacturer-recommended preventive maintenance logs.'
+      ],
+      exclusions: 'Gradual wear, corrosion, consumable tooling and non-scheduled portable tools.'
+    },
+    {
       id: 'continuity-bundle',
       name: 'Continuity bundle',
       providers: 'Summit Digital and Harbour Assurance',
       premium: 1680,
+      targetGaps: ['cyber-recovery', 'supplier-interruption'],
       covers: [
         ['Cyber', 'Incident response', 100000, 'Summit Digital'],
         ['Assets', 'Equipment and contents', 200000, 'Harbour Assurance'],
@@ -63,6 +151,24 @@ window.ShieldDemoData = (() => {
         'Includes an annual aggregate cyber response limit across listed systems.'
       ],
       exclusions: 'Unlisted suppliers and equipment that fails through routine wear.'
+    },
+    {
+      id: 'industrial-complete',
+      name: 'Industrial operations complete',
+      providers: 'Harbour Assurance, Strait Mutual and Summit Digital',
+      premium: 2150,
+      targetGaps: ['equipment-breakdown', 'supplier-interruption', 'cyber-recovery'],
+      covers: [
+        ['Assets', 'Production machinery and plant breakdown', 180000, 'Harbour Assurance'],
+        ['Supply chain', 'Key supplier shutdown and transit delay', 100000, 'Strait Mutual'],
+        ['Cyber', 'Operational technology incident recovery', 75000, 'Summit Digital']
+      ],
+      clauses: [
+        'All-in-one manufacturing cover across plant breakdown, named supplier shutdown and OT cyber recovery.',
+        'Covers overtime wages and temporary outsourcing to meet customer delivery commitments.',
+        'Single coordinated claims deductible of S$1,500 when one event triggers multiple sections.'
+      ],
+      exclusions: 'Intentional deferral of statutory safety inspections and unlisted overseas plants.'
     }
   ];
 

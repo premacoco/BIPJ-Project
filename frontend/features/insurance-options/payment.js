@@ -5,7 +5,7 @@
 
   const selected = [...new Set(Shield.state.bundle)]
     .map(id => options.find(option => option.id === id))
-    .filter(Boolean);
+    .filter(option => option && !Shield.isOptionPurchased(option));
 
   if (!selected.length) {
     container.innerHTML = `
@@ -90,6 +90,7 @@
       for (const [risk, cover, limit, insurer] of option.covers) {
         Shield.state.policies.push({
           id: Shield.uid(),
+          optionId: option.id,
           name: `${option.name} — ${cover}`,
           insurer,
           category: risk,

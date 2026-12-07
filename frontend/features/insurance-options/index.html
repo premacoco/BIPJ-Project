@@ -23,14 +23,20 @@
       <p>Compare fictional coverage combinations, annual premium estimates and exclusions.</p>
     </header>
     <section class="panel">
-      <h2>Filter options</h2>
+      <div class="section-row">
+        <h2>Filter options</h2>
+        <div class="option-tabs" role="tablist" aria-label="Policy recommendations view">
+          <button type="button" role="tab" class="option-tab" id="tab-recommended" data-tab="recommended" aria-selected="false" aria-controls="insurance-options">Recommended <span id="count-recommended" class="tab-count">0</span></button>
+          <button type="button" role="tab" class="option-tab" id="tab-all" data-tab="all" aria-selected="true" aria-controls="insurance-options">All available <span id="count-all" class="tab-count">0</span></button>
+        </div>
+      </div>
       <form id="options-filters" class="form-grid">
         <label>Risk category<select name="category"><option value="">All categories</option><option>Cyber</option><option>Supply chain</option><option>Assets</option></select></label>
         <label>Annual budget (SGD)<input name="budget" type="number" min="0" max="10000000" step="1" placeholder="Any budget"></label>
       </form>
       <p class="feedback" id="options-note" role="status"></p>
     </section>
-    <div id="insurance-options" class="option-grid"></div>
+    <div id="insurance-options" class="option-grid" role="tabpanel"></div>
     <section class="panel" id="bundle-panel" aria-labelledby="bundle-heading">
       <div class="section-row">
         <h2 id="bundle-heading">Selected bundle</h2>

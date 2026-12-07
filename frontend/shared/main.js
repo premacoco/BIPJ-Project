@@ -130,17 +130,20 @@ window.Shield = (() => {
     return { total, areas };
   }
 
-  function renderGapChart(gaps = state.gaps, { heading = 'Total coverage gap' } = {}) {
+  function renderGapChart(gaps = state.gaps, { heading = 'Total coverage gap', graphHref = '', highlightArea = '' } = {}) {
     const { total, areas } = gapBreakdown(gaps);
     const uncoveredCount = areas.reduce((sum, area) => sum + area.count, 0);
     const maxArea = Math.max(...areas.map(area => area.uncovered), 0);
+    const totalDisplay = graphHref
+      ? `<a class="gap-chart-link" href="${escape(graphHref)}#gap-summary">${money(total)}</a>`
+      : money(total);
 
     return `
       <figure class="gap-chart" role="group" aria-label="${escape(heading)} and breakdown by area">
         <div class="gap-chart-header">
           <div>
             <p class="gap-chart-label">${escape(heading)}</p>
-            <p class="gap-chart-total">${money(total)}</p>
+            <p class="gap-chart-total">${totalDisplay}</p>
           </div>
           <p class="gap-chart-meta">${total > 0
             ? `Across ${uncoveredCount} uncovered ${uncoveredCount === 1 ? 'gap' : 'gaps'} (illustrative)`
@@ -160,7 +163,11 @@ window.Shield = (() => {
             const share = total > 0 ? Math.round((area.uncovered / total) * 100) : 0;
             const barWidth = maxArea > 0 ? (area.uncovered / maxArea) * 100 : 0;
             const color = areaColors[area.category] ?? '#536675';
-            return `<li class="gap-chart-row">
+            const isHighlighted = highlightArea && area.category === highlightArea;
+            const amountDisplay = graphHref
+              ? `<a class="gap-chart-link" href="${escape(graphHref)}?area=${encodeURIComponent(area.category)}#gap-summary"><strong>${money(area.uncovered)}</strong></a>`
+              : `<strong>${money(area.uncovered)}</strong>`;
+            return `<li class="gap-chart-row${isHighlighted ? ' highlighted' : ''}" data-gap-area="${escape(area.category)}">
               <div class="gap-chart-area">
                 <span class="gap-swatch" style="background:${color}" aria-hidden="true"></span>
                 <span><strong>${escape(area.category)}</strong> <span class="gap-chart-count">(${area.count} ${area.count === 1 ? 'gap' : 'gaps'})</span></span>
@@ -168,7 +175,7 @@ window.Shield = (() => {
               <div class="gap-bar-track" aria-hidden="true">
                 <div class="gap-bar-fill" style="width:${barWidth.toFixed(2)}%;background:${color}"></div>
               </div>
-              <div class="gap-chart-value"><strong>${money(area.uncovered)}</strong> <span>(${share}%)</span></div>
+              <div class="gap-chart-value">${amountDisplay} <span>(${share}%)</span></div>
             </li>`;
           }).join('')}
         </ul>
@@ -260,6 +267,15 @@ window.Shield = (() => {
       </div>`;
   }
 
+  function isOptionPurchased(option, policies = state.policies) {
+    if (!option) return false;
+    return policies.some(policy =>
+      policy.optionId === option.id ||
+      policy.name === option.name ||
+      option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
+    );
+  }
+
   updateTicketNotifications = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
     claims: state.claims, storageKey: key, date, escape
   });
@@ -273,6 +289,7 @@ window.Shield = (() => {
     storageKey: key, refresh, smeWorkspace,
     get state() { return state; },
     root, save, reset, escape, money, date, uid, notify, formValues, renewals,
-    gapExposure, totalUncovered, gapBreakdown, renderGapChart, summarizeBundle, renderBundleSummary
+    gapExposure, totalUncovered, gapBreakdown, renderGapChart,
+    summarizeBundle, renderBundleSummary, isOptionPurchased
   };
 })();

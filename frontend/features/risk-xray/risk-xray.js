@@ -48,16 +48,22 @@
       }
     );
 
+    const policiesGraphPath = '../policies-gaps/policies.html';
+
     results.innerHTML = `<h2>Potential coverage gaps</h2>
       <p>${scenario.label} · ${Shield.date(xray.date)}</p>
-      ${Shield.renderGapChart(scenarioGaps, { heading: 'Total coverage gap' })}
-      <div class="stack">${scenarioGaps.map(gap => `
+      ${Shield.renderGapChart(scenarioGaps, { heading: 'Total coverage gap', graphHref: policiesGraphPath })}
+      <div class="stack">${scenarioGaps.map(gap => {
+        const uncoveredAmount = Shield.gapExposure(gap).uncovered;
+        const areaGraphUrl = `${policiesGraphPath}?area=${encodeURIComponent(gap.category)}#gap-summary`;
+        return `
         <article class="finding">
-          <div class="section-row"><h3>${gap.title}</h3><span class="badge warning">${gap.severity} priority</span></div>
-          <p class="gap-exposure">Estimated amount not covered: <strong>${Shield.money(Shield.gapExposure(gap).uncovered)}</strong> (illustrative)</p>
-          <p><strong>${gap.category}</strong> · ${gap.evidence}</p>
-        </article>`).join('')}</div>
-      <a href="../policies-gaps/policies.html#gap-list">Review findings in My policies &amp; gaps</a>`;
+          <div class="section-row"><h3>${Shield.escape(gap.title)}</h3><span class="badge warning">${Shield.escape(gap.severity)} priority</span></div>
+          <p class="gap-exposure">Estimated amount not covered: <a class="gap-amount-link" href="${areaGraphUrl}" aria-label="${Shield.money(uncoveredAmount)} not covered for ${Shield.escape(gap.title)} — view in policy gaps chart"><strong>${Shield.money(uncoveredAmount)}</strong></a> (illustrative)</p>
+          <p><strong>${Shield.escape(gap.category)}</strong> · ${Shield.escape(gap.evidence)}</p>
+        </article>`;
+      }).join('')}</div>
+      <a href="${policiesGraphPath}#gap-summary">View gap breakdown chart in My policies &amp; gaps</a>`;
   }
 
   if (Shield.state.xray) scenarioInput.value = Shield.state.xray.scenario;
@@ -73,18 +79,21 @@
       reviewedChanges: Shield.state.changes.filter(change => change.major).map(change => change.id)
     };
 
+    const nextGaps = [];
     for (const [id, category, title, severity, evidence] of scenario.findings) {
       const uncoveredAmount = ShieldDemoData.gapEstimates[id] ?? 0;
       const existing = Shield.state.gaps.find(gap => gap.id === id);
       if (existing) {
         if (existing.uncoveredAmount === undefined) existing.uncoveredAmount = uncoveredAmount;
+        nextGaps.push(existing);
         continue;
       }
-      Shield.state.gaps.push({
+      nextGaps.push({
         id, category, title, severity, evidence, uncoveredAmount, source: scenario.label, status: 'Open',
         policyId: '', history: [{ date, message: 'Flagged by sample Risk X-Ray' }]
       });
     }
+    Shield.state.gaps = nextGaps;
 
     Shield.save();
     renderResults();

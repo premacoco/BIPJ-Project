@@ -5,6 +5,8 @@
   const gapList = document.getElementById('gap-list');
   const today = ShieldDemoData.dateFromToday;
   const statuses = ['Open', 'In review', 'Verified addressed'];
+  const requestedArea = new URLSearchParams(window.location.search).get('area');
+  const highlightedArea = ShieldDemoData.categories.includes(requestedArea) ? requestedArea : '';
   let viewedId = null;
 
   function renderPolicies() {
@@ -41,6 +43,7 @@
 
     const linkedGaps = Shield.state.gaps.filter(gap => gap.policyId === policy.id);
     const matchingOption = ShieldDemoData.insuranceOptions?.find(option =>
+      policy.optionId === option.id ||
       option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
     );
 
@@ -82,7 +85,7 @@
     const { gaps, policies } = Shield.state;
     gapList.innerHTML = gaps.length ? `
       <div class="stack">
-        <div id="gap-summary">${Shield.renderGapChart(gaps)}</div>
+        <div id="gap-summary">${Shield.renderGapChart(gaps, { highlightArea: highlightedArea })}</div>
         ${gaps.map(gap => {
       const matching = policies.filter(policy => policy.category === gap.category);
       return `<article class="managed-record">
@@ -177,7 +180,7 @@
     badge.textContent = status;
     badge.classList.toggle('warning', !gap.policyId);
     record.querySelector('[data-gap-exposure]').innerHTML = formatGapExposure(gap);
-    document.getElementById('gap-summary').innerHTML = Shield.renderGapChart(Shield.state.gaps);
+    document.getElementById('gap-summary').innerHTML = Shield.renderGapChart(Shield.state.gaps, { highlightArea: highlightedArea });
     statusForm.elements.namedItem('policyId').value = gap.policyId;
     statusForm.elements.namedItem('verified').checked = false;
     const entry = document.createElement('li');
