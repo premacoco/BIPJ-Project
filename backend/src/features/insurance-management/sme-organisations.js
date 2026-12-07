@@ -59,6 +59,8 @@ export function createSmeOrganisations(findAccount) {
     const joinPending = requests.has(account.email);
     return {
       id: account.smeOrganisationId,
+      accountEmail: account.email,
+      accountName: account.displayName ?? '',
       businessProfile: organisation.profile,
       canManageProfile: organisation.ownerEmail === account.email,
       joinPending,
