@@ -11,7 +11,7 @@
   const unreadBadge = document.getElementById('insurer-unread');
   const statusStyles = {
     New: 'new', 'In review': 'review', 'Documents requested': 'documents',
-    'Documents received': 'review', 'Review complete': 'complete'
+    'Documents received': 'review', 'Review complete': 'complete', Approved: 'approved', Declined: 'declined'
   };
 
   function statusBadge(status) {
@@ -49,7 +49,7 @@
       </div>` : `<div class="empty-state insurer-empty">
         <h3>${tickets.length ? 'No matching tickets' : 'No tickets yet'}</h3>
         <p>${tickets.length ? 'Choose another status to see more tickets.' :
-          'Open the SME Claims Centre below and submit a ticket for your organisation on this preview address.'}</p>
+          `Submit the ticket from the SME Claims Centre on ${escape(window.location.host)} for ${escape(document.getElementById('insurer-organisation').textContent)}.`}</p>
         ${tickets.length ? '' : '<a href="/features/insurance-management%20-Favian/claims.html">Open SME Claims Centre</a>'}
       </div>`;
   }
@@ -57,6 +57,7 @@
   function reviewActions(status) {
     if (status === 'New') return '<button type="button" data-review-status="In review">Start review</button>';
     if (status === 'Review complete') return '<p>Review complete.</p>';
+    if (status === 'Approved' || status === 'Declined') return '';
 
     return `
       <form id="document-request">
@@ -66,7 +67,13 @@
       ${status === 'Documents received'
         ? '<button type="button" class="secondary" data-review-status="In review">Resume review</button>'
         : status === 'In review'
-          ? '<button type="button" class="secondary" data-review-status="Review complete">Complete review</button>'
+          ? `<form id="claim-decision">
+              <label>Decision<select name="status" required>
+                <option value="">Select a decision</option><option value="Approved">Approve claim</option><option value="Declined">Decline claim</option>
+              </select></label>
+              <label>Reason shared with the SME<textarea name="reason" rows="3" maxlength="1000" required></textarea></label>
+              <button type="submit">Record decision</button>
+            </form>`
           : '<p>Waiting for the SME to respond to the outstanding requests.</p>'}`;
   }
 
@@ -75,7 +82,8 @@
       detail.innerHTML = `<a href="${inboxPath}">Back to claims inbox</a><h1>Ticket unavailable</h1><p>Choose a ticket from your organisation’s inbox.</p>`;
       return;
     }
-    const { status, activity, requests } = ticket.review;
+    const { status, activity, requests, decisionReason } = ticket.review;
+    const actions = reviewActions(status);
     document.title = `${ticket.number} | Claims inbox | SME Shield AI`;
     detail.innerHTML = `
       <a href="${inboxPath}">Back to claims inbox</a>
@@ -112,10 +120,11 @@
           </section>` : ''}
         </div>
         <div class="stack">
-          <section class="panel">
+          ${actions ? `<section class="panel">
             <h2>Review actions</h2>
-            ${reviewActions(status)}
-          </section>
+            ${actions}
+          </section>` : ''}
+          ${decisionReason ? `<section class="panel"><h2>Claim decision</h2><p>${escape(decisionReason)}</p></section>` : ''}
           <section class="panel">
             <h2>Ticket activity</h2>
             <ol class="plain-list insurer-timeline">${[...activity].reverse().map(entry =>
@@ -135,7 +144,7 @@
   }
 
   let recording = false;
-  async function record(status, documentName) {
+  async function record(change) {
     if (recording) return;
     const ticket = load().find(ticket => ticket.id === ticketId);
     if (!ticket) {
@@ -144,7 +153,7 @@
     }
     recording = true;
     try {
-      const message = await updateReview(ticket, status, documentName);
+      const message = await updateReview(ticket, change);
       render();
       notify('review-feedback', message);
     } catch (error) {
@@ -158,16 +167,21 @@
   detail.addEventListener('click', event => {
     const button = event.target.closest('[data-review-status]');
     if (!button) return;
-    record(button.dataset.reviewStatus);
+    record({ status: button.dataset.reviewStatus });
   });
   detail.addEventListener('submit', event => {
     event.preventDefault();
-    const { document } = Shield.formValues(event.target);
+    const values = Shield.formValues(event.target);
+    if (event.target.id === 'claim-decision') {
+      record(values);
+      return;
+    }
+    const { document } = values;
     if (!document) {
       notify('review-feedback', 'Enter the name of the document you need.');
       return;
     }
-    record('Documents requested', document);
+    record({ status: 'Documents requested', document });
   });
 
   if (ticketId) {
@@ -187,8 +201,8 @@
 
   function updateInbox() {
     markOpenTicketRead();
-    const request = detail.querySelector('#document-request input');
-    render({ keepDetail: Boolean(request?.value) });
+    const editing = [...detail.querySelectorAll('input, select, textarea')].some(field => field.value);
+    render({ keepDetail: editing });
   }
 
   let syncing = false;
@@ -206,10 +220,11 @@
   }
 
   window.addEventListener('storage', event => {
-    if (event.key !== Shield.storageKey && event.key !== InsurerTickets.reviewKey) return;
+    if (event.key !== InsurerTickets.reviewKey) return;
     updateInbox();
   });
   window.addEventListener('focus', syncInbox);
+  document.getElementById('refresh-insurer-inbox').addEventListener('click', syncInbox);
   window.setInterval(syncInbox, 3000);
   updateInbox();
   syncInbox();

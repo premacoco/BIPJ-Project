@@ -22,6 +22,7 @@
         <a href="{{accountPrefix}}/account/insurer" aria-current="page">Claims inbox</a>
       </nav>
       <div class="sidebar-session">
+        <a class="sidebar-profile-link" href="/login.html#sample-accounts" {{sampleHidden}}>Sample accounts</a>
         <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile">Account<span>{{displayName}}</span></a>
         <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
           <button type="submit" class="secondary">Log out</button>
@@ -50,20 +51,25 @@
     <section id="insurer-inbox" class="stack">
       <header class="page-header">
         <h1>Claims inbox</h1>
-        <p>Review incoming claims and follow up on missing documents.</p>
+        <p>Review incoming claims, request documents and record decisions.</p>
       </header>
       <dl class="insurer-metrics" id="insurer-metrics" aria-label="Inbox summary"></dl>
       <section class="panel" aria-labelledby="inbox-heading">
         <div class="section-row">
           <h2 id="inbox-heading">Claim tickets</h2>
-          <label>Status<select id="insurer-filter">
-            <option value="">All statuses</option>
-            <option>New</option>
-            <option>In review</option>
-            <option>Documents requested</option>
-            <option>Documents received</option>
-            <option>Review complete</option>
-          </select></label>
+          <div class="actions">
+            <label>Status<select id="insurer-filter">
+              <option value="">All statuses</option>
+              <option>New</option>
+              <option>In review</option>
+              <option>Documents requested</option>
+              <option>Documents received</option>
+              <option>Approved</option>
+              <option>Declined</option>
+              <option>Review complete</option>
+            </select></label>
+            <button type="button" class="secondary" id="refresh-insurer-inbox">Refresh inbox</button>
+          </div>
         </div>
         <div id="insurer-tickets"></div>
       </section>

@@ -86,6 +86,14 @@
   color: var(--muted);
   font-size: 0.9rem;
 }
+.gap-amount-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.gap-amount-link:hover {
+  color: var(--accent-hover);
+}
 .risk-summary {
   padding: 0.75rem 0.9rem;
   background: var(--tint);

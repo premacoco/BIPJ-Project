@@ -10,6 +10,10 @@
     Manufacturing: ['Do you have a recovery plan if critical production equipment fails?', 'List critical machines, repair contacts and backup production options.'],
     'Other services': ['Can your team continue serving customers if the main office is unavailable?', 'Document a temporary workplace or remote service process.']
   };
+  const ssicQuestions = {
+    '64202': ['Can you access subsidiary records and reach key contacts if your holding company’s usual systems are unavailable?', 'Keep secure backup copies of subsidiary records and an up-to-date contact list.'],
+    '85509': ['Can you continue scheduled training if your usual venue or trainer is unavailable?', 'Arrange a backup trainer, venue or online delivery option and prepare a way to notify learners.']
+  };
   const commonQuestions = [
     ['Do you have a written business continuity plan that staff can access?', 'Write a short continuity plan and share it with staff.'],
     ['Have you assigned roles for responding to a disruption?', 'Name an incident lead and share an emergency contact list.'],
@@ -17,8 +21,10 @@
   ];
 
   function questionsFor(industryName) {
-    return [...commonQuestions, Object.hasOwn(industryQuestions, industryName)
-      ? industryQuestions[industryName] : industryQuestions['Other services']];
+    const ssic = String(industryName ?? '').match(/\b\d{5}$/)?.[0];
+    const specificQuestion = ssicQuestions[ssic] ?? (Object.hasOwn(industryQuestions, industryName)
+      ? industryQuestions[industryName] : industryQuestions['Other services']);
+    return [...commonQuestions, specificQuestion];
   }
 
   const questions = questionsFor(industry);
@@ -29,8 +35,9 @@
   document.getElementById('assessment-industry').textContent = industry;
 
   function renderResult(bcp, history = []) {
-    if (!bcp || (!workspace && bcp.industry !== industry)) {
-      result.innerHTML = `<h2>Preparedness summary</h2><p class="empty-state">${bcp ? 'Your industry changed. Complete the questionnaire for the new profile.' : 'Complete the questionnaire to see your next actions.'}</p>`;
+    result.hidden = !bcp || bcp.industry !== industry;
+    if (result.hidden) {
+      result.replaceChildren();
       return;
     }
 
@@ -114,8 +121,12 @@
   if (workspace) {
     requestAssessment('GET').then(renderWorkspace).catch(error => { feedback.textContent = error.message; });
   } else {
-    renderForm(Shield.state.bcp);
-    form.hidden = false;
-    renderResult(Shield.state.bcp);
+    if (industry) {
+      renderForm(Shield.state.bcp);
+      form.hidden = false;
+      renderResult(Shield.state.bcp);
+    } else {
+      feedback.textContent = 'Confirm your business profile to start the questionnaire.';
+    }
   }
 })();

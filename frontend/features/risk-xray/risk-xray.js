@@ -264,7 +264,7 @@
         <p class="finding-meta">${Shield.escape(finding.category)}</p>
         ${detail}
         <p>${Shield.escape(finding.evidence)}</p>
-        <p class="gap-exposure">Estimated amount not covered: <strong>${Shield.money(amount)}</strong> <span>(illustrative range ${Shield.money(span.low)} to ${Shield.money(span.high)})</span></p>
+        <p class="gap-exposure">Estimated amount not covered: <a class="gap-amount-link" href="../policies-gaps/policies.html?area=${encodeURIComponent(finding.category)}#gap-summary"><strong>${Shield.money(amount)}</strong></a> <span>(illustrative range ${Shield.money(span.low)} to ${Shield.money(span.high)})</span></p>
         ${info ? `<p class="finding-basis">${Shield.escape(info.basis)}${source ? ` <a href="${Shield.escape(source.url)}" target="_blank" rel="noopener">${Shield.escape(source.text)}</a>` : ''}</p>` : ''}
       </article>`;
   }
@@ -376,13 +376,13 @@
         <button type="button" class="secondary" data-action="report">Download one-page summary</button>
         <span class="report-actions-hint">Opens your print dialog. Save as PDF to send a broker or insurer.</span>
       </div>
-      ${Shield.renderGapChart(findings, { heading: 'Total potential coverage gap' })}
+      ${Shield.renderGapChart(findings, { heading: 'Total potential coverage gap', graphHref: '../policies-gaps/policies.html' })}
       <p class="risk-summary">We flagged <strong>${findings.length}</strong> potential ${findings.length === 1 ? 'gap' : 'gaps'} across <strong>${areas.size}</strong> risk ${areas.size === 1 ? 'area' : 'areas'}, sized to your revenue band. They are illustrative prompts to check with an adviser or insurer before you rely on any cover.</p>
       <p class="method-note">Dollar figures are illustrative and scaled to your revenue band. The risk areas and the underinsurance view are informed by published Singapore SME data, with a source on each finding.</p>
       <p class="score-note">Each risk is scored out of 100 from how likely it is, the size of the potential loss and the gap versus your recorded policies.</p>
       <div class="stack">${findings.map(renderFinding).join('')}</div>
       ${renderSources(findings)}
-      <a href="../policies-gaps/policies.html#gap-list">Review findings in My policies &amp; gaps</a>`;
+      <a href="../policies-gaps/policies.html#gap-summary">View the full gap breakdown in My policies &amp; gaps</a>`;
   }
 
   function runXray(ids) {

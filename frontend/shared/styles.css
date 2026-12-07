@@ -170,6 +170,7 @@
   .public-footer { color: var(--muted); border-top: 1px solid var(--line); flex-wrap: wrap; }
   .access-wrap { display: grid; place-items: center; min-height: 58vh; padding: 2rem 1.25rem; background: var(--canvas); }
   .access-panel { max-width: 38rem; box-shadow: var(--shadow); }
+  .sample-login { border-top: 1px solid var(--line); padding-top: 1rem; }
 
   .workspace { --sidebar-width: 15rem; }
   .sidebar {
@@ -194,6 +195,8 @@
   .sidebar-profile-link span { display: block; font-size: 0.875rem; overflow-wrap: anywhere; }
   .sidebar-session button { width: 100%; }
   .sidebar-session p { color: #d6e4e9; }
+  .sidebar-sample { margin-bottom: 0.6rem; }
+  .sidebar-sample form { margin-bottom: 0.45rem; }
   .topbar {
     position: sticky; top: 0; z-index: 2; min-height: 4rem; display: flex; gap: 0.75rem;
     align-items: center; margin-left: var(--sidebar-width); padding: 0.55rem clamp(1rem, 3vw, 2.4rem);
@@ -249,8 +252,11 @@
   .gap-chart-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
   .gap-chart-row {
     display: grid; grid-template-columns: minmax(9.5rem, 1.1fr) minmax(6rem, 2fr) auto;
-    align-items: center; gap: 0.75rem;
+    align-items: center; gap: 0.75rem; padding: 0.25rem 0.4rem; border-radius: 0.45rem;
   }
+  .gap-chart-row.highlighted { background: var(--tint); outline: 2px solid #96cbbf; }
+  .gap-chart-link, .gap-amount-link { color: var(--accent); text-decoration: underline; }
+  .gap-chart-link:hover, .gap-amount-link:hover { color: var(--accent-hover); }
   .gap-chart-area { display: flex; align-items: center; gap: 0.5rem; }
   .gap-swatch { width: 0.75rem; height: 0.75rem; border-radius: 0.2rem; flex: none; }
   .gap-chart-count { color: var(--muted); font-size: 0.875rem; }

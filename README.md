@@ -14,6 +14,21 @@ Open http://127.0.0.1:8080/ and choose **Explore workspace**. The frontend has n
 
 The public workspace saves profile, policy, claim and review edits in browser storage when available. Supporting file names are stored locally. **Restore sample data** on the dashboard restores the sample records.
 
+### Show the claims demo
+
+Start the local preview in demo mode.
+
+```sh
+node preview.mjs --demo
+```
+
+1. Open `http://127.0.0.1:8080/login.html` and choose **Log in as SME** under **Sample accounts**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
+2. Use **Log in as Insurer** in the SME sidebar to open Harbour Assurance in a second tab. Both tabs use the same sample ticket.
+3. In the SME tab, open the ticket from **Claim actions**, choose `stockroom-door-repair.pdf` and click **Share document**. In the insurer tab, open the ticket, click **Resume review** and record a decision. Check the decision in the SME tab.
+4. Click **Reset demo** in the SME sidebar or on the login page to restore the scenario. Open both roles again after resetting.
+
+Each browser session has its own sample data. The standard login and signup forms are available in demo mode. To test insurer invites in the same preview, add `--demo` to your usual insurer startup command.
+
 ## Account access wireframe
 
 Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile go straight to **Overview**. Insurer accounts with access go straight to **Claims inbox**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
@@ -31,7 +46,6 @@ To test domain matching, save the profile from `owner@bright-harbour.example` an
 ### Profile and name suggestions
 
 Use **Account** at the bottom of the sidebar. Both roles can edit their display name and see their signup email under **Personal details**. For SMEs, the same page shows the **Business profile**. The owner can edit it and manage **Team access requests**. Insurers see their approved organisation and email domain under **Insurer details**.
-
 To test the suggestions, enter `mei.tan@example.test` at signup and choose **Use Mei Tan**. After logging in as an SME, enter `https://bright-harbour.example` in **Business profile → Company website**, choose **Use Bright Harbour**, and save. Open **Account** to see the saved business name. For an insurer, redeem an invite and check that **Account** shows the invite's organisation.
 
 Both suggestions are generated in the browser by reading the text of the email or website address. They require no external lookup. The Node preview stores signed-in users' display names and SME business profiles in memory. The public sample workspace keeps its own browser records.
@@ -44,7 +58,15 @@ Stop the previous preview with **Ctrl+C**. Start the preview with an approved in
 node preview.mjs --insurer-domain harbour-assurance.example --organisation "Harbour Assurance"
 ```
 
-1. Open the printed URL and select **Get started → Insurer**. Enter `mei.tan@harbour-assurance.example`, click **Request invite code**, and copy the code from the preview terminal into the signup form. Submit the form. The first insurer to register becomes the owner and opens **Claims inbox**.
+To enable both insurer domains on one preview, run this in CMD or PowerShell.
+
+```cmd
+node preview.mjs 8080 --insurer "harbour-assurance.example=Harbour Assurance" --insurer "strait-mutual.example=Strait Mutual"
+```
+
+Open `http://127.0.0.1:8080` for the SME and both insurers. An insurer user requests an invite from the signup page, then copies the code for their address from the terminal. Harbour Assurance and Strait Mutual each have their own owner, team requests, and claims inbox.
+
+1. Open the printed URL and select **Get started → Insurer**. Enter an email on the approved domain, such as `mei@harbour-assurance.example`, and click **Request invite code**. Enter the code printed for that email in the terminal and submit the signup form. The first account registered for that insurer becomes its owner and opens **Claims inbox**.
 2. In another tab, sign up as `daniel.lim@harbour-assurance.example` using that address's own invite code. On **Account**, click **Request access**.
 3. In Mei's tab, open **Account → Team access requests**. Click **Refresh requests** if the page is already open, then **Approve** Daniel. The **Decline** button leaves the inbox locked and allows Daniel to request access again.
 4. In Daniel's tab, click **Check access** to open **Claims inbox**. Both accounts see their insurer's claims. Only the first account can approve or decline team requests.
@@ -55,9 +77,9 @@ The terminal stands in for email delivery during the walkthrough. A transactiona
 
 ### Insurer claims walkthrough
 
-Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Redeem the insurer invite or log in to open **Claims inbox**. In the inbox, open the new ticket using its number or the notification bell, start the review, then record a document request.
+Use the same preview address and port for both tabs. For example, open the SME workspace and the insurer inbox on `http://127.0.0.1:8081`. Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Log in as an insurer with inbox access, then open the new ticket using its number or the bell. Click **Start review** and request a document such as a repair quotation.
 
-The preview server delivers sample tickets and review updates between browsers on the same preview address. Claims Centre shows each submitted ticket's status as set by its insurer. When an insurer requests a document, record a sample file in Claims Centre and share it on that ticket. The preview shares file names and types. The server's review state lasts until the preview stops. Reopening Claims Centre after a restart republishes the tickets saved in that SME browser.
+In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, open the ticket, click **Resume review**, then approve or decline the claim and record a reason. The SME sees the decision and its reason on the same ticket. The preview shares document names and types. If the server is missing a ticket still saved in the SME's browser, Claims Centre resends it. Review history is held in Node memory, and two preview processes do not share ticket data.
 
 After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
 

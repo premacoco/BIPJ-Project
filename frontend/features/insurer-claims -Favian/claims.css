@@ -8,6 +8,8 @@
 .insurer-status[data-status="review"] { background: #e6f0fa; color: #244a66; }
 .insurer-status[data-status="documents"] { background: #fff0d6; color: #73430e; }
 .insurer-status[data-status="complete"] { background: #edf1f5; color: #354f61; }
+.insurer-status[data-status="approved"] { background: var(--tint); color: var(--accent-hover); }
+.insurer-status[data-status="declined"] { background: #f8e8e8; color: #862e2e; }
 .insurer-inbox-table { min-width: 34rem; }
 .insurer-inbox-table thead { background: var(--canvas); }
 .insurer-inbox-table :is(th, td) { padding-block: 0.8rem; }

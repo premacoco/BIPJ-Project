@@ -2,6 +2,7 @@ window.ShieldShell = (() => {
   const navigation = [
     ['dashboard', 'Overview', 'features/insurance-management%20-Favian/dashboard.html'],
     ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
+    ['profile', 'Business profile', 'business-profile.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],
@@ -29,7 +30,15 @@ window.ShieldShell = (() => {
           ${navigation.map(link).join('')}
         </nav>
         <div class="sidebar-session" data-sme-session hidden>
-          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
+          <div class="sidebar-sample" data-sample-controls hidden>
+            <form method="post" action="/api/auth/demo/insurer" target="_blank" rel="noopener">
+              <button type="submit" class="secondary">Log in as Insurer <span class="sr-only">(opens in a new tab)</span></button>
+            </form>
+            <form method="post" action="/api/auth/demo/reset">
+              <button type="submit" class="secondary">Reset demo</button>
+            </form>
+          </div>
+          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}">Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>
@@ -67,6 +76,7 @@ window.ShieldShell = (() => {
     }
 
     const session = shell.querySelector('[data-sme-session]');
+    session.querySelector('[data-sample-controls]').hidden = !account.sample;
     const name = session.querySelector('[data-account-name]');
     if (account.displayName) {
       name.textContent = account.displayName;

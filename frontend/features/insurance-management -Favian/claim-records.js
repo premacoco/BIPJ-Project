@@ -1,16 +1,25 @@
 window.ClaimRecords = (() => {
   const statuses = ['Draft', 'Documents needed', 'Ready to submit', 'Manually submitted', 'Under review', 'Resolved'];
+  const finalReviews = new Set(['Approved', 'Declined', 'Review complete']);
 
   // Preserve the claim numbers shown before removal was available.
-  const { state } = Shield;
-  state.nextClaimNumber = state.claims.reduce((next, claim, index) => {
-    claim.number ??= index + 1;
-    return Math.max(next, claim.number + 1);
-  }, state.nextClaimNumber ?? 1);
+  function numberClaims() {
+    const { state } = Shield;
+    state.nextClaimNumber = state.claims.reduce((next, claim, index) => {
+      claim.number ??= index + 1;
+      return Math.max(next, claim.number + 1);
+    }, state.nextClaimNumber ?? 1);
+  }
+  numberClaims();
+
+  function refresh() {
+    Shield.refresh();
+    numberClaims();
+  }
 
   function group(claim) {
     if (claim.tickets?.length) {
-      return claim.tickets.every(ticket => ticket.review?.status === 'Review complete') ? 'resolved' : 'open';
+      return claim.tickets.every(ticket => finalReviews.has(ticket.review?.status)) ? 'resolved' : 'open';
     }
     if (claim.status === 'Draft') return 'draft';
     if (claim.status === 'Resolved') return 'resolved';
@@ -71,5 +80,5 @@ window.ClaimRecords = (() => {
     return { label, target: anchor(claim), link: 'Review claim' };
   }
 
-  return { statuses, group, statusLabel, reference, anchor, recipients, nextAction };
+  return { statuses, group, statusLabel, reference, anchor, recipients, nextAction, refresh };
 })();

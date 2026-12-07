@@ -2,24 +2,26 @@ import { randomUUID } from 'node:crypto';
 
 export function createInsurerAccess() {
   const members = new Map();
-  let ownerId;
+  const owners = new Map();
 
   function addAccount(account) {
-    ownerId ??= account.id;
+    const domain = account.organisationDomain;
+    if (!owners.has(domain)) owners.set(domain, account.id);
     members.set(account.id, {
-      account, status: account.id === ownerId ? 'approved' : 'not-requested', requestId: null
+      account, status: account.id === owners.get(domain) ? 'approved' : 'not-requested', requestId: null
     });
   }
 
   function context(account) {
     const member = members.get(account?.id);
-    return member ? { status: member.status, canManageAccess: account.id === ownerId } : null;
+    return member ? { status: member.status, canManageAccess: account.id === owners.get(account.organisationDomain) } : null;
   }
 
   function overview(account) {
     const access = context(account);
     const requests = access?.canManageAccess
-      ? [...members.values()].filter(member => member.status === 'pending').map(member => ({
+      ? [...members.values()].filter(member => member.status === 'pending' &&
+        member.account.organisationDomain === account.organisationDomain).map(member => ({
         id: member.requestId, name: member.account.displayName, email: member.account.email
       }))
       : [];
@@ -45,7 +47,8 @@ export function createInsurerAccess() {
     if (!['approve', 'decline'].includes(body?.action)) {
       return { status: 400, error: 'Choose Approve or Decline.' };
     }
-    const member = [...members.values()].find(entry => entry.status === 'pending' && entry.requestId === body.id);
+    const member = [...members.values()].find(entry => entry.status === 'pending' && entry.requestId === body.id &&
+      entry.account.organisationDomain === owner.organisationDomain);
     if (!member) return { status: 404, error: 'This access request is no longer pending.' };
 
     member.status = body.action === 'approve' ? 'approved' : 'declined';

@@ -1,5 +1,8 @@
 (() => {
   const form = document.getElementById('profile-form');
+  const lookupForm = document.getElementById('business-lookup-form');
+  const lookupQuery = lookupForm.elements.namedItem('query');
+  const lookupFeedback = document.getElementById('business-lookup-feedback');
   const website = form.elements.namedItem('website');
   const businessName = form.elements.namedItem('name');
   const useSuggestion = document.getElementById('use-company-name');
@@ -27,6 +30,58 @@
     const input = form.elements.namedItem(field);
     if (input) input.value = value;
   }
+
+  let confirmedValues = JSON.stringify(Shield.formValues(form));
+
+  function updateAssessmentLink() {
+    const saved = Shield.state.profile;
+    const hasProfile = Boolean(saved.name && saved.uen && saved.industry);
+    const hasEdits = !form.hidden && JSON.stringify(Shield.formValues(form)) !== confirmedValues;
+    const assessment = workspace?.assessment;
+    assessmentLink.hidden = !hasProfile || hasEdits || Boolean(assessment && !assessment.isDue);
+    document.getElementById('sme-profile-actions').hidden = saveProfile.hidden && assessmentLink.hidden;
+  }
+
+  form.addEventListener('input', updateAssessmentLink);
+  lookupQuery.addEventListener('input', () => {
+    lookupQuery.removeAttribute('aria-invalid');
+    lookupFeedback.textContent = '';
+  });
+
+  lookupForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const query = lookupQuery.value.trim();
+    if (!query) {
+      lookupQuery.setAttribute('aria-invalid', 'true');
+      lookupFeedback.textContent = 'Enter a UEN or business name to search.';
+      return;
+    }
+
+    const searchButton = lookupForm.querySelector('button');
+    searchButton.disabled = true;
+    lookupQuery.readOnly = true;
+    lookupQuery.removeAttribute('aria-invalid');
+    lookupFeedback.textContent = 'Searching for the business…';
+    try {
+      const business = await ShieldBusinessLookup.findByUenOrName(query);
+      if (!business) {
+        lookupQuery.setAttribute('aria-invalid', 'true');
+        lookupFeedback.textContent = 'No business found in the demo. Check the UEN or enter the full business name.';
+        return;
+      }
+      for (const [field, value] of Object.entries(business)) {
+        form.elements.namedItem(field).value = value;
+      }
+      updateSuggestion();
+      updateAssessmentLink();
+      lookupFeedback.textContent = 'Business found. Review or edit the details, then confirm the profile.';
+    } catch {
+      lookupFeedback.textContent = 'The business search could not be completed. Try again.';
+    } finally {
+      searchButton.disabled = false;
+      lookupQuery.readOnly = false;
+    }
+  });
 
   async function workspaceRequest(path, method, values) {
     const response = await fetch(path, {
@@ -63,6 +118,7 @@
   useSuggestion.addEventListener('click', () => {
     businessName.value = suggestion;
     updateSuggestion();
+    updateAssessmentLink();
     businessName.focus();
   });
   updateSuggestion();
@@ -106,8 +162,7 @@
   function showAssessmentStatus() {
     const assessment = workspace.assessment;
     const status = document.getElementById('profile-assessment-status');
-    assessmentLink.hidden = !workspace.businessProfile || Boolean(assessment && !assessment.isDue);
-    document.getElementById('sme-profile-actions').hidden = saveProfile.hidden && assessmentLink.hidden;
+    updateAssessmentLink();
     assessmentLink.textContent = assessment ? 'Review risk assessment' : 'Start risk assessment';
     status.hidden = !assessment;
     if (!assessment) return;
@@ -136,6 +191,7 @@
       requestPanel.hidden = false;
       refreshRequests();
     } else {
+      lookupForm.hidden = true;
       form.hidden = true;
       saveProfile.hidden = true;
       const summary = document.getElementById('sme-member-profile');
@@ -147,11 +203,13 @@
       summary.hidden = false;
     }
     showAssessmentStatus();
+  } else {
+    updateAssessmentLink();
   }
 
   startProfile.addEventListener('click', () => {
     showSetup('create');
-    businessName.focus();
+    lookupQuery.focus();
   });
   startJoin.addEventListener('click', () => {
     showSetup('join');
@@ -211,8 +269,8 @@
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const profile = Shield.formValues(form);
-    if (!profile.name || !profile.uen) {
-      Shield.notify('profile-feedback', 'Enter a business name and UEN.');
+    if (!profile.name || !profile.uen || !profile.industry) {
+      Shield.notify('profile-feedback', 'Enter a business name, UEN and industry.');
       return;
     }
     saveProfile.disabled = true;
@@ -223,20 +281,27 @@
         workspace.businessProfile = saved;
         workspace.assessment = assessment;
         Shield.state.profile = saved;
-        showAssessmentStatus();
         if (firstSave) {
-          window.location.assign(workspacePath);
-          return;
+          setupOptions.hidden = true;
+          details.classList.add('two-columns');
+          requestPanel.hidden = false;
+          document.getElementById('sme-profile-heading').textContent = 'Business profile';
+          refreshRequests();
         }
       } else {
         const previousRevenue = Shield.state.profile.revenue;
         if (previousRevenue && !Shield.state.bcp?.revenueRange) Shield.state.legacyRevenueRange = previousRevenue;
+        const previousProfile = Shield.state.profile;
         Shield.state.profile = profile;
         if (!Shield.save()) {
+          Shield.state.profile = previousProfile;
           Shield.notify('profile-feedback', 'Could not save this profile in the browser.');
           return;
         }
       }
+      confirmedValues = JSON.stringify(profile);
+      if (workspace) showAssessmentStatus();
+      else updateAssessmentLink();
       document.querySelector('[data-organisation]').textContent = Shield.state.profile.name;
       Shield.notify('profile-feedback', 'Business profile saved.');
     } catch (error) {
