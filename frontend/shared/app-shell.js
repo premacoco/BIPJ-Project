@@ -1,12 +1,12 @@
 window.ShieldShell = (() => {
   const navigation = [
     ['dashboard', 'Overview', 'features/insurance-management%20-Favian/dashboard.html'],
-    ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
     ['profile', 'Business profile', 'business-profile.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],
     ['policies', 'My policies & gaps', 'features/policies-gaps/policies.html'],
+    ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
     ['reviews', 'Reviews & alerts', 'features/reviews-alerts/index.html']
   ];
 
