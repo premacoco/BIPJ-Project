@@ -3,9 +3,12 @@
   const options = ShieldDemoData.insuranceOptions;
   const container = document.getElementById('payment-content');
 
-  const selected = [...new Set(Shield.state.bundle)]
+  const selectedOptions = [...new Set(Shield.state.bundle)]
     .map(id => options.find(option => option.id === id))
     .filter(option => option && !Shield.isOptionPurchased(option));
+  const renewalItems = ShieldRenewal.cartItems(Shield.state);
+  const selected = [...selectedOptions, ...renewalItems];
+  const orderSnapshot = JSON.stringify({ bundle: Shield.state.bundle, renewalCart: Shield.state.renewalCart, policies: Shield.state.policies, business: Shield.state.reviewMonitor.business });
 
   if (!selected.length) {
     container.innerHTML = `
@@ -40,6 +43,7 @@
                 <strong>${money(option.premium)} / year</strong>
               </div>
               <p>${escape(option.providers)}</p>
+              ${option.renewalItem ? `<p>Renewal coverage: ${money(option.covers[0][2])} · Proposed expiry: ${date(option.renewalItem.offer.renewal)} · ${option.renewalItem.choice === 'adjusted' ? 'Recommended adjustment' : 'Existing coverage'}</p>${(option.renewalItem.choice === 'adjusted' ? option.renewalItem.offer.adjusted : option.renewalItem.offer.existing).gaps.length ? '<p class="badge warning">Coverage gaps remain; acknowledged during renewal review.</p>' : ''}` : ''}
             </li>`).join('')}
         </ul>
         ${Shield.renderBundleSummary(selected)}
@@ -86,7 +90,7 @@
     const remaining = [...new Set(Shield.state.bundle)]
       .map(id => options.find(option => option.id === id))
       .filter(option => option && !Shield.isOptionPurchased(option));
-    if (!remaining.length) {
+    if (!remaining.length && !ShieldRenewal.cartItems(Shield.state).length) {
       window.location.replace('./index.html');
     } else {
       window.location.reload();
@@ -94,6 +98,7 @@
   });
 
   const form = document.getElementById('payment-form');
+  let paid = false;
 
   async function autofillFromSession() {
     if (typeof fetch !== 'function') return;
@@ -122,6 +127,7 @@
 
   form.addEventListener('submit', event => {
     event.preventDefault();
+    if (paid) return;
     const { method, cardNumber, organisation, billingAddress, email, confirm } = Shield.formValues(form);
     const cardLength = cardNumber.replace(/\s+/g, '').length;
     if (!organisation || !billingAddress || !email || confirm !== 'on') {
@@ -133,11 +139,22 @@
       return;
     }
 
+    const reference = `PAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    let renewed;
+    try {
+      Shield.refresh();
+      const latest = JSON.stringify({ bundle: Shield.state.bundle, renewalCart: Shield.state.renewalCart, policies: Shield.state.policies, business: Shield.state.reviewMonitor.business });
+      if (latest !== orderSnapshot) throw new Error('Your cart, policies or business information changed. Reload checkout; review stale renewals again if needed.');
+      renewed = ShieldRenewal.completeCart(Shield.state, reference);
+    } catch (error) {
+      Shield.notify('payment-feedback', error.message);
+      return;
+    }
     const beforeUncovered = new Map(
       Shield.state.gaps.map(gap => [gap.id, Shield.gapExposure(gap).uncovered])
     );
     const renewalDate = ShieldDemoData.dateFromToday(365);
-    for (const option of selected) {
+    for (const option of selectedOptions) {
       for (const [risk, cover, limit, insurer] of option.covers) {
         Shield.state.policies.push({
           id: Shield.uid(),
@@ -169,9 +186,15 @@
     }
 
     Shield.state.bundle = [];
-    Shield.save();
+    if (renewed.length) {
+      const monitor = ShieldReview.init(Shield.state);
+      const assessment = ShieldReview.assess(Shield.state, monitor.business, []);
+      ShieldReview.syncGapNotifications(Shield.state, assessment);
+      monitor.assessment = { ...monitor.assessment, ...assessment };
+    }
+    const stored = Shield.save();
+    paid = true;
 
-    const reference = `PAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     container.innerHTML = `
       <section class="panel" aria-live="polite">
         <div class="section-row">
@@ -180,7 +203,9 @@
         </div>
         <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
         <p><strong>Billing address:</strong> ${escape(billingAddress)}</p>
-        <p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>
+        ${selectedOptions.length ? '<p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>' : ''}
+        ${renewed.length ? `<p>${renewed.length} simulated renewal(s) completed. Existing policy records have been updated and renewal history saved with reference ${escape(reference)}.</p><a class="button" href="../review-renewal/index.html#renewal-history">View renewal history</a>` : ''}
+        ${stored ? '' : '<p class="badge warning">Browser storage is unavailable. This sample payment and policy updates may be lost when you leave.</p>'}
         <div class="actions">
           <a class="button" href="../policies-gaps/policies.html">Review policies &amp; gaps</a>
           <a class="button secondary" href="./index.html">Back to insurance options</a>
