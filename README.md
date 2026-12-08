@@ -91,7 +91,7 @@ After submission, the SME notification bell confirms each ticket and links direc
 | Joel · H2 | `frontend/features/risk-xray/` | `backend/src/features/risk-xray/` |
 | Pham · H4 | `frontend/features/insurance-options/` | `backend/src/features/insurance-options/` |
 | Favian · H3 | `frontend/features/insurance-management -Favian/` and `frontend/features/insurer-claims -Favian/` | `backend/src/features/insurance-management/` |
-| Chris · H1 | `frontend/features/reviews-alerts/` | `backend/src/features/reviews-alerts/` |
+| Chris · H1 | `frontend/features/review-renewal/` | `backend/src/features/review-renewal/` (future only) |
 
 Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder. The business profile uses a page-specific script in `frontend/`.
 
@@ -106,7 +106,58 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
 - Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
 - Use **Save draft** in Claims Centre to keep an incident and its preparation checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer. Submitted tickets show read-only review statuses. **Remove** clears the local claim and updates the preview inbox after confirmation.
-- Reviews & Alerts tracks business changes locally and links to the existing assessment pages. No reminders are sent.
+- Review & Renewal monitors confirmed business changes, compares asset exposure with recorded policy limits, and generates independent coverage-gap alerts and periodic reminders. Emails are simulated locally, with previews; no actual email is sent.
+
+## Review & Renewal — Business Change Tracker
+
+Open **Review & Renewal** in the sidebar, or `/features/review-renewal/index.html`. There are exactly two update methods: **Report Business Changes** (the enhanced existing check-in) and **Update Financial Data**. Both show a comparison before confirmation and use the same coverage reassessment. A check-in can be completed at any time, including with unchanged values.
+
+### Files and reused components
+
+- `frontend/features/review-renewal/index.html`, `review-renewal.js`, `review-renewal.css`: action cards, enhanced check-in, PDF update, confirmation, reassessment, preferences, renewals and histories.
+- `frontend/shared/review-monitor.js`: business baseline, change detection, policy comparison, review calendar, notification deduplication and simulated email records. State is stored in `Shield.state.reviewMonitor`, with confirmed changes in the existing `Shield.state.changes` array. Existing records are preserved.
+- `frontend/shared/main.js` and `app-shell.js`: reuse workspace storage and the existing notification bell; evaluate the schedule on open, every minute and when the tab becomes visible. Workspace HTML files load the monitor before `main.js`.
+- `frontend/features/policies-gaps/policies.js`: accepts a `?policy=` link to open the affected policy's existing details view.
+- Reuses Joel's `risk-xray/pdf-reader.js` and upload styles directly. His extraction rules, questionnaire, risk assessment, findings and report are unchanged. Only the common monitor script is added to his HTML shell.
+- Reuses the account workspace's registered email, shared panel/form/table/badge styles, policy records, renewal list, date/currency helpers and `Shield.save()`. No suitable frontend email sender exists; every email here is a labelled local preview.
+
+### Prototype assumptions
+
+Review frequency supports **Monthly**, **Quarterly**, or **Custom → Every [1–120] months**. Custom intervals persist in browser storage and apply to reminder dates and the next review after reassessment.
+
+- Initial sample business data: 12 employees, SGD 1,200,000 annual revenue, SGD 80,000 equipment/assets and SGD 40,000 inventory. Initial business and coverage review dates are shown as not yet completed; an existing saved next-check-in date is retained. Subsequent dates are calculated one or three calendar months after review completion, clamped at month end.
+- The sample property policy has a SGD 150,000 limit. Property/contents cover is treated as a shared equipment-plus-inventory limit. Explicit equipment/stock cover is matched to its own exposure; an adequate specific policy is preferred. Otherwise the largest applicable recorded limit is used. Overlapping limits are not added together; cargo, cyber, temporary hire and expired policies cannot silently cover property exposure. Missing applicable cover is shown with a zero recorded limit.
+- Policy records do not contain complete insured-item schedules, so these comparisons are illustrative. Revenue, staffing, locations, activities and operations produce relevant declaration/review recommendations, not automatic quantified gaps. Numeric changes of at least 20% are highlighted; this threshold does not decide whether there is a coverage gap.
+- Uploaded PDFs are read locally using Joel's existing reader (which loads PDF.js from its existing CDN on first use). Financial figures are explicitly simulated and editable, rather than claimed to be extracted. PDF only, non-empty, maximum 10 MB. The sample update works without a PDF or extraction service. File contents are not stored or sent; only the document name is retained with confirmed changes.
+- Signed-in users use their registered account email. In the public sample workspace, save a fictional notification email first. Without an address, an email preview is recorded as **Awaiting notification email**, then marked **Simulated delivery** when preferences are saved. No real email service or backend job runs.
+- Reminders run only while the frontend is open or when reopened. **Simulate review becoming due** creates the reminder for the displayed scheduled date without advancing the real clock or changing policy expiry. The same scheduled date is not notified twice, even after completion; switch frequency or use a fresh sample workspace for repeated demonstrations.
+- An unresolved policy gap has one notification, refreshed with current figures on reassessment. Its original email preview is retained. Reading does not resolve an alert. A successful reassessment resolves the periodic reminder; a gap resolves only when the reassessed exposure fits coverage. Resolved notifications remain in history, and a later recurring gap can generate a new alert.
+- Coverage-gap and periodic notifications are independent and may be outstanding together. Completing a due review can leave a completed reminder alongside an outstanding gap in notification history. Tracker findings stay separate from Joel's initial Risk X-Ray findings.
+
+### Demonstration and test steps
+
+Run `node preview.mjs`, open **Explore workspace → Review & Renewal**, and save a fictional email such as `owner@example.test` under **Review preferences**. The figures below assume the default property limit of SGD 150,000 and inventory of SGD 40,000. **Overview → Restore sample data** resets the public sample workspace, including other sample features; use a separate browser profile if preserving existing demo records matters.
+
+| Scenario | Steps | Expected result |
+| --- | --- | --- |
+| 1. Manual change with a gap | Report Business Changes → set equipment/assets to 120000 → Review changes → Confirm & reassess | Combined assets 160000 against the property limit 150000; 10000 shortfall, in-app alert and simulated email preview. |
+| 2. Financial update with a gap | Update Financial Data → choose Asset growth → Use sample financial update (or select a readable PDF) → review/edit figures → Review detected changes → confirm | On fresh data, equipment 190000 and inventory 48000 produce exposure 238000 and an 88000 shortfall; source is Financial upload. |
+| 3. Update without a gap | Report Business Changes → set equipment to 80000, inventory to 40000, revenue to 1500000 → review and confirm | Successful asset reassessment; revenue declaration recommendation, no new gap notification. Existing resolved gaps remain in history. |
+| 4. Monthly reminder | Save Monthly → expand Prototype: simulate a scheduled review → Simulate review becoming due | Monthly in-app reminder and simulated email, even without a gap. Click again: no duplicate. |
+| 5. Quarterly reminder | Complete the previous review, save Quarterly, then simulate due | Quarterly reminder and email preview. A still-outstanding reminder is retained rather than duplicated when frequency changes. |
+| 6. Gap before scheduled date | Complete a review, note the future next-review date, then perform scenario 1 | Immediate gap alert regardless of the future schedule. |
+| 7. Both alerts coexist | Leave a gap outstanding from scenario 1, then simulate the scheduled review becoming due | Both Coverage gap alert and Periodic review reminder appear under Outstanding alerts. |
+| 8. Successful review advances schedule | Open either update method from a due reminder, confirm values within limits (or unchanged safe values) | Last coverage review becomes today; next date is today plus the saved monthly/quarterly interval. Reminder is completed and retained in history. |
+
+Also check **Mark read / Mark unread**, email preview disclosures, recommendation details, the bell link, **Review affected coverage**, persistence after reload, and switching review frequency. Selecting a non-PDF, empty/oversized/scanned PDF or invalid numeric value should show an error without committing changes. **Back to edit** must not save a draft. Existing legacy changes remain visible.
+
+Run the automated monitoring checks with:
+
+```sh
+node --test tests/review-monitor.test.mjs tests/review-integration.test.mjs
+```
+
+The 21 automated checks cover the eight flows plus the exact 80000 → 120000 equipment / 80000 policy / 40000 shortfall example, shared-limit accounting, unrelated and expired policies, recurrence/deduplication, date clamping, migration, invalid values and pending simulated email. Integration checks start the existing preview, fetch the page and its assets, verify script loading order, and exercise shared-state startup and bell integration. These checks do not replace visual browser testing; browser access was not approved in the implementation session.
 
 ## PostgreSQL integration plan
 

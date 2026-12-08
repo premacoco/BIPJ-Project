@@ -7,7 +7,7 @@ window.ShieldShell = (() => {
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],
     ['policies', 'My policies & gaps', 'features/policies-gaps/policies.html'],
     ['claims', 'Claims centre', 'features/insurance-management%20-Favian/claims.html'],
-    ['reviews', 'Reviews & alerts', 'features/reviews-alerts/index.html']
+    ['reviews', 'Review & Renewal', 'features/review-renewal/index.html']
   ];
 
   function accountPath(path) {
@@ -74,7 +74,7 @@ window.ShieldShell = (() => {
           <section class="panel" aria-labelledby="sme-notification-heading">
             <h2 id="sme-notification-heading">Notifications</h2>
             <div data-ticket-notifications></div>
-            <a href="${root}features/reviews-alerts/index.html">Reviews &amp; alerts</a>
+            <a href="${root}features/review-renewal/index.html">Review &amp; Renewal</a>
           </section>
         </details>
       </header>`;
@@ -136,7 +136,7 @@ window.ShieldShell = (() => {
     });
   }
 
-  function bindTicketNotifications(menu, root, { claims, storageKey, date, escape }) {
+  function bindTicketNotifications(menu, root, { claims, reviews = [], storageKey, date, escape }) {
     const content = menu.querySelector('[data-ticket-notifications]');
     const count = menu.querySelector('[data-ticket-count]');
     const seenKey = storageKey + '-read-ticket-notifications';
@@ -152,16 +152,18 @@ window.ShieldShell = (() => {
 
     let seen = readSeen();
     let currentClaims = claims;
+    let currentReviews = reviews;
 
     function updateCount() {
-      const unread = content.querySelectorAll('[data-ticket-unread]').length;
+      const unread = content.querySelectorAll('[data-ticket-notification] + [data-ticket-unread]').length + currentReviews.filter(item => !item.read).length;
       count.hidden = unread === 0;
       count.textContent = String(unread);
       menu.querySelector('summary').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
     }
 
-    function update(records) {
+    function update(records, reviewRecords = currentReviews) {
       currentClaims = records;
+      currentReviews = reviewRecords;
       const tickets = [...records].reverse().flatMap(claim => (claim.tickets ?? []).map(ticket =>
         ({ ticket, key: `${claim.id}:${ticket.number}` })
       ));
@@ -174,10 +176,28 @@ window.ShieldShell = (() => {
           <p>${escape(ticket.insurer)} · ${date(ticket.date)}</p>
         </li>`;
       }).join('')}</ul>` : '<p>No ticket notifications yet.</p>';
+      if (currentReviews.length) {
+        content.innerHTML += `<ul class="plain-list">${currentReviews.slice(0, 8).map(item => `<li>
+          <a href="${root}features/review-renewal/index.html#notification-${encodeURIComponent(item.id)}" data-review-notification="${escape(item.id)}">${escape(item.title)}</a>
+          ${item.read ? '' : '<span class="badge" data-ticket-unread>New</span>'}
+          <p>${item.type === 'gap' ? 'Coverage gap' : 'Periodic review'} · ${date(item.createdAt.slice(0, 10))} · ${item.resolvedAt ? 'Completed' : 'Outstanding'}</p>
+        </li>`).join('')}</ul>`;
+      }
       updateCount();
     }
 
     menu.addEventListener('click', event => {
+      const reviewLink = event.target.closest('[data-review-notification]');
+      if (reviewLink) {
+        const item = window.Shield?.state.reviewMonitor?.notifications.find(n => n.id === reviewLink.dataset.reviewNotification);
+        if (item) {
+          item.read = true;
+          window.Shield.save();
+          document.dispatchEvent(new CustomEvent('shield-review-updated'));
+        }
+        menu.open = false;
+        return;
+      }
       const link = event.target.closest('[data-ticket-notification]');
       if (!link) return;
       seen = new Set([...readSeen(), ...seen, link.dataset.ticketNotification]);
@@ -196,7 +216,8 @@ window.ShieldShell = (() => {
       }
       if (event.key === storageKey) {
         try {
-          update(JSON.parse(event.newValue)?.claims ?? []);
+          const saved = JSON.parse(event.newValue);
+          update(saved?.claims ?? [], saved?.reviewMonitor?.notifications ?? []);
         } catch { /* Keep the current notification list if the new data is invalid. */ }
       }
     });

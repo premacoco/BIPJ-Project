@@ -28,12 +28,15 @@ window.Shield = (() => {
     }
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     if (!Array.isArray(state.bundle)) state.bundle = [];
+    ShieldReview.init(state);
+    if (smeWorkspace?.accountEmail) ShieldReview.setPreferences(state, state.reviewMonitor.frequency, smeWorkspace.accountEmail);
   }
   refresh();
   const browserReset = document.getElementById('reset-demo');
   if (smeWorkspace?.sample && browserReset) browserReset.hidden = true;
 
   function save() {
+    updateTicketNotifications?.(state.claims, state.reviewMonitor?.notifications ?? []);
     try {
       const records = smeWorkspace ? { ...state, profile: undefined } : state;
       localStorage.setItem(key, JSON.stringify(records));
@@ -50,16 +53,15 @@ window.Shield = (() => {
         notice.hidden = true;
       });
     }
-    updateTicketNotifications?.(state.claims);
     updateBundleCart?.();
     return true;
   }
 
   function reset() {
     state = ShieldDemoData.create();
+    ShieldReview.init(state);
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     save();
-    updateTicketNotifications?.(state.claims);
     updateBundleCart?.();
   }
 
@@ -361,30 +363,35 @@ window.Shield = (() => {
     );
   }
 
-  const shellHooks = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
-    claims: state.claims,
-    storageKey: key,
-    date,
-    escape,
-    money,
-    getCart() {
-      const options = ShieldDemoData.insuranceOptions ?? [];
-      const validIds = new Set(options.filter(option => !isOptionPurchased(option)).map(option => option.id));
-      const selected = [...new Set(state.bundle)]
-        .filter(id => validIds.has(id))
-        .map(id => options.find(option => option.id === id))
-        .filter(Boolean);
+  const shellControls = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
+    claims: state.claims, reviews: state.reviewMonitor.notifications, storageKey: key, date, escape, money,
+    getCart: () => {
+      const selected = ShieldDemoData.insuranceOptions.filter(option => state.bundle.includes(option.id) && !isOptionPurchased(option));
       return { selected, summary: summarizeBundle(selected) };
     },
-    removeCartItem(id) {
-      state.bundle = state.bundle.filter(itemId => itemId !== id);
-      state.autoBundleApplied = false;
+    removeCartItem: id => {
+      state.bundle = state.bundle.filter(item => item !== id);
       save();
-      window.dispatchEvent(new CustomEvent('shield:bundle-updated'));
     }
   });
-  updateTicketNotifications = shellHooks?.updateTickets;
-  updateBundleCart = shellHooks?.updateCart;
+  updateTicketNotifications = shellControls?.updateTickets;
+  updateBundleCart = shellControls?.updateCart;
+  function checkReviewSchedule() {
+    if (ShieldReview.checkDue(state)) {
+      save();
+      document.dispatchEvent(new CustomEvent('shield-review-updated'));
+    }
+  }
+  checkReviewSchedule();
+  save();
+  setInterval(checkReviewSchedule, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReviewSchedule(); });
+  window.addEventListener('storage', event => {
+    if (event.key !== key) return;
+    refresh();
+    updateTicketNotifications?.(state.claims, state.reviewMonitor.notifications);
+    updateBundleCart?.();
+  });
   if (!storageAvailable) {
     document.querySelectorAll('[data-storage-notice]').forEach(notice => {
       notice.hidden = false;
