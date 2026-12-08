@@ -82,6 +82,17 @@
       </section>
     </div>`;
 
+  window.addEventListener('shield:bundle-updated', () => {
+    const remaining = [...new Set(Shield.state.bundle)]
+      .map(id => options.find(option => option.id === id))
+      .filter(option => option && !Shield.isOptionPurchased(option));
+    if (!remaining.length) {
+      window.location.replace('./index.html');
+    } else {
+      window.location.reload();
+    }
+  });
+
   const form = document.getElementById('payment-form');
 
   async function autofillFromSession() {

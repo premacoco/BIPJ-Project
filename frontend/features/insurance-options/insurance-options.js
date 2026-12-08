@@ -484,6 +484,12 @@
 
   form.addEventListener('input', render);
   form.addEventListener('submit', event => event.preventDefault());
+  window.addEventListener('shield:bundle-updated', () => {
+    cleanBundle();
+    render();
+    renderBundle();
+    renderCustomisedBundle();
+  });
   render();
   renderBundle();
   renderCustomisedBundle();

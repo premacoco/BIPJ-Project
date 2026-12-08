@@ -7,6 +7,7 @@
   const statuses = ['Open', 'In review', 'Verified addressed'];
   const requestedArea = new URLSearchParams(window.location.search).get('area');
   const highlightedArea = ShieldDemoData.categories.includes(requestedArea) ? requestedArea : '';
+  let activeGapCategory = 'All';
   let viewedId = null;
 
   function renderPolicies() {
@@ -76,13 +77,13 @@
   function formatGapExposure(gap) {
     const { estimated, covered, uncovered, applied } = Shield.gapExposure(gap);
     if (covered <= 0 || !applied.length) {
-      return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (illustrative)`;
+      return `Source: ${escape(gap.source)} · Illustrative exposure`;
     }
     const policyNames = applied.map(({ policy }) => escape(policy.name)).join(', ');
     if (uncovered === 0) {
-      return `Estimated amount not covered: <strong>${money(0)}</strong> (initial ${money(estimated)} exposure covered by ${policyNames})`;
+      return `Initial ${money(estimated)} exposure covered by ${policyNames}`;
     }
-    return `Estimated amount not covered: <strong>${money(uncovered)}</strong> (${money(covered)} of ${money(estimated)} initial exposure covered by ${policyNames})`;
+    return `${money(covered)} of ${money(estimated)} exposure covered by ${policyNames}`;
   }
 
   function gapBadgeState(gap) {
@@ -94,33 +95,79 @@
 
   function renderGaps() {
     const { gaps, policies } = Shield.state;
-    gapList.innerHTML = gaps.length ? `
+    if (!gaps.length) {
+      gapList.innerHTML = '<p class="empty-state">Assessment not yet completed. Run a sample Risk X-Ray to see potential gaps here.</p>';
+      return;
+    }
+
+    const categoriesPresent = [...new Set(gaps.map(gap => gap.category))];
+    if (activeGapCategory !== 'All' && !categoriesPresent.includes(activeGapCategory)) {
+      activeGapCategory = 'All';
+    }
+    const visibleGaps = activeGapCategory === 'All'
+      ? gaps
+      : gaps.filter(gap => gap.category === activeGapCategory);
+
+    const filterHtml = categoriesPresent.length > 1 ? `
+      <div class="gap-filters" role="group" aria-label="Filter coverage gaps by area">
+        <button type="button" class="gap-filter-pill" data-gap-filter="All" aria-pressed="${activeGapCategory === 'All'}">All (${gaps.length})</button>
+        ${categoriesPresent.map(category => {
+          const count = gaps.filter(gap => gap.category === category).length;
+          return `<button type="button" class="gap-filter-pill" data-gap-filter="${escape(category)}" aria-pressed="${activeGapCategory === category}">${escape(category)} (${count})</button>`;
+        }).join('')}
+      </div>` : '';
+
+    gapList.innerHTML = `
       <div class="stack">
         <div id="gap-summary">${Shield.renderGapChart(gaps, { highlightArea: highlightedArea })}</div>
-        ${gaps.map(gap => {
+        ${filterHtml}
+        <div class="gap-cards">${visibleGaps.map(gap => {
       const matching = policies.filter(policy => policy.category === gap.category);
+      const { uncovered } = Shield.gapExposure(gap);
       const badge = gapBadgeState(gap);
-      return `<article class="managed-record">
-        <div class="section-row"><h3>${escape(gap.title)}</h3><span class="badge ${badge.resolved ? '' : 'warning'}">${escape(badge.label)}</span></div>
-        <p><strong>${escape(gap.category)}</strong> · ${escape(gap.severity)} priority · ${escape(gap.source)}</p>
-        <p class="gap-exposure" data-gap-exposure>${formatGapExposure(gap)}</p>
-        <p>${escape(gap.evidence)}</p>
-        <a href="../insurance-options/index.html?category=${encodeURIComponent(gap.category)}">See options for ${escape(gap.category.toLowerCase())}</a>
-        <form data-gap="${escape(gap.id)}" aria-label="Update ${escape(gap.title)}">
-          <div class="form-grid">
-            <label>Status<select name="status">${statuses.map(status =>
-              `<option${gap.status === status ? ' selected' : ''}>${status}</option>`).join('')}</select></label>
-            <label>Policy that addresses this gap<select name="policyId"><option value="">Select policy</option>
-              ${matching.map(policy => `<option value="${escape(policy.id)}"${gap.policyId === policy.id ? ' selected' : ''}>${escape(policy.name)} · ${escape(policy.insurer)}</option>`).join('')}</select></label>
+      return `<article class="gap-card${badge.resolved ? ' is-resolved' : ''}">
+        <div class="gap-card-head">
+          <div class="gap-card-title">
+            <h3>${escape(gap.title)}</h3>
+            <div class="gap-meta-tags">
+              <span class="gap-tag">${escape(gap.category)}</span>
+              <span class="gap-tag">${escape(gap.severity)} priority</span>
+            </div>
           </div>
-          <label class="checkbox"><input type="checkbox" name="verified"> I checked the policy details and confirmed that this gap is addressed.</label>
-          <p class="feedback" data-gap-feedback role="status"></p>
-          <button class="secondary">Save gap status</button>
-        </form>
-        <details><summary>Status history</summary><ul class="plain-list">${[...gap.history].reverse().map(entry =>
-          `<li>${date(entry.date)} · ${escape(entry.message)}</li>`).join('')}</ul></details>
+          <div class="gap-card-summary">
+            <div class="gap-card-figure">
+              <span class="gap-card-amount" data-gap-amount>${money(uncovered)}</span>
+              <span class="gap-card-amount-label" data-gap-amount-label>${uncovered === 0 ? 'covered' : 'est. uncovered'}</span>
+            </div>
+            <span class="badge ${badge.resolved ? '' : 'warning'}">${escape(badge.label)}</span>
+          </div>
+        </div>
+        <div class="gap-card-bar">
+          <p class="gap-card-note" data-gap-exposure>${formatGapExposure(gap)}</p>
+          <a href="../insurance-options/index.html?category=${encodeURIComponent(gap.category)}">Compare ${escape(gap.category.toLowerCase())} options</a>
+        </div>
+        <details class="gap-manage">
+          <summary>Details &amp; update status</summary>
+          <div class="gap-manage-body">
+            <p class="gap-evidence">${escape(gap.evidence)}</p>
+            <form data-gap="${escape(gap.id)}" aria-label="Update ${escape(gap.title)}">
+              <div class="form-grid">
+                <label>Status<select name="status">${statuses.map(status =>
+                  `<option${gap.status === status ? ' selected' : ''}>${status}</option>`).join('')}</select></label>
+                <label>Policy that addresses this gap<select name="policyId"><option value="">Select policy</option>
+                  ${matching.map(policy => `<option value="${escape(policy.id)}"${gap.policyId === policy.id ? ' selected' : ''}>${escape(policy.name)} · ${escape(policy.insurer)}</option>`).join('')}</select></label>
+              </div>
+              <label class="checkbox"><input type="checkbox" name="verified"> I checked the policy details and confirmed that this gap is addressed.</label>
+              <p class="feedback" data-gap-feedback role="status"></p>
+              <button class="secondary">Save gap status</button>
+            </form>
+            <details class="gap-history"><summary>Status history (${gap.history.length})</summary><ul class="plain-list">${[...gap.history].reverse().map(entry =>
+              `<li>${date(entry.date)} · ${escape(entry.message)}</li>`).join('')}</ul></details>
+          </div>
+        </details>
       </article>`;
-    }).join('')}</div>` : '<p class="empty-state">Assessment not yet completed. Run a sample Risk X-Ray to see potential gaps here.</p>';
+    }).join('')}</div>
+      </div>`;
   }
 
   function reopenLinkedGaps(id, category, message) {
@@ -203,6 +250,13 @@
     renderPolicies();
   });
 
+  gapList.addEventListener('click', event => {
+    const filterButton = event.target.closest('[data-gap-filter]');
+    if (!filterButton) return;
+    activeGapCategory = filterButton.dataset.gapFilter;
+    renderGaps();
+  });
+
   gapList.addEventListener('submit', event => {
     event.preventDefault();
     const statusForm = event.target;
@@ -231,15 +285,21 @@
     const record = statusForm.closest('article');
     const badge = record.querySelector('.badge');
     const nextBadge = gapBadgeState(gap);
+    const { uncovered } = Shield.gapExposure(gap);
+    record.classList.toggle('is-resolved', nextBadge.resolved);
     badge.textContent = nextBadge.label;
     badge.classList.toggle('warning', !nextBadge.resolved);
+    record.querySelector('[data-gap-amount]').textContent = money(uncovered);
+    record.querySelector('[data-gap-amount-label]').textContent = uncovered === 0 ? 'covered' : 'est. uncovered';
     record.querySelector('[data-gap-exposure]').innerHTML = formatGapExposure(gap);
     document.getElementById('gap-summary').innerHTML = Shield.renderGapChart(Shield.state.gaps, { highlightArea: highlightedArea });
     statusForm.elements.namedItem('policyId').value = gap.policyId;
     statusForm.elements.namedItem('verified').checked = false;
     const entry = document.createElement('li');
     entry.textContent = `${date(today())} · ${gap.history.at(-1).message}`;
-    record.querySelector('details ul').prepend(entry);
+    const historyDetails = record.querySelector('.gap-history');
+    historyDetails.querySelector('ul').prepend(entry);
+    historyDetails.querySelector('summary').textContent = `Status history (${gap.history.length})`;
     feedback.textContent = 'Gap status saved.';
   });
 
