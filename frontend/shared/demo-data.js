@@ -21,6 +21,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'digital-operations',
       name: 'Digital operations',
+      image: 'assets/options/digital-operations.svg',
       providers: 'Summit Digital',
       premium: 680,
       targetGaps: ['cyber-recovery'],
@@ -35,6 +36,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'freight-delay-plus',
       name: 'Freight & delivery delay cover',
+      image: 'assets/options/freight-delay-plus.svg',
       providers: 'Strait Mutual',
       premium: 760,
       targetGaps: ['cargo-delay'],
@@ -52,6 +54,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'cloud-vendor-shield',
       name: 'Cloud & vendor outage cover',
+      image: 'assets/options/cloud-vendor-shield.svg',
       providers: 'Summit Digital',
       premium: 940,
       targetGaps: ['vendor-outage', 'cyber-recovery'],
@@ -69,6 +72,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'stock-shipments',
       name: 'Stock and shipments',
+      image: 'assets/options/stock-shipments.svg',
       providers: 'Harbour Assurance and Strait Mutual',
       premium: 1050,
       targetGaps: [],
@@ -86,6 +90,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'retail-omni-guard',
       name: 'Omnichannel retail protection',
+      image: 'assets/options/retail-omni-guard.svg',
       providers: 'Summit Digital and Strait Mutual',
       premium: 1520,
       targetGaps: ['cyber-recovery', 'cargo-delay'],
@@ -103,6 +108,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'supplier-resilience',
       name: 'Supplier & logistics resilience',
+      image: 'assets/options/supplier-resilience.svg',
       providers: 'Harbour Assurance and Strait Mutual',
       premium: 1240,
       targetGaps: ['supplier-interruption', 'cargo-delay'],
@@ -120,6 +126,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'machinery-breakdown',
       name: 'Machinery & plant breakdown',
+      image: 'assets/options/machinery-breakdown.svg',
       providers: 'Harbour Assurance',
       premium: 1320,
       targetGaps: ['equipment-breakdown'],
@@ -137,6 +144,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'continuity-bundle',
       name: 'Continuity bundle',
+      image: 'assets/options/continuity-bundle.svg',
       providers: 'Summit Digital and Harbour Assurance',
       premium: 1680,
       targetGaps: ['cyber-recovery', 'supplier-interruption'],
@@ -155,6 +163,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'industrial-complete',
       name: 'Industrial operations complete',
+      image: 'assets/options/industrial-complete.svg',
       providers: 'Harbour Assurance, Strait Mutual and Summit Digital',
       premium: 2680,
       targetGaps: ['equipment-breakdown', 'supplier-interruption', 'cyber-recovery'],

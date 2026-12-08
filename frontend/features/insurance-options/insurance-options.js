@@ -390,6 +390,7 @@
       const badgeLabel = fit.matchedGaps.length > 1 ? 'Top gap match' : 'Recommended';
       return `
       <article class="panel option${fit.isRecommended ? ' option-recommended' : ''}">
+        ${option.image ? `<img class="option-image" src="${Shield.escape(Shield.root + option.image)}" alt="" loading="lazy">` : ''}
         <div class="option-header">
           <h2>${Shield.escape(option.name)}</h2>
           ${fit.isRecommended ? `<span class="badge">${badgeLabel}</span>` : ''}
