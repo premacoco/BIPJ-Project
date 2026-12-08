@@ -150,8 +150,8 @@
   // summary is likely to use, so the X-Ray fills its answers from what the document says.
   const scanRules = [
     { id: 'online-sales', test: /\bonline\b|e-?commerce|card payment|credit card|debit card|digital wallet|digital payment|point.?of.?sale|\bpos\b|web\s?store|website/ },
-    { id: 'moves-goods', test: /\b(stock|inventory|goods|shipping|shipment|cargo|freight|logistics|warehouse|courier)\b/ },
-    { id: 'costly-equipment', test: /\b(equipment|machinery|machine|specialised|specialized|plant|hardware|apparatus)\b/ },
+    { id: 'moves-goods', test: /\b(stock|inventor(?:y|ies)|goods|shipping|shipment|cargo|freight|logistics|warehouse|courier)\b/ },
+    { id: 'costly-equipment', test: /\b(equipment|machinery|machine|specialised|specialized|plant|hardware|apparatus|fixed assets|motor vehicles)\b|property,? plant and equipment/ },
     { id: 'key-supplier', test: /one main supplier|single supplier|sole supplier|key supplier|main supplier|one supplier|primary supplier|rely on (?:one|a single|our main|its)[\w\s]*supplier/ },
     { id: 'outsourced-it', test: /outsourced it|external it|it provider|it vendor|cloud provider|managed service|managed it|third.?party it|hosting provider/ },
     { id: 'employs-staff', test: /\b(employ|employee|employees|staff|workers|workforce|headcount|payroll|team of \d|\d+\s*(?:full.?time|part.?time)?\s*(?:staff|employees|workers))\b|\bwe hire\b/, not: /\bno (?:employees|staff|paid staff|full.?time staff)\b|sole proprietor|run the business on my own|without employees|one.?person business|no paid workers/ }
@@ -172,7 +172,7 @@
 
   // Pull an annual revenue figure out of the text and map it to a band.
   function parseRevenue(text) {
-    const match = text.match(/revenue[^$0-9]{0,30}(?:s\$|sgd|\$)?\s*([\d][\d.,]*)\s*(k|thousand|m|mn|mil|million|b|bn|billion)?/i);
+    const match = text.match(/(?:revenue|turnover|total income)[^$0-9]{0,30}(?:s\$|sgd|\$)?\s*([\d][\d.,]*)\s*(k|thousand|m|mn|mil|million|b|bn|billion)?/i);
     if (!match) return null;
     let value = parseFloat(match[1].replace(/,/g, ''));
     const unit = (match[2] || '').toLowerCase();
@@ -363,7 +363,16 @@
     lastRenderedIds = findings.length ? ids : [];
     if (!findings.length) {
       results.innerHTML = `<h2>Your risk picture</h2>
-        <p class="empty-state">Tell us how your business runs, then run the X-Ray to see where you may be exposed.</p>`;
+        <div class="xray-empty">
+          <p class="xray-empty-lead">Drop in a document or tick a few boxes on the left, then run the X-Ray. You will get:</p>
+          <ul class="xray-empty-list">
+            <li>A plain-language picture of where you may be underinsured</li>
+            <li>A transparent risk score behind every gap</li>
+            <li>Figures sized to your revenue, each with a source</li>
+            <li>A one-page summary you can save as a PDF for a broker</li>
+          </ul>
+          <p class="xray-empty-foot">Everything stays in your browser. Nothing is uploaded.</p>
+        </div>`;
       return;
     }
 
@@ -506,6 +515,17 @@
     if (scanSamples && samples.length) {
       scanSamples.innerHTML = samples.map(sample =>
         `<button type="button" class="scan-sample" data-sample="${Shield.escape(sample.key)}">${Shield.escape(sample.label)}</button>`).join('');
+      // Let people open the mock financial statement in a new tab, so the sample doubles as an
+      // example of the kind of document the reader accepts. Blob URL is pre-made on load.
+      const viewLink = document.getElementById('scan-view');
+      const financials = samples.find(item => item.key === 'financials') ?? samples[0];
+      if (viewLink && financials) {
+        fetch(financials.data)
+          .then(response => response.blob())
+          .then(blob => { viewLink.href = URL.createObjectURL(blob); viewLink.hidden = false; })
+          .catch(() => {});
+      }
+
       scanSamples.addEventListener('click', async event => {
         const button = event.target.closest('[data-sample]');
         if (!button) return;
@@ -520,14 +540,6 @@
         }
       });
     }
-  }
-
-  for (const button of document.querySelectorAll('[data-preset]')) {
-    button.addEventListener('click', () => {
-      const chosen = new Set(presets[button.dataset.preset] ?? []);
-      for (const box of boxes()) box.checked = chosen.has(box.value);
-      form.requestSubmit();
-    });
   }
 
   // Re-size the figures live when the owner states a different revenue, if a picture is showing.

@@ -105,6 +105,57 @@
   font-size: 0.9rem;
 }
 
+.xray-empty {
+  padding: 1.1rem 1.15rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.xray-empty-lead {
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+}
+.xray-empty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.xray-empty-list li {
+  position: relative;
+  padding-left: 1.75rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.xray-empty-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: var(--tint);
+  border: 1px solid var(--accent);
+}
+.xray-empty-list li::after {
+  content: "";
+  position: absolute;
+  left: 0.38rem;
+  top: 0.28rem;
+  width: 0.28rem;
+  height: 0.5rem;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.xray-empty-foot {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .xray-scan {
   display: grid;
   gap: 0.5rem;
@@ -180,6 +231,18 @@
 .scan-sample:hover {
   border-color: var(--accent);
   background: var(--tint);
+}
+
+.scan-view {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.scan-view:hover {
+  color: var(--accent-hover);
 }
 
 .finding-statutory {
