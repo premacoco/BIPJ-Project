@@ -1,39 +1,194 @@
-body[data-page="risk-xray"] .two-columns {
-  align-items: stretch;
+/* Full-width, two-view flow. The input screen fills the whole width; running the X-Ray
+   swaps it for the report, which also spans the full width. The two views never sit side
+   by side, so nothing is squished into a narrow column. */
+[data-page="risk-xray"] .workspace-content > * {
+  max-width: 100rem;
 }
-body[data-page="risk-xray"] .two-columns > .panel {
-  display: flex;
-  flex-direction: column;
+.xray-stage {
+  display: block;
 }
-.xray-footer-link {
-  margin-top: auto;
-  padding-top: 0.5rem;
+#main-content.xray-mode-input #xray-results {
+  display: none;
+}
+#main-content.xray-mode-report #xray-input,
+#xray-results:empty {
+  display: none;
+}
+.xray-input,
+#xray-results {
+  animation: xray-rise 240ms ease both;
+}
+@keyframes xray-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xray-input,
+  #xray-results {
+    animation: none;
+  }
+}
+/* Headings take focus when the view changes; the move itself is the signal, so no ring. */
+#xray-input-title:focus,
+#xray-report-title:focus {
+  outline: none;
 }
 
-.xray-presets {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.85rem;
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: 0.6rem;
+/* Edit answers goes back a step, so it sits above the title as a back link. */
+.xray-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: auto;
+  padding: 0.2rem 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
 }
-.xray-presets-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.xray-back-link:hover {
+  background: none;
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
-.xray-preset-buttons {
+.xray-back-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+#xray-results > .xray-back-link + .xray-report-head {
+  margin-top: 0.5rem;
+}
+
+/* Report header: title and provenance on the left, actions on the right. */
+.xray-report-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
 }
-.xray-preset-buttons button {
-  min-height: 2.3rem;
-  padding: 0.38rem 0.85rem;
+.xray-report-title {
+  flex: 1 1 24rem;
+}
+.xray-report-title > * + * {
+  margin-top: 0.25rem;
+}
+.xray-source {
+  max-width: 60rem;
   font-size: 0.9rem;
+  color: var(--ink);
+}
+.xray-doc-link {
+  font-weight: 650;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.xray-doc-link:hover {
+  color: var(--accent-hover);
+}
+/* The lines in the document behind each answer, with the words that matched highlighted. */
+.xray-evidence {
+  margin-top: 0.75rem;
+  max-width: 60rem;
+  font-size: 0.9rem;
+}
+.xray-evidence summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+  color: var(--accent);
+}
+.xray-evidence summary:hover {
+  color: var(--accent-hover);
+}
+.xray-evidence summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.xray-evidence ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0.9rem 1rem;
+  list-style: none;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.xray-evidence li {
+  display: grid;
+  gap: 0.15rem;
+}
+.xray-evidence-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+.xray-evidence q {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.xray-evidence mark {
+  padding: 0 0.15em;
+  border-radius: 3px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.xray-report-tools {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: end;
+  text-align: right;
+}
+.xray-report-head .report-actions {
+  margin: 0;
+}
+@media (max-width: 40rem) {
+  .xray-report-tools {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* Report body: the coverage-gap chart is the hero, findings fill the width beneath it.
+   min() keeps a column from ever being wider than a phone screen. */
+.finding-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+  align-items: start;
+}
+/* Four findings would split three and one, leaving a lone card. Two by two keeps it even. */
+@media (min-width: 48rem) {
+  .finding-grid[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.xray-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+/* The file input stays in the tab order so keyboard users can open the drop zone. */
+.scan-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.scan-drop:has(.scan-file-input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .xray-traits {
@@ -49,7 +204,54 @@ body[data-page="risk-xray"] .two-columns > .panel {
   font-weight: 650;
   font-size: 0.94rem;
 }
+#trait-list {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  align-items: stretch;
+}
+.xray-input .xray-field {
+  max-width: 24rem;
+}
+.xray-field-row {
+  display: grid;
+  gap: 1rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 24rem));
+}
+
+/* After the report: hand the gaps to Insurance options to build a bundle. */
+.xray-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.25rem;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.xray-next-copy {
+  flex: 1 1 26rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.xray-next-copy h3 {
+  margin: 0;
+}
+.xray-next-copy p {
+  margin: 0;
+  color: var(--ink);
+}
+.xray-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
 .trait {
+  height: 100%;
   padding: 0.8rem;
   background: var(--canvas);
   border: 1px solid var(--line);
@@ -88,11 +290,9 @@ body[data-page="risk-xray"] .two-columns > .panel {
   margin-top: 0.5rem;
 }
 .finding-meta {
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 .gap-exposure span {
   color: var(--muted);
@@ -117,57 +317,6 @@ body[data-page="risk-xray"] .two-columns > .panel {
   font-size: 0.9rem;
 }
 
-.xray-empty {
-  padding: 1.1rem 1.15rem;
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: 0.6rem;
-}
-.xray-empty-lead {
-  margin: 0 0 0.75rem;
-  color: var(--ink);
-}
-.xray-empty-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.6rem;
-}
-.xray-empty-list li {
-  position: relative;
-  padding-left: 1.75rem;
-  color: var(--muted);
-  line-height: 1.45;
-}
-.xray-empty-list li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.1rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 999px;
-  background: var(--tint);
-  border: 1px solid var(--accent);
-}
-.xray-empty-list li::after {
-  content: "";
-  position: absolute;
-  left: 0.38rem;
-  top: 0.28rem;
-  width: 0.28rem;
-  height: 0.5rem;
-  border: solid var(--accent);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.xray-empty-foot {
-  margin: 0.9rem 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
 .xray-scan {
   display: grid;
   gap: 0.5rem;
@@ -178,11 +327,9 @@ body[data-page="risk-xray"] .two-columns > .panel {
   border-radius: 0.6rem;
 }
 .xray-scan-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 0.94rem;
+  font-weight: 650;
+  color: var(--ink);
 }
 .xray-scan-hint {
   font-size: 0.85rem;
@@ -295,10 +442,6 @@ body[data-page="risk-xray"] .two-columns > .panel {
   color: var(--muted);
 }
 
-.score-note {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
 .finding-score {
   display: grid;
   gap: 0.45rem;
@@ -313,10 +456,8 @@ body[data-page="risk-xray"] .two-columns > .panel {
   justify-content: space-between;
 }
 .finding-score-label {
-  font-size: 0.76rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--muted);
 }
 .finding-score-value {
@@ -378,99 +519,15 @@ body[data-page="risk-xray"] .two-columns > .panel {
   font-size: 0.82rem;
   color: var(--muted);
 }
-.finding-basis a {
-  white-space: nowrap;
-}
-
-.findings-carousel {
-  display: grid;
-  gap: 0.65rem;
-}
-.carousel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.carousel-counter {
-  font-size: 0.88rem;
-  font-weight: 650;
-  color: var(--muted);
-}
-.carousel-counter strong {
-  color: var(--ink);
-}
-.carousel-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.carousel-btn {
-  min-height: 2.15rem;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.86rem;
-}
-.carousel-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.carousel-pill {
-  min-height: 2rem;
-  padding: 0.28rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 650;
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
-}
-.carousel-pill:hover {
-  border-color: var(--accent);
-  background: var(--tint);
-  color: var(--ink);
-}
-.carousel-pill[aria-selected="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-.carousel-slide:not([hidden]) {
-  animation: findingSlideIn 150ms ease;
-}
-@keyframes findingSlideIn {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.sources-drawer {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
-}
-.sources-drawer > summary {
-  color: var(--accent);
-  font-size: 0.9rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.sources-drawer-body {
-  margin-top: 0.75rem;
-  display: grid;
-  gap: 0.65rem;
-}
 .sources {
-  padding-top: 0.65rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--line);
 }
 .sources h3 {
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 650;
+  color: var(--ink);
   margin-bottom: 0.5rem;
 }
 .sources ul {
@@ -491,7 +548,6 @@ body[data-page="risk-xray"] .two-columns > .panel {
   margin-top: 0.6rem;
   font-size: 0.8rem;
   color: var(--muted);
-  font-style: italic;
 }
 
 .report-actions {
@@ -536,10 +592,8 @@ body[data-page="risk-xray"] .two-columns > .panel {
     border-bottom: 2px solid var(--accent);
   }
   .report-kicker {
-    font-size: 8.5pt;
+    font-size: 9.5pt;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     color: var(--accent);
     margin: 0;
   }
@@ -574,10 +628,8 @@ body[data-page="risk-xray"] .two-columns > .panel {
     border-radius: 0.4rem;
   }
   .report-headline-label {
-    font-size: 8.5pt;
+    font-size: 9.5pt;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: #5a6966;
   }
   .report-headline strong {
@@ -596,9 +648,7 @@ body[data-page="risk-xray"] .two-columns > .panel {
   }
   .report-table th {
     text-align: left;
-    font-size: 8.5pt;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 9pt;
     color: #5a6966;
     border-bottom: 1px solid #c9d6d2;
     padding: 0.3rem 0.5rem;
