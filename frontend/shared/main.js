@@ -1,5 +1,6 @@
 window.Shield = (() => {
   const smeWorkspace = window.ShieldSmeWorkspace ?? null;
+  const reviewMonitor = window.ShieldReview;
   const key = smeWorkspace ? `sme-shield-workspace-${smeWorkspace.id}` : 'sme-shield-demo-v1';
   const emptyProfile = { name: '', uen: '', industry: '', address: '', website: '' };
   const root = document.body.dataset.root ?? './';
@@ -76,8 +77,10 @@ window.Shield = (() => {
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     if (smeWorkspace) mergeIssuedPolicies(smeWorkspace.issuedPolicies ?? []);
     if (!Array.isArray(state.bundle)) state.bundle = [];
-    ShieldReview.init(state);
-    if (smeWorkspace?.accountEmail) ShieldReview.setPreferences(state, state.reviewMonitor.frequency, smeWorkspace.accountEmail);
+    reviewMonitor?.init(state);
+    if (reviewMonitor && smeWorkspace?.accountEmail) {
+      reviewMonitor.setPreferences(state, state.reviewMonitor.frequency, smeWorkspace.accountEmail);
+    }
   }
   refresh();
   const browserReset = document.getElementById('reset-demo');
@@ -107,7 +110,7 @@ window.Shield = (() => {
 
   function reset() {
     state = ShieldDemoData.create();
-    ShieldReview.init(state);
+    reviewMonitor?.init(state);
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     if (smeWorkspace) mergeIssuedPolicies(smeWorkspace.issuedPolicies ?? []);
     save();
@@ -414,7 +417,7 @@ window.Shield = (() => {
 
   const shellHooks = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
     claims: state.claims,
-    reviews: state.reviewMonitor.notifications,
+    reviews: state.reviewMonitor?.notifications ?? [],
     storageKey: key,
     date,
     escape,
@@ -436,22 +439,24 @@ window.Shield = (() => {
   });
   updateTicketNotifications = shellHooks?.updateTickets;
   updateBundleCart = shellHooks?.updateCart;
-  function checkReviewSchedule() {
-    if (ShieldReview.checkDue(state)) {
-      save();
-      document.dispatchEvent(new CustomEvent('shield-review-updated'));
+  if (reviewMonitor) {
+    function checkReviewSchedule() {
+      if (reviewMonitor.checkDue(state)) {
+        save();
+        document.dispatchEvent(new CustomEvent('shield-review-updated'));
+      }
     }
+    checkReviewSchedule();
+    save();
+    setInterval(checkReviewSchedule, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReviewSchedule(); });
+    window.addEventListener('storage', event => {
+      if (event.key !== key) return;
+      refresh();
+      updateTicketNotifications?.(state.claims, state.reviewMonitor.notifications);
+      updateBundleCart?.();
+    });
   }
-  checkReviewSchedule();
-  save();
-  setInterval(checkReviewSchedule, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReviewSchedule(); });
-  window.addEventListener('storage', event => {
-    if (event.key !== key) return;
-    refresh();
-    updateTicketNotifications?.(state.claims, state.reviewMonitor.notifications);
-    updateBundleCart?.();
-  });
   if (!storageAvailable) {
     document.querySelectorAll('[data-storage-notice]').forEach(notice => {
       notice.hidden = false;

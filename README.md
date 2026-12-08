@@ -23,9 +23,9 @@ node preview.mjs --demo
 ```
 
 1. Open `http://127.0.0.1:8080/login.html` and choose **Log in as SME** under **Sample accounts**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
-2. Use **Log in as Insurer** in the SME sidebar to open Harbour Assurance in a second tab. **Overview** shows new claims, documents received and policies renewing in the next 30 days. Both tabs use the same sample tickets.
-3. In the SME tab, open the ticket from **Claim actions**, choose `stockroom-door-repair.pdf` and click **Share document**. In the insurer tab, open the ticket, click **Resume review** and record a decision. Check the decision in the SME tab.
-4. Click **Reset demo** in the SME sidebar or on the login page to restore the scenario. Open both roles again after resetting.
+2. Open the ticket from **Claim actions**, choose `stockroom-door-repair.pdf` and click **Share document**.
+3. Choose **Log in as Insurer** in the SME sidebar to open Harbour Assurance in the same tab. Open the ticket, click **Resume review** and record a decision.
+4. Choose **Sample accounts** in the insurer sidebar, then **Log in as SME** to check the decision. To restore the scenario, click **Reset demo** in the SME sidebar or on the login page.
 
 Each browser session has its own sample data. The standard login and signup forms are available in demo mode. To test insurer invites in the same preview, add `--demo` to your usual insurer startup command.
 
