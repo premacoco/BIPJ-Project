@@ -24,13 +24,14 @@ function ticketFrom(value) {
         document && text(document.name, 255) && text(document.type, 200))) return null;
 
   const { id, number, insurer, date, business, category, incidentDate, description, policies, documents } = value;
+  const policyIds = Array.isArray(value.policyIds) ? value.policyIds.filter(id => text(id, 80)) : [];
   return {
-    id, number, insurer, date, business, category, incidentDate, description, policies,
+    id, number, insurer, date, business, category, incidentDate, description, policies, policyIds,
     documents: documents.map(({ name, type }) => ({ name, type }))
   };
 }
 
-export function createPreviewDelivery() {
+export function createPreviewDelivery(policiesForTicket = () => []) {
   const snapshots = new Map();
   const snapshotKey = (source, organisationId) => `${organisationId ?? 'sample'}:${source}`;
 
@@ -49,7 +50,10 @@ export function createPreviewDelivery() {
     if (tickets.length) snapshots.set(key, tickets.map(ticket => {
       const saved = previous.get(ticket.id);
       const review = saved && insurerKey(saved.insurer) === insurerKey(ticket.insurer) ? saved.review : defaultReview();
-      return { ...ticket, review };
+      const { policyIds, ...details } = ticket;
+      // Resolve issued policy IDs against the claimant and recipient before sharing the record.
+      const issuedPolicies = policiesForTicket(organisationId, ticket.insurer, policyIds);
+      return { ...details, issuedPolicies, review };
     }));
     else snapshots.delete(key);
     return updates(body.source, organisationId);

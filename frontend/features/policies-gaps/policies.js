@@ -46,6 +46,8 @@
       policy.optionId === option.id ||
       option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
     );
+    const clauses = policy.clauses ?? matchingOption?.clauses;
+    const exclusions = policy.exclusions ?? matchingOption?.exclusions;
 
     policyDetails.innerHTML = `
       <article class="managed-record" aria-label="Policy details for ${escape(policy.name)}">
@@ -54,6 +56,7 @@
           <button type="button" class="secondary" data-close-details>Close details</button>
         </div>
         <ul class="plain-list">
+          ${policy.number ? `<li class="section-row"><span>Policy number</span><strong>${escape(policy.number)}</strong></li>` : ''}
           <li class="section-row"><span>Insurer</span><strong>${escape(policy.insurer)}</strong></li>
           <li class="section-row"><span>Category</span><strong>${escape(policy.category)}</strong></li>
           <li class="section-row"><span>Coverage limit</span><strong>${money(policy.limit)}</strong></li>
@@ -61,12 +64,12 @@
           <li class="section-row"><span>Record source</span><strong>${escape(policy.source)}</strong></li>
           <li class="section-row"><span>Linked coverage gaps</span><strong>${linkedGaps.length ? linkedGaps.map(gap => escape(gap.title)).join(', ') : 'None'}</strong></li>
         </ul>
-        ${matchingOption?.clauses?.length ? `
+        ${clauses?.length ? `
           <details open>
             <summary>Policy clauses</summary>
-            <ul class="plain-list">${matchingOption.clauses.map(clause => `<li>${escape(clause)}</li>`).join('')}</ul>
+            <ul class="plain-list">${clauses.map(clause => `<li>${escape(clause)}</li>`).join('')}</ul>
           </details>` : ''}
-        ${matchingOption?.exclusions ? `<p><strong>Example exclusions:</strong> ${escape(matchingOption.exclusions)}</p>` : ''}
+        ${exclusions ? `<p><strong>Example exclusions:</strong> ${escape(exclusions)}</p>` : ''}
       </article>`;
   }
 
@@ -131,7 +134,7 @@
     }
   }
 
-  policyList.addEventListener('click', event => {
+  policyList.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (!button) return;
 
@@ -149,7 +152,19 @@
     if (!window.confirm(`Cancel the policy “${policy.name}”? Your coverage gaps will be updated.`)) return;
     const beforeTotal = Shield.totalUncovered();
     const wasPurchased = Shield.isPurchasedPolicy(policy);
-    Shield.state.policies = Shield.state.policies.filter(record => record.id !== policy.id);
+    if (policy.number && Shield.smeWorkspace) {
+      button.disabled = true;
+      try {
+        await Shield.updateIssuedPolicies('PATCH', { id: policy.id });
+      } catch (error) {
+        notify('policy-feedback', error.message);
+        return;
+      } finally {
+        button.disabled = false;
+      }
+    } else {
+      Shield.state.policies = Shield.state.policies.filter(record => record.id !== policy.id);
+    }
     reopenLinkedGaps(policy.id, policy.category, `Policy cancelled, verification reopened (${policy.name})`);
 
     if (!wasPurchased) {

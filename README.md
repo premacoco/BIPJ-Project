@@ -77,6 +77,10 @@ The terminal stands in for email delivery during the walkthrough. A transactiona
 
 ### Insurer claims walkthrough
 
+The insurer sidebar also has **Policies**. **Catalogue** shows that insurer's cover in the same sample plans used by SME Insurance Options. **Issued policies** shows policy numbers, businesses, cover dates and the applicable plan terms after a signed-in SME completes sample checkout on the same preview. Use **Refresh** if the page was already open. A claim tied to an issued policy includes a link to that policy in the insurer's ticket details.
+
+In **Catalogue**, click **Sync catalogue** to review a sample new product and a changed limit. **Apply sample changes** updates the current catalogue page for the walkthrough. Reload the page to return to the original catalogue.
+
 Use the same preview address and port for both tabs. For example, open the SME workspace and the insurer inbox on `http://127.0.0.1:8081`. Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Log in as an insurer with inbox access, then open the new ticket using its number or the bell. Click **Start review** and request a document such as a repair quotation.
 
 In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, open the ticket, click **Resume review**, then approve or decline the claim and record a reason. The SME sees the decision and its reason on the same ticket. The preview shares document names and types. If the server is missing a ticket still saved in the SME's browser, Claims Centre resends it. Review history is held in Node memory, and two preview processes do not share ticket data.

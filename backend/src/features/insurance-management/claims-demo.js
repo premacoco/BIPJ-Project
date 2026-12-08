@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createInsurerAccess } from '../insurer-claims/insurer-access.js';
+import { createIssuedPolicies } from '../insurer-claims/issued-policies.js';
 import { createPreviewDelivery } from '../insurer-claims/preview-delivery.js';
 import { createAssessments } from '../risk-assessment/assessments.js';
 import { createSmeOrganisations } from './sme-organisations.js';
 
 export function createClaimsDemo() {
+  const issuedPolicies = createIssuedPolicies();
   const sample = {
-    delivery: createPreviewDelivery(),
+    delivery: createPreviewDelivery(issuedPolicies.forTicket),
+    issuedPolicies,
     insurerAccess: createInsurerAccess(),
     smeOrganisations: createSmeOrganisations(() => undefined),
     assessments: createAssessments(),
@@ -34,17 +37,23 @@ export function createClaimsDemo() {
   sample.accounts = { sme, insurer };
 
   const date = new Date().toISOString().slice(0, 10);
+  const renewal = new Date(Date.now() + 24 * 86400000).toISOString().slice(0, 10);
+  const property = issuedPolicies.add(sme.smeOrganisationId, profile.name, {
+    id: 'policy-1', name: 'Commercial property', insurer: insurer.organisation, category: 'Assets',
+    limit: 150000, startsOn: date, renewal, source: 'Sample record', clauses: [], exclusions: ''
+  });
   const photo = { name: 'stockroom-damage.jpg', type: 'Photographs of damage' };
   const quotation = { name: 'stockroom-door-repair.pdf', type: 'Repair or replacement quotations' };
   const ticket = {
-    number: 'TKT-001-01', insurer: insurer.organisation, date, policies: ['Commercial property'], documents: [photo]
+    number: 'TKT-001-01', insurer: insurer.organisation, date, policies: [property.name],
+    policyIds: [property.id], documents: [photo]
   };
   const claim = {
     id: randomUUID(), number: 1, category: 'Assets', incidentDate: date,
     description: 'A storm damaged the stockroom door at Meridian Goods. The door frame needs repair.',
     status: 'Submitted', documents: [photo, quotation], tickets: [ticket],
     packs: [{
-      policy: ticket.policies[0], insurer: ticket.insurer,
+      policy: property.name, policyId: property.id, insurer: ticket.insurer,
       items: [photo.type, 'Asset inventory or proof of ownership', quotation.type].map(label => ({ label, done: true }))
     }],
     history: [{ date, status: 'Draft created' }, { date, status: 'Submission tickets created' }]

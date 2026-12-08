@@ -2,6 +2,7 @@
   const { escape, date, notify } = Shield;
   const { load, refreshDelivered, markRead, updateReview, url } = InsurerTickets;
   const inboxPath = ShieldShell.accountPath('/account/insurer');
+  const policiesPath = ShieldShell.accountPath('/account/insurer/policies');
   const ticketId = new URLSearchParams(window.location.search).get('ticket');
   const inbox = document.getElementById('insurer-inbox');
   const filter = document.getElementById('insurer-filter');
@@ -84,6 +85,8 @@
     }
     const { status, activity, requests, decisionReason } = ticket.review;
     const actions = reviewActions(status);
+    const linkedPolicies = ticket.issuedPolicies ?? [];
+    const linkedNames = new Set(linkedPolicies.map(policy => policy.name));
     document.title = `${ticket.number} | Claims inbox | SME Shield AI`;
     detail.innerHTML = `
       <a href="${inboxPath}">Back to claims inbox</a>
@@ -101,7 +104,13 @@
             </dl>
             <p>${escape(ticket.description)}</p>
             <h3>Relevant policies</h3>
-            <ul class="plain-list">${ticket.policies.map(policy => `<li>${escape(policy)}</li>`).join('')}</ul>
+            <ul class="plain-list">
+              ${linkedPolicies.map(policy => `<li>
+                <a href="${policiesPath}?view=issued&amp;policy=${encodeURIComponent(policy.id)}">${escape(policy.number)} · ${escape(policy.name)}</a>
+                <p>${Shield.money(policy.limit)} limit · ${date(policy.startsOn)} to ${date(policy.renewal)}</p>
+              </li>`).join('')}
+              ${ticket.policies.filter(policy => !linkedNames.has(policy)).map(policy => `<li>${escape(policy)}</li>`).join('')}
+            </ul>
           </section>
           <section class="panel">
             <h2>Shared documents</h2>

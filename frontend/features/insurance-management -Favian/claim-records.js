@@ -44,9 +44,10 @@ window.ClaimRecords = (() => {
       const insurer = pack.insurer.trim();
       if (!insurer) continue;
       const key = ShieldDemoData.insurerKey(insurer);
-      if (!byInsurer.has(key)) byInsurer.set(key, { insurer, policies: [] });
-      const { policies } = byInsurer.get(key);
+      if (!byInsurer.has(key)) byInsurer.set(key, { insurer, policies: [], policyIds: [] });
+      const { policies, policyIds } = byInsurer.get(key);
       if (!policies.includes(pack.policy)) policies.push(pack.policy);
+      if (pack.policyId && !policyIds.includes(pack.policyId)) policyIds.push(pack.policyId);
     }
     return [...byInsurer.values()];
   }

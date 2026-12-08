@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Policies | SME Shield AI</title>
+  <link rel="stylesheet" href="/shared/styles.css">
+  <link rel="stylesheet" href="/features/insurer-claims%20-Favian/policies.css">
+  <script src="/shared/auth.js" defer></script>
+  <script src="/shared/demo-data.js" defer></script>
+  <script src="/shared/app-shell.js" defer></script>
+  <script src="/shared/main.js" defer></script>
+  <script src="/features/insurer-claims%20-Favian/policies.js" defer></script>
+</head>
+<body class="workspace">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-insurer-policy-shell>
+    <aside class="sidebar" id="workspace-nav" aria-label="Insurer workspace navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <nav aria-label="Insurer workspace">
+        <a href="{{accountPrefix}}/account/insurer">Claims inbox</a>
+        <a href="{{accountPrefix}}/account/insurer/policies" aria-current="page">Policies</a>
+      </nav>
+      <div class="sidebar-session">
+        <a class="sidebar-profile-link" href="/login.html#sample-accounts" {{sampleHidden}}>Sample accounts</a>
+        <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile">Account<span>{{displayName}}</span></a>
+        <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
+          <button type="submit" class="secondary">Log out</button>
+        </form>
+      </div>
+    </aside>
+    <header class="topbar">
+      <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
+      <span class="topbar-title">Policies</span>
+      <span class="organisation">{{organisation}}</span>
+    </header>
+  </div>
+  <main id="main-content" tabindex="-1" class="workspace-content insurer-policies">
+    <header class="page-header">
+      <h1>Policies</h1>
+      <p>See what {{organisation}} offers and the cover it has issued to SMEs.</p>
+    </header>
+    <nav class="policy-views" aria-label="Policy views">
+      <a href="?view=issued" id="show-issued">Issued policies</a>
+      <a href="?view=catalogue" id="show-catalogue">Catalogue</a>
+    </nav>
+    <section class="panel stack" aria-labelledby="policy-list-heading">
+      <div class="section-row">
+        <h2 id="policy-list-heading"></h2>
+        <div class="actions">
+          <button type="button" class="secondary" id="refresh-policies">Refresh</button>
+          <button type="button" id="sync-catalogue" aria-controls="catalogue-sync-preview" aria-expanded="false" hidden disabled>Sync catalogue</button>
+        </div>
+      </div>
+      <p class="feedback" id="account-feedback" role="status"></p>
+      <p class="feedback" id="policy-list-feedback" role="status">Loading policies…</p>
+      <section class="catalogue-sync-preview stack" id="catalogue-sync-preview" aria-labelledby="catalogue-sync-heading" hidden>
+        <h3 id="catalogue-sync-heading" tabindex="-1">Review sample changes</h3>
+        <p>This example shows what a catalogue sync could bring in. Applying changes updates this page for the walkthrough.</p>
+        <ul class="plain-list" id="catalogue-sync-changes"></ul>
+        <div class="actions">
+          <button type="button" id="apply-catalogue-changes">Apply sample changes</button>
+          <button type="button" id="cancel-catalogue-sync" class="secondary">Cancel</button>
+        </div>
+      </section>
+      <p class="feedback" id="catalogue-sync-feedback" role="status"></p>
+      <div class="stack" id="insurer-policy-list"></div>
+    </section>
+  </main>
+</body>
+</html>

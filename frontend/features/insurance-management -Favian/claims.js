@@ -77,7 +77,7 @@
     const { claims, profile } = Shield.state;
     return claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
       number: ticket.number, insurer: ticket.insurer, date: ticket.date,
-      policies: ticket.policies, documents: ticket.documents,
+      policies: ticket.policies, policyIds: ticket.policyIds, documents: ticket.documents,
       id: ticketId(claim, ticket.number), business: profile.name,
       category: claim.category, incidentDate: claim.incidentDate, description: claim.description
     })));
@@ -426,7 +426,7 @@
     refresh();
     const { state } = Shield;
     const packs = state.policies.filter(policy => policy.category === incident.category).map(policy => ({
-      policy: policy.name, insurer: policy.insurer,
+      policy: policy.name, insurer: policy.insurer, policyId: policy.number ? policy.id : undefined,
       items: checklists[incident.category].map(label => ({ label, done: false }))
     }));
     const claim = {

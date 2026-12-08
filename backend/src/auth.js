@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { createClaimsDemo } from './features/insurance-management/claims-demo.js';
+import { catalogueFor, createIssuedPolicies } from './features/insurer-claims/issued-policies.js';
 import { createPreviewDelivery } from './features/insurer-claims/preview-delivery.js';
 import { createSmeOrganisations } from './features/insurance-management/sme-organisations.js';
 import { createInsurerAccess } from './features/insurer-claims/insurer-access.js';
@@ -13,6 +14,7 @@ const sessionCookie = 'shield_session';
 const sessionSeconds = 8 * 60 * 60;
 const smeDashboard = '/features/insurance-management%20-Favian/dashboard.html';
 const insurerView = new URL('./views/insurer/claims.html', import.meta.url);
+const insurerPoliciesView = new URL('./views/insurer/policies.html', import.meta.url);
 const profileView = new URL('./views/profile.html', import.meta.url);
 const emailPattern = /^[^\s@\x00-\x1f\x7f]+@[^\s@\x00-\x1f\x7f]+\.[^\s@\x00-\x1f\x7f]+$/;
 
@@ -74,8 +76,10 @@ async function readBody(request, limit = 4096) {
 export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) {
   const accounts = new Map();
   const sessions = new Map();
+  const issuedPolicies = createIssuedPolicies();
   const regular = {
-    delivery: createPreviewDelivery(),
+    delivery: createPreviewDelivery(issuedPolicies.forTicket),
+    issuedPolicies,
     smeOrganisations: createSmeOrganisations(email => accounts.get(email)),
     insurerAccess: createInsurerAccess(),
     assessments: createAssessments()
@@ -244,8 +248,44 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     }
     const account = accountFor(request, accountId);
     const sample = account?.sample;
-    const { delivery, smeOrganisations, insurerAccess, assessments } = sample ?? regular;
+    const { delivery, smeOrganisations, insurerAccess, assessments, issuedPolicies } = sample ?? regular;
     const prefix = accountId ? `/account/as/${accountId}` : '';
+    if (path === '/api/auth/insurer-policies') {
+      if (request.method !== 'GET') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+      } else if (!account) {
+        respond(response, 401, { error: 'Log in to view insurer policies.' });
+      } else if (insurerAccess.context(account)?.status !== 'approved') {
+        respond(response, 403, { error: 'Your account needs approved insurer access.' });
+      } else {
+        respond(response, 200, {
+          catalogue: catalogueFor(account.organisation), issued: issuedPolicies.forInsurer(account.organisation)
+        });
+      }
+      return;
+    }
+
+    if (path === '/api/auth/issued-policies') {
+      if (!['POST', 'PATCH'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST, PATCH' });
+      } else if (!account) {
+        respond(response, 401, { error: 'Log in to manage your issued policies.' });
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open your policies from this preview.' });
+      } else {
+        const body = await readBody(request);
+        const workspace = smeOrganisations.context(accountFor(request, accountId));
+        if (!workspace?.businessProfile) {
+          respond(response, 403, { error: 'Set up or join an SME to manage issued policies.' });
+          return;
+        }
+        const { status, ...result } = request.method === 'POST'
+          ? issuedPolicies.checkout(workspace.id, workspace.businessProfile.name, body?.optionIds)
+          : issuedPolicies.cancel(workspace.id, body?.id);
+        respond(response, status, result);
+      }
+      return;
+    }
     if (path === '/api/insurer/claim-tickets') {
       if (!['GET', 'PATCH'].includes(request.method)) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, PATCH' });
@@ -294,7 +334,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       return;
     }
 
-    if (['/account/sme', '/account/insurer', '/account/profile'].includes(path)) {
+    if (['/account/sme', '/account/insurer', '/account/insurer/policies', '/account/profile'].includes(path)) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
         return;
@@ -308,7 +348,8 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         response.writeHead(303, { Location: `/account/as/${account.id}${path}${query}`, 'Cache-Control': 'no-store' }).end();
         return;
       }
-      if (path !== '/account/profile' && path !== `/account/${account.role}`) {
+      const isInsurerPage = path === '/account/insurer/policies';
+      if (path !== '/account/profile' && path !== `/account/${account.role}` && !(isInsurerPage && account.role === 'insurer')) {
         respond(response, 403, { error: 'This workspace is restricted to the other account type.' });
         return;
       }
@@ -336,7 +377,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
           response.writeHead(303, { Location: `${prefix}/account/profile#insurer-access`, 'Cache-Control': 'no-store' }).end();
           return;
         }
-        await serveView(request, response, insurerView, {
+        await serveView(request, response, isInsurerPage ? insurerPoliciesView : insurerView, {
           accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName,
           sampleHidden: sample ? '' : 'hidden'
         });
@@ -352,6 +393,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       const context = accountId ? smeOrganisations.context(account) : null;
       if (context?.businessProfile) {
         context.assessment = assessments.summary(context.id, context.businessProfile.industry);
+        context.issuedPolicies = issuedPolicies.forSme(context.id);
         if (sample) {
           const claim = structuredClone(sample.claim);
           const updates = delivery.updates(sample.source, context.id);

@@ -71,7 +71,7 @@
           </label>
           <label class="checkbox">
             <input type="checkbox" name="confirm" required>
-            I understand this checkout records sample policy selections and payment details in this browser.
+            I understand this checkout uses fictional payment information.
           </label>
           <p class="feedback" id="payment-feedback" role="status"></p>
           <div class="actions">
@@ -109,7 +109,7 @@
   }
   autofillFromSession();
 
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     const { method, cardNumber, organisation, billingAddress, email, confirm } = Shield.formValues(form);
     const cardLength = cardNumber.replace(/\s+/g, '').length;
@@ -122,22 +122,31 @@
       return;
     }
 
+    Shield.refresh();
     const beforeUncovered = new Map(
       Shield.state.gaps.map(gap => [gap.id, Shield.gapExposure(gap).uncovered])
     );
-    const renewalDate = ShieldDemoData.dateFromToday(365);
-    for (const option of selected) {
-      for (const [risk, cover, limit, insurer] of option.covers) {
-        Shield.state.policies.push({
-          id: Shield.uid(),
-          optionId: option.id,
-          name: `${option.name} — ${cover}`,
-          insurer,
-          category: risk,
-          limit,
-          renewal: renewalDate,
-          source: 'Sample bundle checkout'
-        });
+    if (workspace) {
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      Shield.notify('payment-feedback', 'Recording your policy selections…');
+      try {
+        await Shield.updateIssuedPolicies('POST', { optionIds: selected.map(option => option.id) });
+      } catch (error) {
+        Shield.notify('payment-feedback', error.message);
+        return;
+      } finally {
+        submit.disabled = false;
+      }
+    } else {
+      const renewalDate = ShieldDemoData.dateFromToday(365);
+      for (const option of selected) {
+        for (const [risk, cover, limit, insurer] of option.covers) {
+          Shield.state.policies.push({
+            id: Shield.uid(), optionId: option.id, name: `${option.name} — ${cover}`,
+            insurer, category: risk, limit, renewal: renewalDate, source: 'Sample bundle checkout'
+          });
+        }
       }
     }
 
@@ -170,6 +179,7 @@
         <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
         <p><strong>Billing address:</strong> ${escape(billingAddress)}</p>
         <p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>
+        ${workspace ? '<p>Each insurer can see the cover it issued in its policy records.</p>' : ''}
         <div class="actions">
           <a class="button" href="../policies-gaps/policies.html">Review policies &amp; gaps</a>
           <a class="button secondary" href="./index.html">Back to insurance options</a>

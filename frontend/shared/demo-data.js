@@ -1,4 +1,4 @@
-window.ShieldDemoData = (() => {
+const shieldDemoData = (() => {
   const dateFromToday = (offset = 0) => {
     const date = new Date();
     date.setDate(date.getDate() + offset);
@@ -226,3 +226,6 @@ window.ShieldDemoData = (() => {
 
   return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels, insurerKey };
 })();
+
+if (typeof window !== 'undefined') window.ShieldDemoData = shieldDemoData;
+if (typeof module !== 'undefined') module.exports = shieldDemoData;

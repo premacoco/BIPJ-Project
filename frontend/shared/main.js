@@ -17,6 +17,28 @@ window.Shield = (() => {
     return records;
   }
 
+  function mergeIssuedPolicies(policies) {
+    smeWorkspace.issuedPolicies = policies;
+    const records = new Map(state.policies.map(policy => [policy.id, policy]));
+    const cancelledIds = new Set(state.cancelledIssuedPolicyIds ?? []);
+    for (const policy of policies) {
+      if (policy.cancelledOn) cancelledIds.add(policy.id);
+      if (cancelledIds.has(policy.id)) records.delete(policy.id);
+      else records.set(policy.id, policy);
+    }
+    state.cancelledIssuedPolicyIds = [...cancelledIds];
+    state.policies = [...records.values()];
+  }
+
+  async function updateIssuedPolicies(method, body) {
+    const response = await fetch(ShieldShell.accountPath('/api/auth/issued-policies'), {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'Your issued policies could not be updated.');
+    mergeIssuedPolicies(result.policies);
+  }
+
   function refresh() {
     try {
       const saved = localStorage.getItem(key);
@@ -26,6 +48,7 @@ window.Shield = (() => {
       storageAvailable = false;
     }
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
+    if (smeWorkspace?.issuedPolicies) mergeIssuedPolicies(smeWorkspace.issuedPolicies);
     if (!Array.isArray(state.bundle)) state.bundle = [];
   }
   refresh();
@@ -56,6 +79,7 @@ window.Shield = (() => {
   function reset() {
     state = ShieldDemoData.create();
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
+    if (smeWorkspace?.issuedPolicies) mergeIssuedPolicies(smeWorkspace.issuedPolicies);
     save();
   }
 
@@ -368,7 +392,7 @@ window.Shield = (() => {
   return {
     storageKey: key, refresh, smeWorkspace,
     get state() { return state; },
-    root, save, reset, escape, money, date, uid, notify, formValues, renewals,
+    root, save, reset, escape, money, date, uid, notify, formValues, renewals, updateIssuedPolicies,
     gapExposure, totalUncovered, gapBreakdown, renderGapChart,
     summarizeBundle, renderBundleSummary, isOptionPurchased, isPurchasedPolicy
   };
