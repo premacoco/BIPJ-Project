@@ -71,7 +71,10 @@ test('shared-state startup persists a due reminder and supplies it to the existi
     addEventListener() {}, setInterval() {},
     ShieldShell: { render: (_root, _page, _name, options) => {
       bellRecords = options.reviews;
-      return (_claims, reviews) => { bellRecords = reviews; };
+      return {
+        updateTickets: (_claims, reviews) => { bellRecords = reviews; },
+        updateCart: () => {}
+      };
     } }
   };
   context.window = context;
@@ -85,4 +88,14 @@ test('shared-state startup persists a due reminder and supplies it to the existi
   assert.equal(JSON.parse(saved.get('sme-shield-demo-v1')).reviewMonitor.notifications.length, 1);
   context.Shield.refresh();
   assert.equal(context.Shield.state.reviewMonitor.notifications.length, 1);
+  const updated = { ...context.Shield.state.reviewMonitor.business, equipment: 200000 };
+  context.ShieldReview.confirm(context.Shield.state, updated, 'Manual check-in');
+  assert.equal(context.Shield.save(), true);
+  assert.ok(context.Shield.state.reviewMonitor.assessment.gaps.length > 0);
+  assert.equal(context.Shield.state.changes.at(-1).updated, 200000);
+  assert.ok(bellRecords.some(notification => notification.type === 'gap'));
+  context.Shield.refresh();
+  assert.equal(context.Shield.state.reviewMonitor.business.equipment, 200000);
+  assert.ok(context.Shield.state.reviewMonitor.assessment);
+  assert.equal(context.Shield.state.changes.at(-1).updated, 200000);
 });
