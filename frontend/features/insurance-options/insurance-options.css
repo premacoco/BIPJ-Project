@@ -1,4 +1,8 @@
 .option { display: flex; flex-direction: column; }
+.option-image {
+  width: 100%; aspect-ratio: 16 / 7; object-fit: cover; display: block;
+  border-radius: 0.55rem; border: 1px solid var(--line);
+}
 .option-recommended { border-top: 3px solid var(--accent); }
 .option-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; flex-wrap: wrap; }
 .option-gap-fit {

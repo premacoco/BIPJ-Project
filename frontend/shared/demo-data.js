@@ -7,20 +7,22 @@ window.ShieldDemoData = (() => {
     return `${date.getFullYear()}-${month}-${day}`;
   };
 
-  const categories = ['Cyber', 'Supply chain', 'Assets'];
+  const categories = ['Cyber', 'Supply chain', 'Assets', 'Liability'];
 
   const gapEstimates = {
     'cyber-recovery': 50000,
     'cargo-delay': 35000,
     'equipment-breakdown': 120000,
     'supplier-interruption': 75000,
-    'vendor-outage': 80000
+    'vendor-outage': 80000,
+    'wica-cover': 60000
   };
 
   const insuranceOptions = [
     {
       id: 'digital-operations',
       name: 'Digital operations',
+      image: 'assets/options/digital-operations.svg',
       providers: 'Summit Digital',
       premium: 680,
       targetGaps: ['cyber-recovery'],
@@ -35,6 +37,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'freight-delay-plus',
       name: 'Freight & delivery delay cover',
+      image: 'assets/options/freight-delay-plus.svg',
       providers: 'Strait Mutual',
       premium: 760,
       targetGaps: ['cargo-delay'],
@@ -52,6 +55,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'cloud-vendor-shield',
       name: 'Cloud & vendor outage cover',
+      image: 'assets/options/cloud-vendor-shield.svg',
       providers: 'Summit Digital',
       premium: 940,
       targetGaps: ['vendor-outage', 'cyber-recovery'],
@@ -69,6 +73,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'stock-shipments',
       name: 'Stock and shipments',
+      image: 'assets/options/stock-shipments.svg',
       providers: 'Harbour Assurance and Strait Mutual',
       premium: 1050,
       targetGaps: [],
@@ -86,6 +91,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'retail-omni-guard',
       name: 'Omnichannel retail protection',
+      image: 'assets/options/retail-omni-guard.svg',
       providers: 'Summit Digital and Strait Mutual',
       premium: 1520,
       targetGaps: ['cyber-recovery', 'cargo-delay'],
@@ -103,6 +109,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'supplier-resilience',
       name: 'Supplier & logistics resilience',
+      image: 'assets/options/supplier-resilience.svg',
       providers: 'Harbour Assurance and Strait Mutual',
       premium: 1240,
       targetGaps: ['supplier-interruption', 'cargo-delay'],
@@ -120,6 +127,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'machinery-breakdown',
       name: 'Machinery & plant breakdown',
+      image: 'assets/options/machinery-breakdown.svg',
       providers: 'Harbour Assurance',
       premium: 1320,
       targetGaps: ['equipment-breakdown'],
@@ -137,6 +145,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'continuity-bundle',
       name: 'Continuity bundle',
+      image: 'assets/options/continuity-bundle.svg',
       providers: 'Summit Digital and Harbour Assurance',
       premium: 1680,
       targetGaps: ['cyber-recovery', 'supplier-interruption'],
@@ -155,6 +164,7 @@ window.ShieldDemoData = (() => {
     {
       id: 'industrial-complete',
       name: 'Industrial operations complete',
+      image: 'assets/options/industrial-complete.svg',
       providers: 'Harbour Assurance, Strait Mutual and Summit Digital',
       premium: 2680,
       targetGaps: ['equipment-breakdown', 'supplier-interruption', 'cyber-recovery'],
@@ -169,6 +179,60 @@ window.ShieldDemoData = (() => {
         'Single coordinated claims deductible of S$1,500 when one event triggers multiple sections.'
       ],
       exclusions: 'Intentional deferral of statutory safety inspections and unlisted overseas plants.'
+    },
+    {
+      id: 'wica-workforce-shield',
+      name: 'Workforce WICA & employer liability',
+      image: 'assets/options/wica-workforce-shield.svg',
+      providers: 'Harbour Assurance',
+      premium: 620,
+      targetGaps: ['wica-cover'],
+      covers: [
+        ['Liability', 'Work injury compensation (WICA statutory cover)', 100000, 'Harbour Assurance'],
+        ['Liability', 'Employer common-law liability extension', 50000, 'Harbour Assurance']
+      ],
+      clauses: [
+        'Covers statutory medical expenses, temporary incapacity wages and lump-sum compensation under Singapore MOM WICA limits.',
+        'Automatically extends to newly hired full-time, part-time and contract employees within declared payroll.',
+        'Includes legal defence costs for workplace injury claims.'
+      ],
+      exclusions: 'Self-inflicted injury, deliberate misconduct and injuries outside work scope.'
+    },
+    {
+      id: 'public-product-liability',
+      name: 'Public & product liability cover',
+      image: 'assets/options/public-product-liability.svg',
+      providers: 'Strait Mutual',
+      premium: 880,
+      targetGaps: [],
+      covers: [
+        ['Liability', 'Third-party bodily injury & property damage', 250000, 'Strait Mutual'],
+        ['Liability', 'Defective product & premises liability', 100000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Indemnifies legal liability for accidental third-party injury or property damage on business premises.',
+        'Covers defence costs and settlements arising from defective goods sold or supplied in Singapore.',
+        'Applies a S$1,000 excess per third-party property damage claim.'
+      ],
+      exclusions: 'Fines, punitive damages, professional advice errors and contractual penalties.'
+    },
+    {
+      id: 'sme-liability-bundle',
+      name: 'SME Liability & WICA comprehensive',
+      image: 'assets/options/sme-liability-bundle.svg',
+      providers: 'Harbour Assurance and Strait Mutual',
+      premium: 1280,
+      targetGaps: ['wica-cover'],
+      covers: [
+        ['Liability', 'WICA statutory work injury & medical cover', 150000, 'Harbour Assurance'],
+        ['Liability', 'Public & professional indemnity protection', 200000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Combines mandatory MOM WICA employee injury protection with broad public and professional liability.',
+        'Includes crisis PR support and legal representation for regulatory inquiries.',
+        'Waives payroll adjustment surcharges up to 15% mid-term workforce growth.'
+      ],
+      exclusions: 'Intentional statutory non-compliance and cyber-only data breaches.'
     }
   ];
 
