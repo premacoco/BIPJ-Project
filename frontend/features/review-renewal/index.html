@@ -14,6 +14,7 @@
   <script src="../../shared/main.js" defer></script>
   <script src="../risk-xray/pdf-reader.js" defer></script>
   <script src="./reassessment-ai.js" defer></script>
+  <script src="./accounting-sync.js" defer></script>
   <script src="./review-renewal.js" defer></script>
 </head>
 <body class="workspace review-page" data-page="reviews" data-root="../../">
@@ -33,10 +34,11 @@
     <section class="panel" id="outstanding-alerts" aria-labelledby="alerts-title"><div class="section-row"><h2 id="alerts-title"><svg class="review-icon review-heading-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#bell"></use></svg>Outstanding alerts &amp; actions</h2><a href="#notification-history">Notification history</a></div><p class="review-note">Coverage shortfalls and scheduled check-ins that need your attention.</p><div id="active-notifications" class="stack"></div></section>
     <section class="panel" id="business-tracker" aria-labelledby="tracker-title">
       <h2 id="tracker-title"><svg class="review-icon review-heading-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#business"></use></svg>Business Change Tracker</h2>
-      <p>Choose either update method whenever your business changes. Scheduled check-ins use these same two options.</p>
-      <div class="two-columns update-options">
+      <p>Choose an update method whenever your business changes, or connect sample accounting data to track financial changes automatically.</p>
+      <div class="update-options">
         <article><svg class="review-icon review-option-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#business"></use></svg><p class="review-note">Option 1 · Manual check-in</p><h3>Report Business Changes</h3><p>Update people, assets, locations and operations, or confirm that nothing has changed.</p><button type="button" data-method="manual" aria-controls="manual-panel" aria-expanded="false"><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#business"></use></svg>Report Business Changes</button></article>
         <article><svg class="review-icon review-option-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#document"></use></svg><p class="review-note">Option 2 · Financial document</p><h3>Update Financial Data</h3><p>Use a financial PDF to prepare a simulated update, then review and correct the figures.</p><button type="button" class="secondary" data-method="upload" aria-controls="upload-panel" aria-expanded="false"><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#upload"></use></svg>Update Financial Data</button></article>
+        <article><svg class="review-icon review-option-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#refresh"></use></svg><p class="review-note">Option 3 &#183; Accounting software</p><h3>Connect Accounting Software</h3><p>Link a sample Xero organisation and automatically detect financial changes for review.</p><p id="accounting-tracker-status" class="review-note" role="status">No accounting software connected</p><button type="button" class="secondary" data-method="accounting" aria-controls="accounting-panel" aria-expanded="false"><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#refresh"></use></svg>Connect accounting software</button></article>
       </div>
       <section id="manual-panel" class="stack" hidden aria-labelledby="manual-title">
         <h3 id="manual-title" tabindex="-1">Business check-in</h3>
@@ -59,6 +61,21 @@
           <div class="form-grid" id="financial-fields"></div>
           <button>Review detected changes</button>
         </form>
+      </section>
+      <section id="accounting-panel" class="stack" hidden aria-labelledby="accounting-title">
+        <div class="section-row"><h3 id="accounting-title" tabindex="-1">Accounting software connection</h3><span class="badge neutral">Sample sync only</span></div>
+        <p>Try automatic tracking with a fictional Xero organisation. This demo does not sign in to Xero or access real accounting records.</p>
+        <div class="accounting-connection section-row"><div class="accounting-provider"><span class="accounting-provider-mark" aria-hidden="true">X</span><div><strong>Xero</strong><p id="accounting-status" role="status">Not connected</p></div></div><div class="actions"><button type="button" id="connect-accounting">Connect sample Xero</button><button type="button" class="secondary" id="disconnect-accounting" hidden>Disconnect</button></div></div>
+        <div id="accounting-controls" class="stack" hidden>
+          <p class="review-note">Sample annual revenue, equipment replacement value and inventory value are imported in SGD. Headcount, locations and operations still use your manual declarations. Real accounting book values would need a valuation review before use as insurance exposure.</p>
+          <label>Sample accounting data<select id="accounting-scenario"><option value="growth">Business growth: higher revenue and assets</option><option value="stable">Original connected figures</option></select></label>
+          <label class="checkbox"><input type="checkbox" id="accounting-auto">Automatically check sample data every minute while this page is open</label>
+          <p id="accounting-sync-dates" class="review-note"></p>
+          <div class="actions"><button type="button" class="secondary" id="sync-accounting">Sync now</button><button type="button" id="review-accounting" disabled>Review synced figures</button></div>
+          <div id="accounting-snapshot"></div>
+          <p class="review-note">Sync detects changes only. Confirm the imported figures to update business records, reassess coverage and generate any coverage-gap alerts. Automatic checks pause while you review a draft.</p>
+        </div>
+        <p id="accounting-feedback" class="feedback" role="status"></p>
       </section>
       <p id="change-feedback" class="feedback" role="status"></p>
     </section>

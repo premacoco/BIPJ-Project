@@ -29,16 +29,18 @@ function fixture() {
     form.reset = () => { form.elements.coverage.value = 'existing'; form.elements.acknowledge.checked = false; };
   }
   get('upload-scenario').value = 'growth';
+  get('accounting-scenario').value = 'growth';
   get('coverage-recommendations').hidden = true;
-  const methods = ['manual', 'upload'].map(method => Object.assign(element(), { dataset: { method } }));
+  const methods = ['manual', 'upload', 'accounting'].map(method => Object.assign(element(), { dataset: { method } }));
   const documentHandlers = {};
   const cart = element();
-  const context = { Date, Intl, crypto: webcrypto, structuredClone, setTimeout: fn => fn(),
+  let tick;
+  const context = { Date, Intl, crypto: webcrypto, structuredClone, setTimeout: fn => fn(), setInterval: fn => { tick = fn; },
     document: { getElementById: get, querySelectorAll: () => methods, querySelector: () => cart,
       addEventListener: (type, handler) => { documentHandlers[type] = handler; } },
     addEventListener() {}, location: { reload() {} }, ShieldShell: { accountPath: () => '' } };
   context.window = context;
-  for (const file of ['shared/demo-data.js', 'shared/review-monitor.js', 'features/review-renewal/renewal.js', 'features/review-renewal/reassessment-ai.js']) {
+  for (const file of ['shared/demo-data.js', 'shared/review-monitor.js', 'features/review-renewal/renewal.js', 'features/review-renewal/reassessment-ai.js', 'features/review-renewal/accounting-sync.js']) {
     runInNewContext(read('frontend/' + file), context);
   }
   const state = context.ShieldDemoData.create();
@@ -50,8 +52,55 @@ function fixture() {
   runInNewContext(read('frontend/features/review-renewal/review-renewal.js'), context);
   const fire = (id, type = 'click', target = {}) => get(id).handlers[type]({ preventDefault() {}, stopPropagation() { target.propagationStopped = true; }, target });
   const action = attribute => documentHandlers.click({ target: { closest: selector => selector === attribute ? {} : null } });
-  return { context, state, get, fire, methods, cart, action };
+  return { context, state, get, fire, methods, cart, action, tick: () => tick() };
 }
+
+test('sample Xero sync stages financial changes and confirms through coverage reassessment', async () => {
+  const f = fixture();
+  f.methods[2].handlers.click();
+  assert.equal(f.get('accounting-panel').hidden, false);
+  assert.equal(f.get('manual-panel').hidden, true);
+  await f.fire('connect-accounting');
+  assert.match(f.get('accounting-status').textContent, /Connected.*simulated/);
+  const before = structuredClone(f.state.reviewMonitor.business);
+  await f.fire('sync-accounting');
+  assert.deepEqual({ ...f.state.reviewMonitor.business }, before, 'Sync must not overwrite confirmed business records');
+  assert.equal(f.get('review-accounting').disabled, false);
+  await f.fire('review-accounting');
+  assert.match(f.get('preview-source').textContent, /Xero sample sync/);
+  assert.match(f.get('comparison').innerHTML, /Equipment and business assets/);
+  await f.fire('confirm-changes');
+  assert.ok(f.state.reviewMonitor.business.equipment > before.equipment);
+  assert.equal(f.state.reviewMonitor.business.employees, before.employees);
+  assert.equal(f.state.reviewMonitor.business.locations, before.locations);
+  assert.match(f.get('change-history').innerHTML, /Xero sample sync/);
+  assert.ok(f.state.reviewMonitor.assessment.gaps.length > 0);
+  await f.fire('sync-accounting');
+  assert.match(f.get('accounting-feedback').textContent, /0 financial change/);
+});
+
+test('automatic sample sync pauses for drafts and disconnect prevents future syncs', async () => {
+  const f = fixture();
+  await f.fire('connect-accounting');
+  f.get('accounting-auto').checked = true;
+  await f.fire('accounting-auto', 'change');
+  const connection = f.state.reviewMonitor.accounting;
+  connection.nextSync = '2000-01-01T00:00:00.000Z';
+  f.tick();
+  assert.ok(connection.snapshot);
+  assert.match(f.get('accounting-feedback').textContent, /Automatic sample sync completed/);
+  await f.fire('review-accounting');
+  connection.nextSync = '2000-01-01T00:00:00.000Z';
+  f.tick();
+  assert.equal(connection.nextSync, '2000-01-01T00:00:00.000Z', 'Do not replace data while a draft is under review');
+  await f.fire('disconnect-accounting');
+  assert.equal(f.get('change-preview').hidden, true);
+  assert.equal(connection.connected, false);
+  assert.equal(connection.autoSync, false);
+  assert.equal(connection.snapshot, null);
+  f.tick();
+  assert.equal(connection.lastSync, null);
+});
 
 test('page anchors and accessible control references remain valid', () => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);

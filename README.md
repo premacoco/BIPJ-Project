@@ -29,6 +29,16 @@ node preview.mjs --demo
 
 Each browser session has its own sample data. The standard login and signup forms are available in demo mode. To test insurer invites in the same preview, add `--demo` to your usual insurer startup command.
 
+## Sample accounting sync in Business Change Tracker
+
+Open **Review & Renewal → Business Change Tracker → Connect accounting software** and choose **Connect sample Xero**. This local simulator uses a fictional organisation; it does not sign in to Xero, call its API or need credentials.
+
+Choose the growth or original-figures scenario, then **Sync now**. The tracker compares sample annual revenue, equipment replacement value and inventory against your confirmed business information. Choose **Review synced figures → Confirm & reassess coverage** to update the records, generate applicable gap alerts and record the source in business change history. Other declarations, including headcount and locations, remain manual.
+
+Enable the automatic-check checkbox to check once per minute while this page is open. Connection settings and the next check time persist in the existing workspace's browser storage. An overdue check runs when you reopen the page. Automatic checks pause during a draft review or reassessment, and **Disconnect** stops them. Repeated syncs use the same sample figures until you change the scenario; growth does not compound on every check. No checks run while the page is closed.
+
+A future live connector would need server-side Xero OAuth and refresh-token handling, an organisation selection, and reviewed mappings from accounting reports to insurance exposure values. See [Xero's authorization flow](https://developer.xero.com/documentation/guides/oauth2/auth-flow) and [read-only scopes](https://developer.xero.com/documentation/guides/oauth2/scopes). Accounting book values should not automatically be treated as insured replacement values.
+
 ## Account access wireframe
 
 Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile and insurer accounts with access go straight to their workspace's **Overview**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
