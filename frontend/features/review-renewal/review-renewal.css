@@ -1,30 +1,97 @@
-.review-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.review-summary dt { color: var(--muted); font-size: .9rem; }
-.review-summary dd { font-weight: 700; margin-top: .35rem; }
-.update-options { align-items: stretch; }
-.update-options article { display: flex; flex-direction: column; align-items: start; gap: .7rem; }
-.update-options article > * { margin: 0; }
-.update-options button { margin-top: auto; }
-.update-options button[aria-expanded="true"] { outline: 3px solid var(--tint); }
-#manual-panel, #upload-panel { padding-top: 1.2rem; border-top: 1px solid var(--line); }
-.change-entry, .review-notification { border: 1px solid var(--line); border-radius: .55rem; padding: 1rem; }
-.change-entry > * + *, .review-notification > * + *, .demo-controls > * + * { margin-top: .65rem; }
-.review-notification.gap { border-left: 4px solid var(--focus); }
-.review-notification.periodic { border-left: 4px solid var(--accent); }
-.review-notification.is-read { background: var(--canvas); }
-.review-notification summary, .demo-controls summary, #assessment-results summary { cursor: pointer; font-weight: 650; color: var(--accent); }
-.email-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: var(--canvas); border: 1px solid var(--line); padding: 1rem; border-radius: .5rem; }
-.review-significant { background: #fff8eb; }
-.review-success { padding: 1rem; border-radius: .55rem; background: var(--tint); color: var(--accent); }
-.review-note { font-size: .875rem; }
-#scan-drop input { max-width: 100%; }
-@media (max-width: 690px) { .review-summary { grid-template-columns: 1fr; } }
-.workspace #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"]) {
-  appearance: textfield;
-  -moz-appearance: textfield;
+﻿/* Scoped to Review & Renewal; shared controls and tokens remain unchanged. */
+.review-page .review-nav { display:flex; flex-wrap:wrap; gap:.15rem 1.3rem; border-bottom:1px solid var(--line); }
+.review-page .review-nav a { display:inline-flex; align-items:center; gap:.45rem; padding:.6rem 0; font-size:.9rem; text-decoration:none; border-bottom:2px solid transparent; }
+.review-page .review-nav a:hover { border-bottom-color:var(--accent); }
+.review-page #action-count { background:var(--tint); border-radius:.45rem; padding:0 .4rem; font-size:.8rem; }
+.review-page .review-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.review-page .review-summary > dl { margin:0; padding-right:1rem; }
+.review-page .review-summary > dl + dl { border-left:1px solid var(--line); padding-left:1.4rem; }
+.review-page .review-summary dt, .review-page .review-facts dt { color:var(--muted); font-size:.85rem; }
+.review-page .review-summary dd { font-weight:700; margin-top:.35rem; }
+.review-page .update-options { align-items:stretch; border-block:1px solid var(--line); padding-block:1.1rem; gap:1.5rem; }
+.review-page .update-options article { display:flex; flex-direction:column; align-items:start; gap:.65rem; }
+.review-page .update-options article + article { padding-left:1.5rem; border-left:1px solid var(--line); }
+.review-page .update-options article > * { margin:0; }
+.review-page .update-options button { margin-top:auto; }
+.review-page .update-options button[aria-expanded="true"] { outline:3px solid var(--tint); outline-offset:2px; }
+.review-page #manual-panel, .review-page #upload-panel { padding-top:.5rem; }
+.review-page #manual-panel .form-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.review-page #manual-panel .form-grid label:has(textarea) { grid-column:span 2; }
+.review-page #manual-panel .form-grid label:last-child { grid-column:1 / -1; }
+.review-page #financial-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.review-page .scan-drop { display:grid; gap:.6rem; padding:1.1rem; border:1.5px dashed #9ebfb8; border-radius:.55rem; background:var(--canvas); cursor:pointer; }
+.review-page .scan-drop:hover, .review-page .scan-drop:focus-within, .review-page .scan-drop.is-drag { background:var(--tint); border-color:var(--accent); }
+.review-page .scan-drop-sub { color:var(--muted); font-size:.85rem; font-weight:400; }
+.review-page #scan-file { max-width:100%; }
+.review-page input::file-selector-button { font:inherit; color:var(--accent); background:var(--tint); border:0; border-radius:.3rem; padding:.2rem .6rem; margin-right:.7rem; cursor:pointer; }
+.review-page #change-preview, .review-page #renewal-review { border-top:3px solid var(--accent); }
+.review-page table { font-size:.9rem; }
+.review-page th { background:var(--canvas); }
+.review-page td { vertical-align:top; }
+.review-page .numeric, .review-page #comparison td:nth-child(2), .review-page #comparison td:nth-child(3) { text-align:right; font-variant-numeric:tabular-nums; }
+.review-page #renewals td { vertical-align:middle; }
+.review-page #renewals td:first-child { min-width:12rem; }
+.review-page #renewals td:last-child { text-align:right; }
+.review-page .review-significant { background:#fff8eb; }
+.review-page .review-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; padding:.9rem 0; border-block:1px solid var(--line); margin-block:.75rem; }
+.review-page .review-facts dd { color:var(--ink); font-size:1.12rem; font-weight:700; font-variant-numeric:tabular-nums; margin-top:.2rem; }
+.review-page .needs-attention, .review-page .needs-attention dd { color:#73430e; font-weight:650; }
+.review-page .coverage-heading { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem 1rem; }
+.review-page .coverage-heading span { font-size:.875rem; color:var(--muted); }
+.review-page .coverage-checks { display:grid; gap:1.25rem; }
+.review-page .coverage-check { padding-top:1rem; border-top:1px solid var(--line); min-width:0; }
+.review-page .assessment-insights { padding:1rem; background:var(--canvas); border-radius:.55rem; }
+.review-page .assessment-insights > * + *, .review-page details[open] > p { margin-top:.65rem; }
+.review-page .assessment-insights details { padding-top:.65rem; border-top:1px solid var(--line); }
+.review-page .assessment-status { padding:.85rem 1rem; border-left:3px solid var(--focus); background:#fff8eb; border-radius:.3rem; }
+.review-page .review-success { padding:.85rem 1rem; border-left:3px solid var(--accent); background:var(--tint); color:var(--accent); border-radius:.3rem; }
+.review-page .review-note, .review-page #email-context, .review-page #preview-source { font-size:.875rem; color:var(--muted); }
+.review-page #assessment-progress { padding:1rem; background:var(--canvas); border:1px solid var(--line); border-radius:.55rem; color:var(--accent); font-weight:650; }
+.review-page #assessment-progress::before { content:''; display:inline-block; width:1rem; height:1rem; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; margin-right:.6rem; vertical-align:-.15rem; animation:review-spin 1s linear infinite; }
+@keyframes review-spin { to { transform:rotate(360deg); } }
+.review-page .has-outstanding { border-top:3px solid var(--focus); }
+.review-page .review-notification { padding:1rem 0 1rem 1rem; border-left:3px solid var(--line); }
+.review-page .review-notification + .review-notification { border-top:1px solid var(--line); }
+.review-page .review-notification.gap { border-left-color:var(--focus); }
+.review-page .review-notification.periodic { border-left-color:var(--accent); }
+.review-page .review-notification > * + *, .review-page .demo-controls > * + * { margin-top:.65rem; }
+.review-page .review-notification .section-row { font-size:.8rem; color:var(--muted); }
+.review-page .review-notification .badge { background:transparent; padding:0; font-size:.8rem; }
+.review-page .review-notification.is-read { border-left-color:var(--line); }
+.review-page summary { cursor:pointer; font-weight:650; color:var(--accent); }
+.review-page .email-preview { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; font-size:.9rem; padding:1rem; background:var(--canvas); border:1px solid var(--line); border-radius:.5rem; }
+.review-page #recommended-plans .managed-record { border:0; border-bottom:1px solid var(--line); border-radius:0; padding:0 0 1.1rem; }
+.review-page #reminder-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; align-items:start; }
+.review-page #reminder-form > * { margin:0; }
+.review-page #reminder-form button { justify-self:start; }
+.review-page #email-context, .review-page #preference-dates, .review-page #reminder-feedback { grid-column:1 / -1; }
+.review-page #preference-dates { padding:.75rem 1rem; border-left:3px solid var(--accent); background:var(--canvas); font-size:.9rem; }
+.review-page .demo-controls { border-top:1px solid var(--line); padding-top:1rem; font-size:.875rem; }
+.review-page .renewal-steps { display:flex; flex-wrap:wrap; gap:.7rem 2rem; list-style:none; padding:.75rem 0; border-block:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+.review-page .renewal-steps [aria-current] { color:var(--accent); font-weight:700; }
+.review-page #renewal-form > label:first-child { max-width:36rem; }
+.review-page #renewal-gap-ack { background:#fff8eb; padding:.8rem; border-radius:.55rem; }
+.review-page .feedback:not(:empty) { padding:.75rem 1rem; border-left:3px solid var(--accent); background:var(--tint); border-radius:.3rem; }
+.review-page #renewal-success:empty { display:none; }
+.review-page #activity-history > h3 { padding-top:1rem; border-top:1px solid var(--line); }
+.review-page .activity-entry { border-bottom:1px solid var(--line); padding:.85rem 0; margin:0; }
+.review-page .activity-entry summary { color:var(--ink); }
+.review-page .activity-meta { display:block; margin:.25rem 0 0 1rem; font-size:.85rem; font-weight:400; color:var(--muted); }
+.review-page .activity-detail { margin:.8rem 0 0 1rem; padding-left:1rem; border-left:2px solid var(--line); }
+.review-page .activity-detail > * + * { margin-top:.65rem; }
+.review-page #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"]) { appearance:textfield; -moz-appearance:textfield; }
+.review-page #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"])::-webkit-inner-spin-button,
+.review-page #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"])::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+@media (max-width:1000px) { .review-page #manual-panel .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:690px) {
+  .review-page .review-summary, .review-page #manual-panel .form-grid, .review-page #financial-fields, .review-page #reminder-form { grid-template-columns:1fr; }
+  .review-page .review-summary > dl + dl { border-left:0; border-top:1px solid var(--line); padding:.75rem 0 0; }
+  .review-page #manual-panel .form-grid label:has(textarea) { grid-column:auto; }
+  .review-page .update-options article + article { padding:1rem 0 0; border-left:0; border-top:1px solid var(--line); }
+  .review-page .review-facts { gap:.65rem; }
+  .review-page .review-facts dd { font-size:1rem; }
+  .review-page .review-facts dt { font-size:.78rem; }
+  .review-page .review-notification { padding-left:.65rem; }
+  .review-page .activity-detail { margin-left:0; padding-left:.65rem; }
 }
-.workspace #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"])::-webkit-inner-spin-button,
-.workspace #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"])::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
+@media (prefers-reduced-motion:reduce) { .review-page #assessment-progress::before { animation:none; } }

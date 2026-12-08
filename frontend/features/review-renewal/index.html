@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Review &amp; Renewal | SME Shield AI</title>
   <link rel="stylesheet" href="../../shared/styles.css">
-  <link rel="stylesheet" href="../risk-xray/risk-xray.css" media="screen">
   <link rel="stylesheet" href="./review-renewal.css">
   <script src="../../shared/demo-data.js" defer></script>
   <script src="../../shared/app-shell.js" defer></script>
@@ -17,20 +16,22 @@
   <script src="./reassessment-ai.js" defer></script>
   <script src="./review-renewal.js" defer></script>
 </head>
-<body class="workspace" data-page="reviews" data-root="../../">
+<body class="workspace review-page" data-page="reviews" data-root="../../">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div data-app-shell></div>
   <main id="main-content" tabindex="-1" class="workspace-content">
     <p class="demo-banner"><strong>Frontend prototype.</strong> Use fictional information. Financial extraction and all email deliveries are simulated. Records stay in this browser.</p>
     <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
     <header class="page-header"><h1>Review &amp; Renewal</h1><p>Keep your business information current, reassess your coverage and plan your next review.</p></header>
-    <div id="review-summary" class="review-summary"></div>
+    <nav class="review-nav" aria-label="On this page"><a href="#outstanding-alerts">Actions <span id="action-count">0</span></a><a href="#business-tracker">Business check-in</a><a href="#reassessment">Coverage assessment</a><a href="#renewals-panel">Renewals</a><a href="#review-preferences">Review schedule</a><a href="#activity-history">History</a></nav>
+    <div id="review-summary" class="review-summary panel" aria-label="Review dates"></div>
+    <section class="panel" id="outstanding-alerts" aria-labelledby="alerts-title"><div class="section-row"><h2 id="alerts-title">Outstanding alerts &amp; actions</h2><a href="#notification-history">Notification history</a></div><p class="review-note">Coverage shortfalls and scheduled check-ins that need your attention.</p><div id="active-notifications" class="stack"></div></section>
     <section class="panel" id="business-tracker" aria-labelledby="tracker-title">
       <h2 id="tracker-title">Business Change Tracker</h2>
       <p>Choose either update method whenever your business changes. Scheduled check-ins use these same two options.</p>
       <div class="two-columns update-options">
-        <article class="managed-record"><span class="badge">Option 1</span><h3>Report Business Changes</h3><p>Update your existing business check-in, including people, assets, locations and operations.</p><button type="button" data-method="manual" aria-controls="manual-panel" aria-expanded="false">Report Business Changes</button></article>
-        <article class="managed-record"><span class="badge">Option 2</span><h3>Update Financial Data</h3><p>Add an updated financial PDF and review simulated changes before confirming.</p><button type="button" data-method="upload" aria-controls="upload-panel" aria-expanded="false">Update Financial Data</button></article>
+        <article><p class="review-note">Option 1 · Manual check-in</p><h3>Report Business Changes</h3><p>Update people, assets, locations and operations, or confirm that nothing has changed.</p><button type="button" data-method="manual" aria-controls="manual-panel" aria-expanded="false">Report Business Changes</button></article>
+        <article><p class="review-note">Option 2 · Financial document</p><h3>Update Financial Data</h3><p>Use a financial PDF to prepare a simulated update, then review and correct the figures.</p><button type="button" class="secondary" data-method="upload" aria-controls="upload-panel" aria-expanded="false">Update Financial Data</button></article>
       </div>
       <section id="manual-panel" class="stack" hidden aria-labelledby="manual-title">
         <h3 id="manual-title" tabindex="-1">Business check-in</h3>
@@ -64,10 +65,9 @@
     </section>
     <section class="panel" id="reassessment" tabindex="-1" aria-labelledby="reassessment-title"><h2 id="reassessment-title">AI-Assisted Coverage Reassessment</h2><p class="review-note">AI-assisted insights are simulated using predefined guidance for this prototype. Coverage shortfalls use the existing rule-based calculations.</p><p id="assessment-progress" role="status" aria-live="polite" hidden></p><div id="assessment-results"></div></section>
     <section class="panel" id="coverage-recommendations" hidden tabindex="-1" aria-labelledby="recommendations-title"><h2 id="recommendations-title">Recommended coverage review</h2><p>Recommendations consider recorded coverage gaps and policy expiry dates. AI guidance is simulated; policy terms require insurer confirmation.</p><div id="recommended-plans" class="stack"></div><button type="button" class="secondary" id="close-recommendations">Close recommendations</button></section>
-    <section class="panel" id="outstanding-alerts"><h2>Outstanding alerts &amp; actions</h2><div id="active-notifications" class="stack"></div></section>
-    <div class="two-columns">
-      <section class="panel">
-        <h2>Review preferences</h2>
+    <section class="panel" id="renewals-panel" aria-labelledby="renewals-title"><div class="section-row"><h2 id="renewals-title">Renewals due for review</h2><a href="../policies-gaps/policies.html">Manage policy records</a></div><p>Policies due within 45 days or already past their renewal date.</p><div id="renewals"></div></section>
+      <section class="panel" id="review-preferences" aria-labelledby="preferences-title">
+        <h2 id="preferences-title">Review preferences</h2><p>Set a regular check-in to keep your business information and coverage current.</p>
         <form id="reminder-form">
           <label>Review frequency<select name="cadence"><option>Monthly</option><option>Quarterly</option><option>Custom</option></select></label>
           <label id="custom-period" hidden>Every (months)<input type="number" name="customMonths" min="1" max="120" step="1" value="6" disabled><span>Choose a whole number from 1 to 120 months.</span></label>
@@ -78,10 +78,9 @@
         </form>
         <details class="demo-controls"><summary>Prototype: simulate a scheduled review</summary><p>Generate the reminder for the next scheduled date now. This does not change the real calendar or policy expiry dates. Repeated clicks do not create duplicates.</p><button type="button" id="simulate-due" class="secondary">Simulate review becoming due</button><p id="simulation-feedback" class="feedback" role="status"></p></details>
       </section>
-      <section class="panel"><h2>Renewals due for review</h2><p>Policies due within 45 days or already past their renewal date.</p><div id="renewals"></div><a href="../policies-gaps/policies.html">Manage policy records</a></section>
-    </div>
     <section class="panel" id="renewal-review" hidden tabindex="-1">
       <h2>Review Renewal</h2>
+      <ol class="renewal-steps" aria-label="Renewal process"><li aria-current="step">1. Review coverage</li><li>2. Add to cart</li><li>3. Sample checkout</li></ol>
       <p><strong>Simulated renewal.</strong> Premiums are mock estimates. Add the renewal to your cart and complete sample checkout to update the policy. No real payment or insurer transaction occurs.</p>
       <div id="renewal-summary" class="stack"></div>
       <form id="renewal-form">
@@ -92,8 +91,8 @@
       </form>
       <p id="renewal-feedback" class="feedback" role="status"></p>
     </section>
-    <section class="panel"><h2>Renewal history</h2><div id="renewal-history" class="stack"></div><p id="renewal-success" class="feedback" role="status" tabindex="-1"></p></section>
-    <section class="panel"><h2>Business change history</h2><div id="change-history" class="stack"></div></section>
+    <p id="renewal-success" class="feedback" role="status" tabindex="-1"></p>
+    <section class="panel" id="activity-history"><h2>Activity history</h2><p>Expand a record to see the changes, coverage decisions and transaction details.</p><h3>Renewal history</h3><div id="renewal-history" class="stack"></div><h3>Business change history</h3><div id="change-history" class="stack"></div></section>
     <section class="panel" id="notification-history"><h2>Notification history &amp; email previews</h2><p>Email previews are local simulations. Marking an alert read does not resolve its coverage shortfall.</p><div id="notifications" class="stack"></div></section>
   </main>
 </body>
