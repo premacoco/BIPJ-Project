@@ -271,15 +271,22 @@
 
   function renderSources(findings) {
     const used = [...new Set(findings.map(finding => findingInfo[finding.id]?.source).filter(Boolean))];
-    if (!used.length) return '';
     return `
-      <div class="sources">
-        <h3>Where these estimates come from</h3>
-        <ul>
-          ${used.map(key => `<li><a href="${Shield.escape(sources[key].url)}" target="_blank" rel="noopener">${Shield.escape(sources[key].text)}</a> <span class="sources-blurb">${Shield.escape(sources[key].blurb)}</span></li>`).join('')}
-        </ul>
-        <p class="sources-note">Dollar figures are illustrative modelled estimates, not quotes or guarantees.</p>
-      </div>`;
+      <details class="sources-drawer">
+        <summary>Methodology, scoring &amp; sources${used.length ? ` (${used.length})` : ''}</summary>
+        <div class="sources-drawer-body">
+          <p class="method-note">Dollar figures are illustrative and scaled to your revenue band. The risk areas and the underinsurance view are informed by published Singapore SME data, with a source on each finding.</p>
+          <p class="score-note">Each risk is scored out of 100 from how likely it is, the size of the potential loss and the gap versus your recorded policies.</p>
+          ${used.length ? `
+            <div class="sources">
+              <h3>Where these estimates come from</h3>
+              <ul>
+                ${used.map(key => `<li><a href="${Shield.escape(sources[key].url)}" target="_blank" rel="noopener">${Shield.escape(sources[key].text)}</a> <span class="sources-blurb">${Shield.escape(sources[key].blurb)}</span></li>`).join('')}
+              </ul>
+              <p class="sources-note">Dollar figures are illustrative modelled estimates, not quotes or guarantees.</p>
+            </div>` : ''}
+        </div>
+      </details>`;
   }
 
   // Build a self-contained one-page summary an owner can save as PDF and send a broker.
@@ -357,11 +364,56 @@
   }
 
   let lastRenderedIds = [];
+  let lastFindings = [];
+  let activeSlide = 0;
+
+  function renderFindingsCarousel(findings) {
+    if (activeSlide >= findings.length) activeSlide = 0;
+    const multiple = findings.length > 1;
+    return `
+      <div class="findings-carousel" role="region" aria-roledescription="carousel" aria-label="Flagged coverage risks">
+        <div class="carousel-head">
+          <p class="carousel-counter" data-carousel-counter>Risk <strong>${activeSlide + 1}</strong> of ${findings.length}</p>
+          ${multiple ? `
+            <div class="carousel-controls">
+              <button type="button" class="secondary carousel-btn" data-carousel-prev aria-label="Previous risk">&larr; Prev</button>
+              <button type="button" class="secondary carousel-btn" data-carousel-next aria-label="Next risk">Next &rarr;</button>
+            </div>` : ''}
+        </div>
+        ${multiple ? `
+          <div class="carousel-pills" role="tablist" aria-label="Choose a flagged risk to inspect">
+            ${findings.map((finding, index) => `
+              <button type="button" role="tab" class="carousel-pill" data-carousel-index="${index}" aria-selected="${index === activeSlide}">${index + 1}. ${Shield.escape(finding.title)}</button>`).join('')}
+          </div>` : ''}
+        <div class="carousel-viewport">
+          ${findings.map((finding, index) => `
+            <div class="carousel-slide" data-carousel-slide="${index}"${index === activeSlide ? '' : ' hidden'}>
+              ${renderFinding(finding)}
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function showSlide(nextIndex) {
+    const count = lastFindings.length;
+    if (count < 2) return;
+    activeSlide = ((nextIndex % count) + count) % count;
+    const counter = results.querySelector('[data-carousel-counter]');
+    if (counter) counter.innerHTML = `Risk <strong>${activeSlide + 1}</strong> of ${count}`;
+    results.querySelectorAll('[data-carousel-slide]').forEach(slide => {
+      slide.hidden = Number(slide.dataset.carouselSlide) !== activeSlide;
+    });
+    results.querySelectorAll('[data-carousel-index]').forEach(pill => {
+      pill.setAttribute('aria-selected', String(Number(pill.dataset.carouselIndex) === activeSlide));
+    });
+  }
 
   function renderResults(ids) {
     const findings = resolveFindings(ids);
     lastRenderedIds = findings.length ? ids : [];
+    lastFindings = findings;
     if (!findings.length) {
+      activeSlide = 0;
       results.innerHTML = `<h2>Your risk picture</h2>
         <p class="empty-state">Tell us how your business runs, then run the X-Ray to see where you may be exposed.</p>`;
       return;
@@ -378,11 +430,9 @@
       </div>
       ${Shield.renderGapChart(findings, { heading: 'Total potential coverage gap', graphHref: '../policies-gaps/policies.html' })}
       <p class="risk-summary">We flagged <strong>${findings.length}</strong> potential ${findings.length === 1 ? 'gap' : 'gaps'} across <strong>${areas.size}</strong> risk ${areas.size === 1 ? 'area' : 'areas'}, sized to your revenue band. They are illustrative prompts to check with an adviser or insurer before you rely on any cover.</p>
-      <p class="method-note">Dollar figures are illustrative and scaled to your revenue band. The risk areas and the underinsurance view are informed by published Singapore SME data, with a source on each finding.</p>
-      <p class="score-note">Each risk is scored out of 100 from how likely it is, the size of the potential loss and the gap versus your recorded policies.</p>
-      <div class="stack">${findings.map(renderFinding).join('')}</div>
+      ${renderFindingsCarousel(findings)}
       ${renderSources(findings)}
-      <a href="../policies-gaps/policies.html#gap-summary">View the full gap breakdown in My policies &amp; gaps</a>`;
+      <a class="xray-footer-link" href="../policies-gaps/policies.html#gap-summary">View the full gap breakdown in My policies &amp; gaps</a>`;
   }
 
   function runXray(ids) {
@@ -441,7 +491,31 @@
   });
 
   results.addEventListener('click', event => {
-    if (event.target.closest('[data-action="report"]')) openReport();
+    if (event.target.closest('[data-action="report"]')) {
+      openReport();
+      return;
+    }
+    if (event.target.closest('[data-carousel-prev]')) {
+      showSlide(activeSlide - 1);
+      return;
+    }
+    if (event.target.closest('[data-carousel-next]')) {
+      showSlide(activeSlide + 1);
+      return;
+    }
+    const pill = event.target.closest('[data-carousel-index]');
+    if (pill) showSlide(Number(pill.dataset.carouselIndex));
+  });
+
+  results.addEventListener('keydown', event => {
+    if (!event.target.closest('.findings-carousel')) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      showSlide(activeSlide - 1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      showSlide(activeSlide + 1);
+    }
   });
 
   // Fill the form from text read out of a document, then run the X-Ray.

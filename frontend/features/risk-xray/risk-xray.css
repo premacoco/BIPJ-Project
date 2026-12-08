@@ -1,3 +1,15 @@
+body[data-page="risk-xray"] .two-columns {
+  align-items: stretch;
+}
+body[data-page="risk-xray"] .two-columns > .panel {
+  display: flex;
+  flex-direction: column;
+}
+.xray-footer-link {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
 .xray-presets {
   display: grid;
   gap: 0.5rem;
@@ -306,9 +318,88 @@
 .finding-basis a {
   white-space: nowrap;
 }
+
+.findings-carousel {
+  display: grid;
+  gap: 0.65rem;
+}
+.carousel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.carousel-counter {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+.carousel-counter strong {
+  color: var(--ink);
+}
+.carousel-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.carousel-btn {
+  min-height: 2.15rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.86rem;
+}
+.carousel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.carousel-pill {
+  min-height: 2rem;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.carousel-pill:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--ink);
+}
+.carousel-pill[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.carousel-slide:not([hidden]) {
+  animation: findingSlideIn 150ms ease;
+}
+@keyframes findingSlideIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.sources-drawer {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.sources-drawer > summary {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sources-drawer-body {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.65rem;
+}
 .sources {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--line);
 }
 .sources h3 {
