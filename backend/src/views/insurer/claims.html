@@ -10,6 +10,7 @@
   <script src="/shared/demo-data.js" defer></script>
   <script src="/shared/app-shell.js" defer></script>
   <script src="/shared/main.js" defer></script>
+  <script src="/shared/claim-amounts.js" defer></script>
   <script src="/features/insurer-claims%20-Favian/tickets.js" defer></script>
   <script src="/features/insurer-claims%20-Favian/inbox.js" defer></script>
 </head>
@@ -17,12 +18,13 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div data-insurer-shell>
     <aside class="sidebar" id="workspace-nav" aria-label="Insurer workspace navigation">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <a class="brand" href="{{accountPrefix}}/account/insurer/overview"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
       <nav aria-label="Insurer workspace">
+        <a href="{{accountPrefix}}/account/insurer/overview">Overview</a>
         <a href="{{accountPrefix}}/account/insurer" aria-current="page">Claims inbox</a>
+        <a href="{{accountPrefix}}/account/insurer/policies">Policies</a>
       </nav>
       <div class="sidebar-session">
-        <a class="sidebar-profile-link" href="/login.html#sample-accounts" {{sampleHidden}}>Sample accounts</a>
         <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile">Account<span>{{displayName}}</span></a>
         <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
           <button type="submit" class="secondary">Log out</button>
@@ -65,6 +67,7 @@
               <option>Documents requested</option>
               <option>Documents received</option>
               <option>Approved</option>
+              <option>Partially approved</option>
               <option>Declined</option>
               <option>Review complete</option>
             </select></label>
@@ -75,6 +78,13 @@
       </section>
     </section>
     <section id="insurer-ticket-detail" class="stack" aria-label="Claim ticket" hidden></section>
+    <dialog class="insurer-image-dialog" id="insurer-image-dialog" aria-labelledby="insurer-image-title">
+      <div class="section-row">
+        <h2 id="insurer-image-title">Evidence preview</h2>
+        <form method="dialog"><button type="submit" class="secondary">Close</button></form>
+      </div>
+      <img id="insurer-image-content" alt="">
+    </dialog>
   </main>
 </body>
 </html>

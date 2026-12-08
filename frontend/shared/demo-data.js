@@ -1,4 +1,4 @@
-window.ShieldDemoData = (() => {
+const shieldDemoData = (() => {
   const dateFromToday = (offset = 0) => {
     const date = new Date();
     date.setDate(date.getDate() + offset);
@@ -8,6 +8,24 @@ window.ShieldDemoData = (() => {
   };
 
   const categories = ['Cyber', 'Supply chain', 'Assets', 'Liability'];
+  const claimDocumentTypes = {
+    Cyber: ['Incident timeline and affected systems', 'Incident response report', 'Recovery invoices or cost estimates'],
+    'Supply chain': ['Commercial invoice', 'Bill of lading or delivery record', 'Photos or records of the affected goods'],
+    Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations'],
+    Liability: ['Medical or injury report', 'Incident witness statement', 'MOM work injury or third-party notice']
+  };
+
+  function policyMatchesIncident(policy, { category, incidentDate }) {
+    if (!categories.includes(category) || typeof incidentDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(incidentDate)) return false;
+    const day = new Date(incidentDate);
+    if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== incidentDate || incidentDate > dateFromToday()) return false;
+    return policy.category === category && Boolean(policy.startsOn) && policy.startsOn <= incidentDate &&
+      incidentDate <= policy.renewal && (!policy.cancelledOn || incidentDate < policy.cancelledOn);
+  }
+
+  function policyRenewingSoon(policy) {
+    return !policy.cancelledOn && policy.renewal >= dateFromToday() && policy.renewal <= dateFromToday(30);
+  }
 
   const gapEstimates = {
     'cyber-recovery': 50000,
@@ -245,8 +263,8 @@ window.ShieldDemoData = (() => {
         address: sampleAddress, website: ''
       },
       policies: [
-        { id: 'policy-1', name: 'Commercial property', insurer: 'Harbour Assurance', category: 'Assets', limit: 150000, renewal: dateFromToday(24), source: 'Sample record' },
-        { id: 'policy-2', name: 'Marine cargo', insurer: 'Strait Mutual', category: 'Supply chain', limit: 75000, renewal: dateFromToday(92), source: 'Sample record' }
+        { id: 'policy-1', name: 'Commercial property', insurer: 'Harbour Assurance', category: 'Assets', limit: 150000, startsOn: dateFromToday(-341), renewal: dateFromToday(24), source: 'Sample record' },
+        { id: 'policy-2', name: 'Marine cargo', insurer: 'Strait Mutual', category: 'Supply chain', limit: 75000, startsOn: dateFromToday(-273), renewal: dateFromToday(92), source: 'Sample record' }
       ],
       bcp: null,
       xray: null,
@@ -288,5 +306,9 @@ window.ShieldDemoData = (() => {
     return previousLabel?.[1] ?? key;
   }
 
-  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels, insurerKey };
+  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels, insurerKey,
+    claimDocumentTypes, policyRenewingSoon, policyMatchesIncident };
 })();
+
+if (typeof window !== 'undefined') window.ShieldDemoData = shieldDemoData;
+if (typeof module !== 'undefined') module.exports = shieldDemoData;

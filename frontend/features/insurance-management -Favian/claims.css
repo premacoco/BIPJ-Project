@@ -4,10 +4,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem 1.5rem;
-  padding: clamp(1.2rem, 3.2vw, 2rem);
-  border: 1px solid #cfe1db;
-  border-radius: var(--radius);
-  background: linear-gradient(110deg, #fff 15%, #e8f4f0 100%);
 }
 
 .claims-header p { margin-top: 0.4rem; }
@@ -54,7 +50,11 @@
   padding: 1.15rem clamp(0.95rem, 2.5vw, 1.5rem);
 }
 .claim-queue-header p { margin-top: 0.2rem; font-size: 0.86rem; }
-.claim-search { position: relative; flex: 0 1 18rem; max-width: 100%; }
+.claim-queue-controls {
+  display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 13rem);
+  gap: 0.65rem; flex: 0 1 31.65rem; min-width: 0;
+}
+.claim-search { position: relative; min-width: 0; }
 .claim-search input { padding-inline-start: 2.15rem; }
 .claim-search::before, .claim-search::after { position: absolute; z-index: 1; content: ""; pointer-events: none; }
 .claim-search::before { top: 0.9rem; left: 0.8rem; width: 0.72rem; height: 0.72rem; border: 1.5px solid var(--muted); border-radius: 50%; }
@@ -98,6 +98,8 @@
 .claim-row-title, .claim-row-meta, .claim-row-action { display: block; overflow-wrap: anywhere; }
 .claim-row-title { font-size: 1rem; }
 .claim-row-meta, .claim-row-action { margin-top: 0.12rem; color: var(--muted); font-size: 0.83rem; }
+.claim-row-meta:empty { display: none; }
+.claim-row-meta[data-claim-amount] { color: var(--accent); font-weight: 750; }
 .claim-row-action { color: #805016; font-weight: 700; }
 .claim-chevron { width: 0.52rem; height: 0.52rem; border: solid var(--muted); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
 .claim-record[open] .claim-chevron { transform: rotate(225deg); }
@@ -142,7 +144,7 @@
   .claims-header { padding: 1rem; gap: 0.8rem; }
   .claims-header .claims-sample-note { margin-top: 0.55rem; }
   .claim-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .claim-search { flex-basis: 100%; }
+  .claim-queue-controls { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); }
   .claim-record-summary { grid-template-columns: 2.1rem minmax(0, 1fr) 0.65rem; column-gap: 0.55rem; }
   .claim-symbol { width: 2.1rem; height: 2.1rem; grid-row: 1 / 3; }
   .claim-record-summary > .claim-badge { grid-column: 2; justify-self: start; }

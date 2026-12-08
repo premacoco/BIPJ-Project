@@ -53,7 +53,7 @@
       ${actions.length
         ? `<h3>Suggested actions</h3><ul class="plain-list">${actions.map(([, action]) => `<li>${action}</li>`).join('')}</ul>`
         : '<p>Schedule periodic exercises and update the plan after major business changes.</p>'}
-      <a href="../reviews-alerts/index.html">Record what you did</a>
+      <a href="../review-renewal/index.html">Record what you did</a>
       ${history.length ? `<details>
         <summary>Previous assessments</summary>
         <ul class="plain-list">${history.map(record => `<li>

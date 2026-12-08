@@ -1,6 +1,6 @@
 (() => {
   const { escape, money, date } = Shield;
-  const options = ShieldDemoData.insuranceOptions;
+  const options = Shield.insuranceOptions;
   const container = document.getElementById('payment-content');
 
   const selectedOptions = [...new Set(Shield.state.bundle)]
@@ -8,7 +8,11 @@
     .filter(option => option && !Shield.isOptionPurchased(option));
   const renewalItems = ShieldRenewal.cartItems(Shield.state);
   const selected = [...selectedOptions, ...renewalItems];
-  const orderSnapshot = JSON.stringify({ bundle: Shield.state.bundle, renewalCart: Shield.state.renewalCart, policies: Shield.state.policies, business: Shield.state.reviewMonitor.business });
+  const checkoutSnapshot = () => JSON.stringify({
+    bundle: Shield.state.bundle, renewalCart: Shield.state.renewalCart,
+    policies: Shield.state.policies, business: Shield.state.reviewMonitor.business
+  });
+  const orderSnapshot = checkoutSnapshot();
 
   if (!selected.length) {
     container.innerHTML = `
@@ -75,7 +79,7 @@
           </label>
           <label class="checkbox">
             <input type="checkbox" name="confirm" required>
-            I understand this checkout records sample policy selections and payment details in this browser.
+            I understand this checkout uses fictional payment information.
           </label>
           <p class="feedback" id="payment-feedback" role="status"></p>
           <div class="actions">
@@ -98,6 +102,7 @@
   });
 
   const form = document.getElementById('payment-form');
+  const submit = form.querySelector('[type="submit"]');
   let paid = false;
 
   async function autofillFromSession() {
@@ -125,9 +130,9 @@
   }
   autofillFromSession();
 
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (paid) return;
+    if (paid || submit.disabled) return;
     const { method, cardNumber, organisation, billingAddress, email, confirm } = Shield.formValues(form);
     const cardLength = cardNumber.replace(/\s+/g, '').length;
     if (!organisation || !billingAddress || !email || confirm !== 'on') {
@@ -141,31 +146,46 @@
 
     const reference = `PAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     let renewed;
+    let beforeUncovered;
+    submit.disabled = true;
+    Shield.notify('payment-feedback', 'Recording your policy selections…');
     try {
+      if (workspace && renewalItems.length) await Shield.updateIssuedPolicies('GET');
       Shield.refresh();
-      const latest = JSON.stringify({ bundle: Shield.state.bundle, renewalCart: Shield.state.renewalCart, policies: Shield.state.policies, business: Shield.state.reviewMonitor.business });
-      if (latest !== orderSnapshot) throw new Error('Your cart, policies or business information changed. Reload checkout; review stale renewals again if needed.');
-      renewed = ShieldRenewal.completeCart(Shield.state, reference);
+      if (checkoutSnapshot() !== orderSnapshot) {
+        throw new Error('Your cart, policies or business information changed. Reload checkout; review stale renewals again if needed.');
+      }
+      const renewalState = { ...Shield.state };
+      renewed = renewalItems.length ? ShieldRenewal.completeCart(renewalState, reference) : [];
+      beforeUncovered = new Map(Shield.state.gaps.map(gap => [gap.id,
+        Shield.gapExposure(gap, Shield.state.gaps, renewalState.policies).uncovered]));
+
+      if (workspace && selectedOptions.length) {
+        await Shield.updateIssuedPolicies('POST', { optionIds: selectedOptions.map(option => option.id) });
+      }
+      if (renewed.length) {
+        Shield.state.reviewMonitor = renewalState.reviewMonitor;
+        Shield.state.renewalCart = renewalState.renewalCart;
+        Shield.state.policies = ShieldRenewal.applySimulatedTerms(Shield.state.policies, renewalState.reviewMonitor.renewalHistory);
+      }
     } catch (error) {
       Shield.notify('payment-feedback', error.message);
       return;
+    } finally {
+      submit.disabled = false;
     }
-    const beforeUncovered = new Map(
-      Shield.state.gaps.map(gap => [gap.id, Shield.gapExposure(gap).uncovered])
-    );
-    const renewalDate = ShieldDemoData.dateFromToday(365);
-    for (const option of selectedOptions) {
-      for (const [risk, cover, limit, insurer] of option.covers) {
-        Shield.state.policies.push({
-          id: Shield.uid(),
-          optionId: option.id,
-          name: `${option.name} — ${cover}`,
-          insurer,
-          category: risk,
-          limit,
-          renewal: renewalDate,
-          source: 'Sample bundle checkout'
-        });
+
+    if (!workspace) {
+      const startsOn = ShieldDemoData.dateFromToday();
+      const renewal = ShieldDemoData.dateFromToday(365);
+      for (const option of selectedOptions) {
+        for (const [risk, cover, limit, insurer] of option.covers) {
+          Shield.state.policies.push({
+            id: Shield.uid(), optionId: option.id, name: `${option.name} — ${cover}`,
+            insurer, category: risk, limit, startsOn, renewal, source: 'Sample bundle checkout',
+            clauses: [...option.clauses], exclusions: option.exclusions
+          });
+        }
       }
     }
 
@@ -204,6 +224,7 @@
         <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
         <p><strong>Billing address:</strong> ${escape(billingAddress)}</p>
         ${selectedOptions.length ? '<p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>' : ''}
+        ${workspace && selectedOptions.length ? '<p>Each insurer can see the cover it issued in its policy records.</p>' : ''}
         ${renewed.length ? `<p>${renewed.length} simulated renewal(s) completed. Existing policy records have been updated and renewal history saved with reference ${escape(reference)}.</p><a class="button" href="../review-renewal/index.html#renewal-history">View renewal history</a>` : ''}
         ${stored ? '' : '<p class="badge warning">Browser storage is unavailable. This sample payment and policy updates may be lost when you leave.</p>'}
         <div class="actions">

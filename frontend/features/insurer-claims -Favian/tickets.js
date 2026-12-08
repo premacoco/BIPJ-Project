@@ -15,7 +15,7 @@ window.InsurerTickets = (() => {
 
   function load() {
     const reviews = storedReviews();
-    return [...delivered].sort((first, second) => second.date.localeCompare(first.date)).map(ticket => ({
+    return delivered.map(ticket => ({
       ...ticket, review: {
         ...(ticket.review ?? { status: 'New', activity: [], requests: [] }),
         read: reviews[ticket.id]?.read === true
@@ -67,7 +67,7 @@ window.InsurerTickets = (() => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? 'Could not update the review.');
     reviewVersion += 1;
-    delivered = [...delivered.filter(item => item.id !== ticket.id), result.ticket];
+    delivered = delivered.map(item => item.id === ticket.id ? result.ticket : item);
     deliveredVersion = JSON.stringify(delivered);
     markRead(ticket);
     return result.message;

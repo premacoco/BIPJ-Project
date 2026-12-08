@@ -4,11 +4,11 @@ export function createInsurerAccess() {
   const members = new Map();
   const owners = new Map();
 
-  function addAccount(account) {
+  function addAccount(account, { approved = false } = {}) {
     const domain = account.organisationDomain;
     if (!owners.has(domain)) owners.set(domain, account.id);
     members.set(account.id, {
-      account, status: account.id === owners.get(domain) ? 'approved' : 'not-requested', requestId: null
+      account, status: approved || account.id === owners.get(domain) ? 'approved' : 'not-requested', requestId: null
     });
   }
 

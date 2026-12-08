@@ -12,6 +12,7 @@
   <script src="../../shared/review-monitor.js" defer></script>
   <script src="../../features/review-renewal/renewal.js" defer></script>
   <script src="../../shared/main.js" defer></script>
+  <script src="../../shared/claim-amounts.js" defer></script>
   <script src="./claim-records.js" defer></script>
   <script src="./claims.js" defer></script>
 </head>
@@ -19,7 +20,7 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div data-app-shell></div>
   <main id="main-content" tabindex="-1" class="workspace-content claims-workspace">
-    <header class="claims-header">
+    <header class="claims-header page-header">
       <div>
         <h1>Claims Centre</h1>
         <p>Report an incident once and track each insurer’s response.</p>
@@ -57,7 +58,10 @@
           <h2 id="claim-queue-heading">Claim records</h2>
           <p id="claim-results" role="status"></p>
         </div>
-        <label class="claim-search"><span class="sr-only">Search claims</span><input type="search" id="claim-search" placeholder="Search claim, ticket or insurer"></label>
+        <div class="claim-queue-controls">
+          <label class="claim-search"><span class="sr-only">Search claims</span><input type="search" id="claim-search" placeholder="Search claim, ticket or insurer"></label>
+          <label><span class="sr-only">Filter by insurer</span><select id="claim-insurer"><option value="">All insurers</option></select></label>
+        </div>
       </header>
       <div class="claim-messages">
         <p class="feedback" id="claim-list-feedback" role="status"></p>

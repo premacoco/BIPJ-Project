@@ -22,18 +22,33 @@ Start the local preview in demo mode.
 node preview.mjs --demo
 ```
 
-1. Open `http://127.0.0.1:8080/login.html` and choose **Log in as SME** under **Sample accounts**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
-2. Use **Log in as Insurer** in the SME sidebar to open Harbour Assurance in a second tab. Both tabs use the same sample ticket.
-3. In the SME tab, open the ticket from **Claim actions**, choose `stockroom-door-repair.pdf` and click **Share document**. In the insurer tab, open the ticket, click **Resume review** and record a decision. Check the decision in the SME tab.
-4. Click **Reset demo** in the SME sidebar or on the login page to restore the scenario. Open both roles again after resetting.
+1. Open `http://127.0.0.1:8080/login.html`, expand **Accounts** and choose **Log in as SME**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
+2. Open the ticket from **Claim actions**. In **Amount claimed**, enter a fictional expense such as “Stockroom door repair” and an amount, then click **Save expenses**. Choose `stockroom-door-repair.pdf` and click **Share document**.
+3. Return to `http://127.0.0.1:8080/login.html` in the same tab, expand **Accounts** and choose **Log in as Insurer**. Open the ticket and click **Resume review**. Choose a linked policy for each expense and enter the covered amount. To split an expense between policies, click **Add another policy**. Explain any reductions, enter each used policy's excess and record the decision.
+4. Return to **Accounts** on the login page and choose **Log in as SME** to check the approved amount and reasons on the ticket. Use **Reset demo** there to restore the scenario.
 
 Each browser session has its own sample data. The standard login and signup forms are available in demo mode. To test insurer invites in the same preview, add `--demo` to your usual insurer startup command.
 
 ## Account access wireframe
 
-Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile go straight to **Overview**. Insurer accounts with access go straight to **Claims inbox**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
+Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile and insurer accounts with access go straight to their workspace's **Overview**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
+
+With `--demo`, choose **SME (sample)** or **Insurer (sample invite)** to create a password-based sample account. Signup opens the role's workspace immediately, with Meridian Goods' business profile for SMEs and Harbour Assurance's Overview for insurers. Use the same browser and a fictional email to log in again or reset the sample password.
 
 To test two accounts in one browser, open the same preview's **Log in** page in a new tab and sign in to the second account there. Each tab keeps its own account URL, so refreshing or logging out in one tab leaves the other account in place.
+
+### Reset a password in the preview
+
+With `node preview.mjs --demo`, enter the email of a sample account you created in the same browser. Type any OTP or leave all six boxes empty, then choose a new password. The preview saves the new password and opens that account's workspace. An unregistered fictional email can walk through the screens. Regular registered accounts use an issued reset code even in demo mode.
+
+To test an issued reset code:
+
+1. Create an SME or insurer account and enter the same password in both password fields.
+2. Open **Log in → Forgot password?** and enter that account's email. Click **Send reset code**.
+3. In the Node terminal, find **Password reset email** for your address and copy the six-digit **Reset code**. Enter it on **Enter your reset code** and click **Verify code**.
+4. On **Choose a new password**, enter and confirm the new password. Then log in with it. A successful reset signs that account out of its other tabs. Codes expire after 10 minutes and can be used once. Wait one minute before requesting a fresh code.
+
+The terminal acts as the test inbox for issued codes. One-click sample logins open the shared sample workspace directly. To test saving a password, create a sample account with an email and password first.
 
 ### Set up an SME Business Profile
 
@@ -52,6 +67,8 @@ Both suggestions are generated in the browser by reading the text of the email o
 
 ### Request an insurer invite
 
+For a walkthrough without a terminal invite, start `node preview.mjs --demo`. In **Get started**, choose **Insurer (sample invite)** and enter a fictional email. You can leave the invite field empty or type any code. This creates a sign-in in the sample Harbour Assurance workspace for that browser. **Reset demo** clears the sample sign-in and its associated workspace data.
+
 Stop the previous preview with **Ctrl+C**. Start the preview with an approved insurer domain and its organisation name.
 
 ```powershell
@@ -66,20 +83,26 @@ node preview.mjs 8080 --insurer "harbour-assurance.example=Harbour Assurance" --
 
 Open `http://127.0.0.1:8080` for the SME and both insurers. An insurer user requests an invite from the signup page, then copies the code for their address from the terminal. Harbour Assurance and Strait Mutual each have their own owner, team requests, and claims inbox.
 
-1. Open the printed URL and select **Get started → Insurer**. Enter an email on the approved domain, such as `mei@harbour-assurance.example`, and click **Request invite code**. Enter the code printed for that email in the terminal and submit the signup form. The first account registered for that insurer becomes its owner and opens **Claims inbox**.
+1. Open the printed URL and select **Get started → Insurer**. Enter an email on the approved domain, such as `mei@harbour-assurance.example`, and click **Request invite code**. Enter the code printed for that email in the terminal and submit the signup form. The first account registered for that insurer becomes its owner and opens **Overview**.
 2. In another tab, sign up as `daniel.lim@harbour-assurance.example` using that address's own invite code. On **Account**, click **Request access**.
 3. In Mei's tab, open **Account → Team access requests**. Click **Refresh requests** if the page is already open, then **Approve** Daniel. The **Decline** button leaves the inbox locked and allows Daniel to request access again.
 4. In Daniel's tab, click **Check access** to open **Claims inbox**. Both accounts see their insurer's claims. Only the first account can approve or decline team requests.
 
-The server matches the exact approved domain, stores a hash of each code in memory, and ties it to its recipient. Codes expire after 10 minutes, work once, and are replaced when the same address requests a fresh code. A different staff member on the approved domain can request a new code while the preview stays running.
+The server matches the exact approved domain, stores a hash of each code in memory, and ties it to its recipient. Redeeming the invite verifies the insurer's email for this walkthrough, and **Account → Insurer details** shows the verification status. Codes expire after 10 minutes, work once, and are replaced when the same address requests a fresh code. A different staff member on the approved domain can request a new code while the preview stays running.
 
 The terminal stands in for email delivery during the walkthrough. A transactional email service can send the same code later. PostgreSQL can persist accounts and invite records across server restarts.
 
 ### Insurer claims walkthrough
 
-Use the same preview address and port for both tabs. For example, open the SME workspace and the insurer inbox on `http://127.0.0.1:8081`. Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Log in as an insurer with inbox access, then open the new ticket using its number or the bell. Click **Start review** and request a document such as a repair quotation.
+The insurer sidebar also has **Policies**. **Catalogue** shows that insurer's cover in the same sample plans used by SME Insurance Options. **Issued policies** shows policy numbers, businesses, cover dates and the applicable plan terms after a signed-in SME completes sample checkout on the same preview. Use **Refresh** if the page was already open. A claim tied to an issued policy includes a link to that policy in the insurer's ticket details.
 
-In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, open the ticket, click **Resume review**, then approve or decline the claim and record a reason. The SME sees the decision and its reason on the same ticket. The preview shares document names and types. If the server is missing a ticket still saved in the SME's browser, Claims Centre resends it. Review history is held in Node memory, and two preview processes do not share ticket data.
+In **Catalogue**, click **Sync catalogue** to review a sample new product and a changed limit. Click **Publish changes**, then open **Insurance Options → All available** as the SME in the same preview. The new product has a **New** badge for 48 hours from publication and stays available after the badge expires. Catalogue changes live in Node memory until the preview stops. **Reset demo** also clears changes made through the sample accounts.
+
+Use the same preview address and port for both tabs. In **Claims Centre**, save an incident from a signed-in SME account. **Review & submit** shows insurers whose policies match the incident category and were active on the incident date. The SME chooses which of those insurers receive a ticket. If there is no match, the incident stays as a draft. The server checks the match again before creating each ticket. A policy cancelled after the incident can still match that earlier date.
+
+Use the two sample accounts to try an **Assets** claim with Harbour Assurance. For a separately registered test SME, first complete sample checkout to add cover for that business. **Explore workspace** supports practising the draft but shared tickets require a signed-in SME. In the insurer inbox, open the ticket using its number or the bell, click **Start review**, and request a document such as a repair quotation.
+
+In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, the **Evidence checklist** shows received, requested and missing items. Sign in as an SME to share a JPEG, PNG or WebP. The insurer can click the photo under **Shared evidence** to enlarge it. Other documents display their name and type. Click **Resume review** to allocate covered amounts and record reasons against the linked policies. The preview prevents allocations from exceeding the expense amount, applies each policy's limit and excess once, and shows both breakdowns to the SME on the same ticket. Claims Centre can resend a ticket from the SME's browser, and image previews and review history are held in Node memory until the server stops.
 
 After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
 
@@ -105,7 +128,7 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - Risk X-Ray records illustrative findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
 - Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
-- Use **Save draft** in Claims Centre to keep an incident and its preparation checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer. Submitted tickets show read-only review statuses. **Remove** clears the local claim and updates the preview inbox after confirmation.
+- Use **Save draft** in Claims Centre to keep an incident and its preparation checklists in the browser, then add and save its claimed expenses. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer. Submitted tickets show the insurer's review status and decision. **Remove** clears the local claim and updates the preview inbox after confirmation.
 - Review & Renewal monitors confirmed business changes, compares asset exposure with recorded policy limits, and generates independent coverage-gap alerts and periodic reminders. Emails are simulated locally, with previews; no actual email is sent.
 
 ## Review & Renewal — Business Change Tracker
@@ -117,6 +140,8 @@ In **Renewals due for review**, select **Review Renewal**. The summary shows the
 Choose **Renew existing coverage** or **Renew with recommended coverage adjustments**, then **Add renewal to cart**. Open **Cart → Proceed to checkout**, enter fictional billing/payment details and select **Record sample payment**. Adjustment is available when the selected policy's modelled equipment/stock exposure exceeds its limit. Other cover types retain their existing limit and require a separate terms review. Any remaining asset gaps are displayed and require acknowledgement before adding the renewal.
 
 Adding to cart stores a pending selection in `renewalCart`; policy records change only after sample payment. The existing shared cart supports renewals alongside Insurance Options selections, including removal and a combined premium total. Payment updates the selected policy's `limit` and `renewal` in place. Confirmation history is stored in `reviewMonitor.renewalHistory` with a payment reference; alerts and coverage results refresh through shared reassessment logic. Teammate Risk X-Ray findings remain intact. Renewal alone does not complete a business check-in or reset its reminder schedule. Checkout rejects stale offers before changing policies. Leaving checkout or removing an item does not renew it; re-adding a policy replaces its pending selection.
+
+New policy purchases made by a signed-in SME appear in the insurer's issued policy records. A simulated renewal updates the SME's browser records and history. The insurer's issued records and claim routing continue to use the issued policy terms.
 
 The mock annual premium is 0.8% of the chosen coverage limit, with a SGD 300 minimum. The new expiry is 12 calendar months after current expiry, or today for an expired policy; a prior lapse is not backdated. No payment, insurer communication or actual renewal occurs.
 

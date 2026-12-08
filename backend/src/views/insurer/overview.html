@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Insurer overview | SME Shield AI</title>
+  <link rel="stylesheet" href="/shared/styles.css">
+  <link rel="stylesheet" href="/features/insurer-claims%20-Favian/workspace.css">
+  <script src="/shared/auth.js" defer></script>
+  <script src="/shared/demo-data.js" defer></script>
+  <script src="/shared/app-shell.js" defer></script>
+  <script src="/shared/main.js" defer></script>
+  <script src="/features/insurer-claims%20-Favian/overview.js" defer></script>
+</head>
+<body class="workspace">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-insurer-overview-shell>
+    <aside class="sidebar" id="workspace-nav" aria-label="Insurer workspace navigation">
+      <a class="brand" href="{{accountPrefix}}/account/insurer/overview"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <nav aria-label="Insurer workspace">
+        <a href="{{accountPrefix}}/account/insurer/overview" aria-current="page">Overview</a>
+        <a href="{{accountPrefix}}/account/insurer">Claims inbox</a>
+        <a href="{{accountPrefix}}/account/insurer/policies">Policies</a>
+      </nav>
+      <div class="sidebar-session">
+        <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile">Account<span>{{displayName}}</span></a>
+        <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
+          <button type="submit" class="secondary">Log out</button>
+        </form>
+      </div>
+    </aside>
+    <header class="topbar">
+      <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
+      <span class="topbar-title">Overview</span>
+      <span class="organisation">{{organisation}}</span>
+    </header>
+  </div>
+  <main id="main-content" tabindex="-1" class="workspace-content insurer-overview">
+    <header class="insurer-workspace-header page-header">
+      <div>
+        <h1>Insurer overview</h1>
+        <p>Claims to review and policies coming up for renewal at {{organisation}}.</p>
+      </div>
+      <a class="button" href="{{accountPrefix}}/account/insurer">Open claims inbox</a>
+    </header>
+    <p class="feedback" id="account-feedback" role="status"></p>
+    <p class="feedback" id="overview-feedback" role="status">Loading your work queue…</p>
+    <div class="insurer-work-grid" id="insurer-work-queue" hidden></div>
+  </main>
+</body>
+</html>

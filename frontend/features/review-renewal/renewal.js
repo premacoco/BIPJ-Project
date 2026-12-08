@@ -87,6 +87,16 @@ window.ShieldRenewal = (() => {
     state.renewalCart = [];
     return records;
   }
+  function applySimulatedTerms(policies, history = []) {
+    const byId = new Map(policies.map(policy => [policy.id, policy]));
+    for (const renewal of [...history].reverse()) {
+      const policy = byId.get(renewal.policyId);
+      if (!renewal.simulated || !policy || policy.cancelledOn || policy.renewal !== renewal.previousExpiry ||
+          Number(policy.limit) !== renewal.previousLimit) continue;
+      byId.set(policy.id, { ...policy, limit: renewal.limit, renewal: renewal.renewal });
+    }
+    return [...byId.values()];
+  }
   function recommend(state, on = today()) {
     const monitor = ShieldReview.init(state);
     const assessment = ShieldReview.assess(state, monitor.business, [], on);
@@ -100,5 +110,5 @@ window.ShieldRenewal = (() => {
         action: due ? (gap ? 'Renew with recommended coverage adjustments' : 'Review renewal with existing coverage') : 'Review an adjustment to the current policy' };
     }).filter(item => item.gap || item.due) };
   }
-  return { quote, confirm, validateCart, addToCart, cartItems, completeCart, recommend };
+  return { quote, confirm, validateCart, addToCart, cartItems, completeCart, applySimulatedTerms, recommend };
 })();

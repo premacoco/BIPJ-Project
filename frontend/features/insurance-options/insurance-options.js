@@ -1,5 +1,4 @@
 (() => {
-  const options = ShieldDemoData.insuranceOptions;
   const form = document.getElementById('options-filters');
   const list = document.getElementById('insurance-options');
   const tabList = document.querySelector('.option-tabs');
@@ -15,7 +14,7 @@
   if (ShieldDemoData.categories.includes(gapCategory)) form.elements.namedItem('category').value = gapCategory;
 
   function availableOptions() {
-    return options.filter(option => !Shield.isOptionPurchased(option));
+    return Shield.insuranceOptions.filter(option => !Shield.isOptionPurchased(option));
   }
 
   function cleanBundle() {
@@ -370,13 +369,14 @@
       .map(option => ({ option, fit: evaluateGapFit(option, openGaps) }))
       .sort(compareRankedOptions);
 
-    const hiddenPurchasedCount = options.filter(option => Shield.isOptionPurchased(option) && matchesFilter(option)).length;
+    const hiddenPurchasedCount = Shield.insuranceOptions.filter(option => Shield.isOptionPurchased(option) && matchesFilter(option)).length;
     const recommendedMatches = unpurchasedMatches.filter(entry => entry.fit.isRecommended);
 
     recommendedCountBadge.textContent = String(recommendedMatches.length);
     allCountBadge.textContent = String(unpurchasedMatches.length);
 
-    const visibleEntries = activeTab === 'recommended' ? recommendedMatches : unpurchasedMatches;
+    const visibleEntries = activeTab === 'recommended' ? recommendedMatches : unpurchasedMatches
+      .sort((first, second) => (second.option.publishedAt ?? 0) - (first.option.publishedAt ?? 0));
     const relevantGaps = openGaps.filter(gap => !category || gap.category === category);
     const uncovered = Shield.totalUncovered(relevantGaps);
 
@@ -413,7 +413,10 @@
         ${option.image ? `<img class="option-image" src="${Shield.escape(Shield.root + option.image)}" alt="" loading="lazy">` : ''}
         <div class="option-header">
           <h2>${Shield.escape(option.name)}</h2>
-          ${fit.isRecommended ? `<span class="badge">${badgeLabel}</span>` : ''}
+          <div class="option-badges">
+            ${Shield.newOptionBadge(option)}
+            ${fit.isRecommended ? `<span class="badge">${badgeLabel}</span>` : ''}
+          </div>
         </div>
         <p>${Shield.escape(option.providers)}</p>
         <p><strong>${Shield.money(option.premium)}</strong> / year (illustrative)</p>
@@ -439,6 +442,7 @@
         </div>
       </article>`;
     }).join('');
+    Shield.expireNewOptionBadges(list);
   }
 
   list.addEventListener('click', event => {
@@ -463,7 +467,7 @@
     if (!button) return;
 
     const id = button.dataset.removeOption;
-    const option = options.find(item => item.id === id);
+    const option = Shield.insuranceOptions.find(item => item.id === id);
     Shield.state.bundle = Shield.state.bundle.filter(itemId => itemId !== id);
     Shield.state.autoBundleApplied = false;
     Shield.save();
@@ -515,6 +519,18 @@
     renderBundle();
     renderCustomisedBundle();
   });
+  if (window.ShieldInsuranceOptions) {
+    window.addEventListener('focus', async () => {
+      Shield.expireNewOptionBadges(list);
+      const changed = await Shield.refreshInsuranceOptions().catch(() => false);
+      if (!changed) return;
+      cleanBundle();
+      syncAutoCustomisedBundle();
+      render();
+      renderBundle();
+      renderCustomisedBundle();
+    });
+  }
   render();
   renderBundle();
   renderCustomisedBundle();

@@ -15,12 +15,13 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div data-profile-shell>
     <aside class="sidebar" id="workspace-nav" aria-label="Workspace navigation">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <a class="brand" href="{{accountPrefix}}/account/insurer/overview"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
       <nav aria-label="Workspace">
+        <a href="{{accountPrefix}}/account/insurer/overview" id="insurer-overview-link" {{inboxHidden}}>Overview</a>
         <a href="{{accountPrefix}}/account/insurer" id="insurer-inbox-link" {{inboxHidden}}>Claims inbox</a>
+        <a href="{{accountPrefix}}/account/insurer/policies" id="insurer-policies-link" {{inboxHidden}}>Policies</a>
       </nav>
       <div class="sidebar-session">
-        <a class="sidebar-profile-link" href="/login.html#sample-accounts" {{sampleHidden}}>Sample accounts</a>
         <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile" aria-current="page">Account<span data-account-name>{{displayName}}</span></a>
         <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
           <button type="submit" class="secondary">Log out</button>
@@ -42,6 +43,7 @@
         <dl class="profile-facts">
           <div><dt>Organisation</dt><dd>{{organisation}}</dd></div>
           <div><dt>Approved email domain</dt><dd>{{organisationDomain}}</dd></div>
+          <div><dt>Email verification</dt><dd>{{emailVerificationLabel}}</dd></div>
         </dl>
       </section>
     </div>
