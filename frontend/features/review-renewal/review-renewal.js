@@ -3,6 +3,8 @@
   const { escape: esc, money, date } = Shield;
   const $ = id => document.getElementById(id);
   const monitor = () => R.init(Shield.state);
+  const icon = name => '<svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#' + name + '"></use></svg>';
+  const empty = (name, text) => '<p class="empty-state review-empty">' + icon(name) + '<span>' + text + '</span></p>';
   const manual = $('business-change-form');
   const financial = $('financial-form');
   const preferences = $('reminder-form');
@@ -23,7 +25,7 @@
     const outcome = adjusted ? renewalOffer.adjusted : renewalOffer.existing;
     const limit = adjusted ? renewalOffer.recommendedLimit : renewalOffer.limit;
     const premium = adjusted ? renewalOffer.adjustedPremium : renewalOffer.existingPremium;
-    $('renewal-outcome').innerHTML = '<p>Proposed coverage: <strong>' + money(limit) + '</strong> · Mock annual premium: <strong>' + money(premium) + '</strong></p>' +
+    $('renewal-outcome').innerHTML = facts([['Proposed coverage', money(limit)], ['Mock annual premium', money(premium)]]) +
       (outcome.gaps.length ? '<p class="badge warning">' + (adjusted ? 'Remaining potential coverage gaps' : 'Retaining existing coverage leaves potential coverage gaps') + '</p>' + outcome.gaps.map(coverage).join('') : '<p class="review-success">No quantified asset shortfall in this renewal scenario.</p>') +
       (!renewalOffer.scope.length ? '<p>This policy does not have a quantified exposure model in this prototype. Review its terms separately; no automatic limit adjustment is proposed.</p>' : '');
     $('renewal-gap-ack').hidden = !outcome.gaps.length;
@@ -39,8 +41,8 @@
       renewalForm.reset();
       renewalForm.elements.coverage.querySelector('[value="adjusted"]').disabled = q.recommendedLimit === q.limit;
       if (recommended && q.recommendedLimit > q.limit) renewalForm.elements.coverage.value = 'adjusted';
-      $('renewal-summary').innerHTML = '<h3>' + esc(q.policyName) + '</h3><p>Insurer: <strong>' + esc(q.insurer) + '</strong></p>' +
-        '<p>Existing coverage: ' + money(q.limit) + ' · Current expiry: ' + date(q.expiry) + '</p><p>Proposed renewal expiry: <strong>' + date(q.renewal) + '</strong> · One-year term from ' + date(q.start) + '</p>' +
+      $('renewal-summary').innerHTML = '<div class="section-row"><h3>' + esc(q.policyName) + '</h3><span>' + esc(q.insurer) + '</span></div>' +
+        facts([['Existing coverage', money(q.limit)], ['Current expiry', date(q.expiry)], ['Proposed expiry', date(q.renewal)]]) + '<p>One-year term from ' + date(q.start) + '</p>' +
         (q.expiry < ShieldDemoData.dateFromToday() ? '<p class="badge warning">Expired policy: the simulated new term starts today. This does not cover a previous lapse.</p>' : '') +
         '<p>Latest completed business / coverage review: <strong>' + (monitor().lastReview ? date(monitor().lastReview) : 'Not completed yet — sample business data used') + '</strong></p>' +
         '<p>Update your information through the existing tracker, then reopen this renewal to refresh the offer.</p><a href="#business-tracker" id="renewal-update-business">Update business information</a>' +
@@ -60,6 +62,22 @@
   });
   renewalForm.elements.coverage.addEventListener('change', renderRenewalOutcome);
   $('cancel-renewal').addEventListener('click', closeRenewal);
+  $('renewal-success').addEventListener('click', event => {
+    if (event.target.closest('[data-view-renewal-cart]')) {
+      event.preventDefault();
+      // This link sits outside the cart; do not let the shell's outside-click
+      // handler close the dropdown immediately after we open it.
+      event.stopPropagation();
+      const cart = document.querySelector('[data-bundle-cart]');
+      cart.open = true;
+      cart.querySelector('summary').focus();
+      cart.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      message('renewal-success', '');
+    } else if (event.target.closest('[data-dismiss-renewal-flash]')) {
+      message('renewal-success', '');
+      document.querySelector('[data-bundle-cart]').querySelector('summary').focus();
+    }
+  });
   renewalForm.addEventListener('submit', event => {
     event.preventDefault();
     if (!renewalOffer || processing) return;
@@ -69,9 +87,9 @@
       const notice = save();
       closeRenewal();
       render();
-      message('renewal-success', 'Renewal added to your cart. Open Cart → Proceed to checkout to record the simulated payment and complete renewal.' + notice);
+      $('renewal-success').innerHTML = icon('check') + '<div><strong>Renewal successfully added to cart.</strong><p>Complete sample checkout to finish your renewal.' + esc(notice) + '</p><a href="#sme-cart-heading" data-view-renewal-cart>View cart</a></div><button type="button" class="text-button" data-dismiss-renewal-flash aria-label="Dismiss renewal success message">Dismiss</button>';
       document.querySelector('[data-bundle-cart]').open = true;
-      focus('renewal-success');
+      $('renewal-success').focus();
     } catch (error) { message('renewal-feedback', error.message); }
   });
   let selectedMethod = null;
@@ -81,6 +99,13 @@
   let registeredEmail = Shield.smeWorkspace?.accountEmail || '';
   const display = (key, value) => R.fields[key]?.money ? money(value) : String(value ?? '—');
   const timestamp = value => new Date(value).toLocaleString('en-SG');
+  // Presentation helpers only; assessment and renewal rules remain in their existing modules.
+  const facts = entries => '<dl class="review-facts">' + entries.map(([label, value, warning]) =>
+    '<div' + (warning ? ' class="needs-attention"' : '') + '><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>';
+  const deadline = expiry => {
+    const days = Math.round((Date.parse(expiry) - Date.parse(ShieldDemoData.dateFromToday())) / 86400000);
+    return days < 0 ? Math.abs(days) + ' days overdue' : days === 0 ? 'Due today' : 'Due in ' + days + ' days';
+  };
   const message = (id, value) => { $(id).textContent = value; };
   const focus = id => { $(id).focus(); $(id).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   function save() { return Shield.save() ? '' : ' Browser storage is unavailable; changes are only held for this page.'; }
@@ -127,29 +152,32 @@
     focus('change-preview');
   }
   function coverage(check) {
-    return '<p><strong>' + esc(check.policy) + '</strong>' + (check.insurer ? ' · ' + esc(check.insurer) : '') + '</p>' +
-      '<p>Existing limit: <strong>' + money(check.limit) + '</strong> · Updated exposure: <strong>' + money(check.exposure) + '</strong> · Estimated shortfall: <strong>' + money(check.shortfall) + '</strong></p>' +
+    // Visualise the recorded asset comparison only, not overall policy adequacy.
+    const percent = check.exposure > 0 ? Math.max(0, Math.min(100, check.limit / check.exposure * 100)) : null;
+    const visual = percent === null ? '' : '<div class="coverage-visual' + (check.shortfall > 0 ? ' has-shortfall' : '') + '"><div class="section-row"><span>' + icon('shield') + 'Recorded asset exposure within limit</span><strong>' + Math.floor(percent) + '%</strong></div><meter min="0" max="100" value="' + percent + '" aria-label="Recorded asset exposure within policy limit">' + Math.floor(percent) + '%</meter><p class="review-note">' + (check.shortfall > 0 ? 'Potential shortfall: ' + money(check.shortfall) + '. Review the recommendation below.' : 'Recorded asset exposure is within this limit.') + '</p></div>';
+    return '<div class="coverage-heading"><strong>' + esc(check.policy) + '</strong>' + (check.insurer ? '<span>' + esc(check.insurer) + '</span>' : '') + '</div>' +
+      facts([['Existing limit', money(check.limit)], ['Updated exposure', money(check.exposure)], ['Estimated shortfall', money(check.shortfall), check.shortfall > 0]]) + visual +
       '<details><summary>View recommendation and explanation</summary><p>' + esc(check.explanation) + '</p><p>' + (check.shortfall ? 'Losses above this limit may have to be funded by your business. ' + esc(check.action) : 'The recorded exposure is within this applicable limit. Recheck declared items when renewing.') + '</p></details>';
   }
   function renderAssessment() {
     const result = monitor().assessment;
-    $('assessment-results').innerHTML = !result ? '<p class="empty-state">Complete either update method to reassess coverage against your existing policies.</p>'
-      : '<div class="stack"><p class="' + (result.gaps.length ? 'badge warning' : 'review-success') + '">' +
-        (result.gaps.length ? result.gaps.length + ' potential coverage shortfall(s) identified' : 'Reassessment successful — no potential coverage gaps identified in the assessed asset limits.') + '</p>' +
+    $('assessment-results').innerHTML = !result ? empty('shield', 'Complete either update method to reassess coverage against your existing policies.')
+      : '<div class="stack"><p class="assessment-status ' + (result.gaps.length ? 'needs-attention' : 'review-success') + '">' +
+        icon(result.gaps.length ? 'alert' : 'check') + (result.gaps.length ? result.gaps.length + ' potential coverage shortfall(s) identified' : 'Reassessment successful — no potential coverage gaps identified in the assessed asset limits.') + '</p>' +
         '<p>Completed ' + date(result.date) + ' · ' + esc(result.source) + '. Based on policy records at that time.</p>' +
-        (result.aiAnalysis ? '<article class="managed-record"><h3>AI-assisted assessment summary</h3><span class="badge">Simulated AI insights</span><p>' + esc(result.aiAnalysis.summary) + '</p>' + result.aiAnalysis.insights.map(insight =>
+        (result.aiAnalysis ? '<article class="assessment-insights"><div class="section-row"><h3>AI-assisted assessment summary</h3><span class="review-note">Simulated insights</span></div><p>' + esc(result.aiAnalysis.summary) + '</p>' + result.aiAnalysis.insights.map(insight =>
           '<details><summary>' + esc(insight.title) + '</summary><p>Previous: ' + esc(insight.previous) + '</p><p>Updated: ' + esc(insight.updated) + '</p><p>' + esc(insight.explanation) + '</p><p>' +
           (insight.policies.length ? 'Policy candidates to review: ' + esc(insight.policies.join(', ')) + '.' : 'No specific policy match identified for this change; review the relevant schedules with your insurer.') +
           '</p><p>Simulated guidance does not verify policy wording or establish an additional coverage gap.</p></details>').join('') + '</article>' : '') +
         '<button type="button" class="secondary" data-review-recommendations>Review recommended coverage</button>' +
-        result.checks.map(c => '<article class="managed-record" id="coverage-' + esc(c.key) + '">' + coverage(c) + '<button type="button" class="secondary" data-review-recommendations>Review recommended coverage</button></article>').join('') +
+        '<div class="coverage-checks">' + result.checks.map(c => '<article class="coverage-check" id="coverage-' + esc(c.key) + '">' + coverage(c) + '</article>').join('') + '</div>' +
         (!result.aiAnalysis && result.recommendations.length ? '<h3>Other recommended policy reviews</h3>' + result.recommendations.map(r => '<details class="managed-record"><summary>' + esc(r.title) + ' — review declaration</summary><p>' + esc(r.explanation) + '</p><p>No quantified coverage gap is inferred from this change.</p></details>').join('') : '') +
         '<p class="review-note">Prototype comparison uses policy names and categories to infer asset scope. Actual cover depends on schedules, exclusions and valuation. Revenue and staffing are not compared directly with property limits.</p></div>';
   }
   function notificationCard(n, history) {
     const status = n.resolvedAt ? (n.type === 'periodic' ? 'Review completed' : 'Resolved by reassessment') : 'Outstanding';
     return '<article class="review-notification ' + n.type + (n.read ? ' is-read' : '') + '"' + (history ? ' id="notification-' + esc(n.id) + '"' : '') + '>' +
-      '<div class="section-row"><span class="badge ' + (n.type === 'gap' ? 'warning' : '') + '">' + (n.type === 'gap' ? 'Coverage gap alert' : 'Periodic review reminder') + '</span><span>' + status + ' · ' + (n.read ? 'Read' : 'Unread') + '</span></div>' +
+      '<div class="section-row"><span class="badge ' + (n.type === 'gap' ? 'warning' : '') + '">' + icon(n.type === 'gap' ? 'alert' : 'calendar') + (n.type === 'gap' ? 'Coverage gap alert' : 'Periodic review reminder') + '</span><span>' + status + ' · ' + (n.read ? 'Read' : 'Unread') + '</span></div>' +
       '<h3>' + esc(n.title) + '</h3><p>' + esc(timestamp(n.createdAt)) + (n.simulated ? ' · Scheduled-date simulation' : '') + '</p>' +
       (n.type === 'gap' ? coverage(n.coverage) : '<p>' + esc(n.frequency) + ' review scheduled for ' + date(n.due) + '. Update your business information using either method above.</p>') +
       '<div class="actions">' + (n.type === 'gap' ? '<button type="button" class="secondary" data-review-recommendations>Review recommended coverage</button>' : '<a href="#business-tracker">Open Business Change Tracker</a>') +
@@ -161,15 +189,17 @@
   }
   function renderNotifications() {
     const all = monitor().notifications;
-    $('active-notifications').innerHTML = all.filter(n => !n.resolvedAt).map(n => notificationCard(n, false)).join('') || '<p class="empty-state">No outstanding alerts. Coverage gaps and scheduled reminders will appear here independently.</p>';
-    $('notifications').innerHTML = all.map(n => notificationCard(n, true)).join('') || '<p class="empty-state">No notifications yet.</p>';
+    $('action-count').textContent = all.filter(n => !n.resolvedAt).length;
+    $('outstanding-alerts').classList.toggle('has-outstanding', all.some(n => !n.resolvedAt));
+    $('active-notifications').innerHTML = all.filter(n => !n.resolvedAt).map(n => notificationCard(n, false)).join('') || empty('check', 'No outstanding alerts. Coverage gaps and scheduled reminders will appear here independently.');
+    $('notifications').innerHTML = all.map(n => notificationCard(n, true)).join('') || empty('bell', 'No notifications yet.');
   }
   function renderRecommendations() {
     const result = ShieldRenewal.recommend(Shield.state);
     $('recommended-plans').innerHTML = result.policies.map(item => '<article class="managed-record"><h3>' + esc(item.policy.name) + '</h3><p>' + esc(item.policy.insurer) + ' · Expiry: ' + date(item.policy.renewal) + '</p><p><strong>' + esc(item.action) + '</strong></p>' +
       (item.check ? coverage(item.check) : '<p>No quantified asset exposure is assigned to this policy. Review its terms and declarations.</p>') +
       '<p>Current limit: ' + money(item.policy.limit) + ' · Recommended limit: ' + money(item.recommendedLimit) + '</p>' +
-      (item.due ? '<p>This policy is due within 45 days or overdue. Review the renewal proposal and remaining gaps before checkout.</p><button type="button" data-recommended-renewal="' + esc(item.policy.id) + '">Review Renewal</button>' :
+      (item.due ? '<p>This policy is due within 45 days or overdue. Review the renewal proposal and remaining gaps before checkout.</p><button type="button" data-recommended-renewal="' + esc(item.policy.id) + '">' + icon('refresh') + 'Review Renewal</button>' :
         '<p>Expiry is more than 45 days away. Ask the insurer to review an endorsement for the recorded shortfall now, rather than waiting for renewal. This prototype records renewals through checkout; an endorsement requires insurer confirmation.</p>') + '</article>').join('') +
       result.assessment.gaps.filter(gap => !gap.policyId).map(gap => '<article class="managed-record"><h3>Applicable coverage needed</h3>' + coverage(gap) + '<p>No existing policy can be renewed to address this exposure. Review available insurance options.</p><a href="../insurance-options/index.html">Explore insurance options</a></article>').join('') +
       (monitor().assessment?.recommendations ?? []).map(item => '<article class="managed-record"><h3>' + esc(item.title) + '</h3><p>' + esc(item.explanation) + '</p><p>Review policy terms with the insurer before choosing an adjustment or renewal. This change alone does not establish a quantified gap.</p></article>').join('');
@@ -178,18 +208,18 @@
   $('close-recommendations').addEventListener('click', () => { $('coverage-recommendations').hidden = true; });
   function render() {
     const m = monitor();
-    $('review-summary').innerHTML = [['Last business update', m.lastBusinessUpdate ? date(m.lastBusinessUpdate) : 'Sample baseline · ' + date(m.baselineDate)], ['Last coverage review', m.lastReview ? date(m.lastReview) : 'Not completed yet'], ['Next scheduled review', date(m.nextReview)]].map(([label, value]) => '<dl class="panel"><dt>' + label + '</dt><dd>' + value + '</dd></dl>').join('');
+    $('review-summary').innerHTML = [['Last business update', m.lastBusinessUpdate ? date(m.lastBusinessUpdate) : 'Sample baseline · ' + date(m.baselineDate)], ['Last coverage review', m.lastReview ? date(m.lastReview) : 'Not completed yet'], ['Next scheduled review', date(m.nextReview)]].map(([label, value], index) => '<dl><dt>' + icon(['business', 'shield', 'calendar'][index]) + label + '</dt><dd>' + value + '</dd></dl>').join('');
     preferences.elements.cadence.value = m.frequency;
     preferences.elements.customMonths.value = m.customMonths ?? 6;
     toggleCustomPeriod();
     preferences.elements.email.value = registeredEmail || m.email;
     message('preference-dates', 'Last completed review: ' + (m.lastReview ? date(m.lastReview) : 'Not completed yet') + ' · Next scheduled review: ' + date(m.nextReview));
     const renewals = Shield.renewals();
-    $('renewals').innerHTML = renewals.length ? '<ul class="plain-list">' + renewals.map(p => '<li><strong>' + esc(p.name) + '</strong><p>' + esc(p.insurer) + ' · ' + (p.renewal < ShieldDemoData.dateFromToday() ? 'Overdue · ' : '') + date(p.renewal) + '</p><button type="button" class="secondary" data-renew-policy="' + esc(p.id) + '">Review Renewal</button></li>').join('') + '</ul>' : '<p class="empty-state">No renewals due within 45 days.</p>';
-    $('renewal-history').innerHTML = (m.renewalHistory ?? []).map(r => '<article class="managed-record"><h3>' + esc(r.policyName) + '</h3><p>' + esc(r.insurer) + ' · ' + esc(timestamp(r.completedAt)) + ' · Simulated renewal</p><p>Expiry: ' + date(r.previousExpiry) + ' → ' + date(r.renewal) + '</p><p>Coverage: ' + money(r.previousLimit) + ' → ' + money(r.limit) + ' · Mock annual premium: ' + money(r.premium) + '</p>' + (r.paymentReference ? '<p>Sample payment reference: ' + esc(r.paymentReference) + '</p>' : '') + '<p>' + (r.choice === 'adjusted' ? 'Recommended coverage adjustment selected.' : 'Existing coverage retained.') + ' Remaining asset gaps at confirmation: ' + r.remainingGaps.length + '.</p></article>').join('') || '<p class="empty-state">No simulated renewals confirmed yet.</p>';
-    $('change-history').innerHTML = [...Shield.state.changes].reverse().map(c => '<article class="change-entry"><h3>' + esc(c.type) + '</h3><p>' + date(c.date) + ' · ' + esc(c.source || 'Manual check-in (legacy record)') + (c.detectedAt ? ' · Detected ' + esc(timestamp(c.detectedAt)) : '') + '</p>' +
+    $('renewals').innerHTML = renewals.length ? '<div class="table-wrap" tabindex="0" role="region" aria-label="Policies due for renewal"><table><thead><tr><th scope="col">Policy / insurer</th><th scope="col" class="numeric">Coverage limit</th><th scope="col">Expiry</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>' + renewals.map(p => '<tr><td><strong>' + esc(p.name) + '</strong><p>' + esc(p.insurer) + '</p></td><td class="numeric">' + money(p.limit) + '</td><td>' + date(p.renewal) + '</td><td class="needs-attention">' + esc(deadline(p.renewal)) + '</td><td><button type="button" class="secondary" data-renew-policy="' + esc(p.id) + '" aria-label="Review Renewal for ' + esc(p.name) + '">' + icon('refresh') + 'Review Renewal</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="empty-state">No renewals due within 45 days. Your policy records will appear here as their renewal dates approach.</p>';
+    $('renewal-history').innerHTML = (m.renewalHistory ?? []).map(r => '<details class="activity-entry"><summary><span>' + esc(r.policyName) + '</span><span class="activity-meta">' + date(r.completedAt.slice(0, 10)) + ' · Simulated renewal completed</span></summary><div class="activity-detail"><p>' + esc(r.insurer) + ' · ' + esc(timestamp(r.completedAt)) + '</p>' + facts([['Previous expiry', date(r.previousExpiry)], ['New expiry', date(r.renewal)], ['Mock annual premium', money(r.premium)]]) + '<p>Coverage: ' + money(r.previousLimit) + ' → ' + money(r.limit) + '</p>' + (r.paymentReference ? '<p>Sample payment reference: <strong>' + esc(r.paymentReference) + '</strong></p>' : '') + '<p>' + (r.choice === 'adjusted' ? 'Recommended coverage adjustment selected.' : 'Existing coverage retained.') + ' Remaining asset gaps at confirmation: ' + r.remainingGaps.length + '.</p></div></details>').join('') || '<p class="empty-state">No completed renewals yet. Complete sample checkout to record a renewal here.</p>';
+    $('change-history').innerHTML = [...Shield.state.changes].reverse().map(c => '<details class="activity-entry"><summary><span>' + esc(c.type) + '</span><span class="activity-meta">' + date(c.date) + ' · ' + esc(c.source || 'Manual check-in (legacy record)') + '</span></summary><div class="activity-detail">' + (c.detectedAt ? '<p>Detected ' + esc(timestamp(c.detectedAt)) + '</p>' : '') +
       (c.key ? comparison([c]) : '') + (c.details ? '<p>' + esc(c.details) + '</p>' : '') + (c.documentName ? '<p>Document: ' + esc(c.documentName) + ' · Simulated extraction</p>' : '') +
-      '<span class="badge">' + (c.reassessed ? 'Reassessment completed' : 'Previous business change record') + '</span></article>').join('') || '<p class="empty-state">No confirmed business changes yet.</p>';
+      '<p class="review-note">' + (c.reassessed ? 'Reassessment completed' : 'Previous business change record') + '</p></div></details>').join('') || '<p class="empty-state">No confirmed business changes yet. Changes appear after you confirm a business check-in.</p>';
     renderAssessment();
     renderNotifications();
     if (!$('coverage-recommendations').hidden) renderRecommendations();
