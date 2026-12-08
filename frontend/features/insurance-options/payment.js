@@ -1,6 +1,6 @@
 (() => {
   const { escape, money, date } = Shield;
-  const options = ShieldDemoData.insuranceOptions;
+  const options = Shield.insuranceOptions;
   const container = document.getElementById('payment-content');
 
   const selected = [...new Set(Shield.state.bundle)]
@@ -155,7 +155,8 @@
         for (const [risk, cover, limit, insurer] of option.covers) {
           Shield.state.policies.push({
             id: Shield.uid(), optionId: option.id, name: `${option.name} — ${cover}`,
-            insurer, category: risk, limit, renewal: renewalDate, source: 'Sample bundle checkout'
+            insurer, category: risk, limit, renewal: renewalDate, source: 'Sample bundle checkout',
+            clauses: [...option.clauses], exclusions: option.exclusions
           });
         }
       }

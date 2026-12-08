@@ -12,9 +12,26 @@
   border-radius: 0.65rem;
   padding: 0.9rem 1rem;
 }
-.insurer-policy summary { cursor: pointer; font-weight: 750; }
-.insurer-policy summary .badge { margin-left: 0.35rem; vertical-align: middle; }
-.insurer-policy > p { margin-top: 0.25rem; }
+.insurer-policy summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.insurer-policy summary::-webkit-details-marker { display: none; }
+.insurer-policy summary > span:first-child { flex: 1 1 15rem; min-width: 0; }
+.insurer-policy summary::after { content: '›'; color: var(--accent); font-size: 1.35rem; line-height: 1; }
+.insurer-policy[open] summary::after { transform: rotate(90deg); }
+.policy-subtitle { display: block; color: var(--muted); font-size: 0.86rem; margin-top: 0.15rem; overflow-wrap: anywhere; }
+.policy-toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.policy-toolbar label:first-child { flex: 1 1 15rem; }
+.policy-toolbar label { max-width: 100%; }
+.policy-metrics .insurer-work-card { gap: 0.2rem; }
+.policy-metrics dt { font-size: 0.9rem; color: var(--muted); }
+.policy-metrics dd { font-size: 1.65rem; font-weight: 800; line-height: 1.15; }
 .insurer-policy[open] { background: #f7fbfa; border-color: #b6d4cd; }
 .issued-facts {
   display: grid;

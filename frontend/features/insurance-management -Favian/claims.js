@@ -19,11 +19,8 @@
   intake.elements.namedItem('incidentDate').max = today();
   const requestedFilter = new URLSearchParams(window.location.search).get('status');
   let activeFilter = ['draft', 'open', 'resolved'].includes(requestedFilter) ? requestedFilter : 'all';
-  const checklists = {
-    Cyber: ['Incident timeline and affected systems', 'Incident response report', 'Recovery invoices or cost estimates'],
-    'Supply chain': ['Commercial invoice', 'Bill of lading or delivery record', 'Photos or records of the affected goods'],
-    Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations']
-  };
+  const checklists = ShieldDemoData.claimDocumentTypes;
+  const previewFormats = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
   function ticketId(claim, number) {
     return `${claim.id}:${number}`;
@@ -138,6 +135,33 @@
     return documents.length ? `<ul class="plain-list">${documents.map(document =>
       `<li><strong>${escape(document.name)}</strong><p>${escape(document.type)}</p></li>`).join('')}</ul>`
       : '<p class="empty-state">No documents recorded for this claim yet.</p>';
+  }
+
+  async function uploadPreview(file) {
+    const bitmap = await createImageBitmap(file);
+    let image;
+    try {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d', { alpha: false });
+      for (const maximum of [1000, 720, 480]) {
+        const scale = Math.min(1, maximum / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        image = canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+        if (image.length <= 345000) break;
+      }
+    } finally {
+      bitmap.close();
+    }
+    const response = await fetch(ShieldShell.accountPath('/api/auth/claim-evidence'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'The image could not be recorded.');
+    return result.id;
   }
 
   function ticketStatus(ticket) {
@@ -311,14 +335,16 @@
               <summary>Record a document</summary>
               <form data-document-form aria-label="Record a document for ${number}">
                 <div class="form-grid">
-                  <label>Sample file<input type="file" name="document" required></label>
+                  <label>Document file<input type="file" name="document" required></label>
                   <label>Document type<select name="documentType">
                     <option>General supporting document</option>
                     ${[...new Set(claim.packs.flatMap(pack => pack.items.map(item => item.label)))].map(label =>
                       `<option>${escape(label)}</option>`).join('')}
                   </select></label>
                 </div>
-                <p class="claim-row-meta">Only the file name and document type are saved.</p>
+                <p class="claim-row-meta">${Shield.smeWorkspace
+                  ? 'JPG, PNG and WebP files can be previewed once you share them with the insurer. Other files are listed by name.'
+                  : 'Files are listed by name. Sign in as an SME to share image previews.'}</p>
                 <button type="submit" class="secondary">Record document</button>
               </form>
             </details>
@@ -481,7 +507,7 @@
     article.querySelector('[data-claim-feedback]').textContent = 'Checklist updated.';
   });
 
-  list.addEventListener('submit', event => {
+  list.addEventListener('submit', async event => {
     event.preventDefault();
     const article = event.target.closest('[data-claim]');
     refresh();
@@ -543,12 +569,32 @@
         feedback.textContent = 'Choose a sample file to record.';
         return;
       }
-      (claim.documents ??= []).push({ name: values.document.name, type: values.documentType });
-      Shield.save();
-      article.querySelector('[data-claim-documents]').innerHTML = renderDocuments(claim.documents);
-      updateSubmission(article, claim);
-      event.target.reset();
-      feedback.textContent = 'Document recorded.';
+      const form = event.target;
+      const button = form.querySelector('button');
+      const documentRecord = { name: values.document.name, type: values.documentType };
+      button.disabled = true;
+      try {
+        if (Shield.smeWorkspace && previewFormats.has(values.document.type)) {
+          feedback.textContent = 'Preparing the photo preview…';
+          documentRecord.evidenceId = await uploadPreview(values.document);
+        }
+        refresh();
+        const current = Shield.state.claims.find(record => record.id === claim.id);
+        if (!current) throw new Error('This claim was removed before the document was recorded.');
+        (current.documents ??= []).push(documentRecord);
+        if (!Shield.save()) throw new Error('The browser could not save this document record.');
+        const visible = document.getElementById(anchor(current));
+        if (visible) {
+          visible.querySelector('[data-claim-documents]').innerHTML = renderDocuments(current.documents);
+          updateSubmission(visible, current);
+          visible.querySelector('[data-document-form]').reset();
+          visible.querySelector('[data-claim-feedback]').textContent = 'Document recorded.';
+        }
+      } catch (error) {
+        feedback.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
       return;
     }
 

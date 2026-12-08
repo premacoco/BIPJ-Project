@@ -3,19 +3,8 @@ import demoData from '../../../../frontend/shared/demo-data.js';
 import { insurerKey } from './preview-delivery.js';
 
 const { dateFromToday, insuranceOptions } = demoData;
-const optionsById = new Map(insuranceOptions.map(option => [option.id, option]));
 
-export function catalogueFor(organisation) {
-  const key = insurerKey(organisation);
-  return insuranceOptions.flatMap(option => {
-    const covers = option.covers.filter(([, , , insurer]) => insurerKey(insurer) === key);
-    if (!covers.length) return [];
-    const { id, name, premium, clauses, exclusions } = option;
-    return [{ id, name, premium, clauses, exclusions, covers, sharedPlan: covers.length !== option.covers.length }];
-  });
-}
-
-export function createIssuedPolicies() {
+export function createIssuedPolicies(listOptions = () => insuranceOptions) {
   const policies = new Map();
   let nextNumber = 1;
 
@@ -37,6 +26,7 @@ export function createIssuedPolicies() {
   }
 
   function checkout(organisationId, business, optionIds) {
+    const optionsById = new Map(listOptions().map(option => [option.id, option]));
     if (!Array.isArray(optionIds) || !optionIds.length || optionIds.length > optionsById.size ||
         !optionIds.every(id => optionsById.has(id))) {
       return { status: 400, error: 'Choose at least one available insurance option.' };

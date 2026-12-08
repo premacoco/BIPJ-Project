@@ -8,6 +8,15 @@ const shieldDemoData = (() => {
   };
 
   const categories = ['Cyber', 'Supply chain', 'Assets'];
+  const claimDocumentTypes = {
+    Cyber: ['Incident timeline and affected systems', 'Incident response report', 'Recovery invoices or cost estimates'],
+    'Supply chain': ['Commercial invoice', 'Bill of lading or delivery record', 'Photos or records of the affected goods'],
+    Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations']
+  };
+
+  function policyRenewingSoon(policy) {
+    return !policy.cancelledOn && policy.renewal >= dateFromToday() && policy.renewal <= dateFromToday(30);
+  }
 
   const gapEstimates = {
     'cyber-recovery': 50000,
@@ -224,7 +233,8 @@ const shieldDemoData = (() => {
     return previousLabel?.[1] ?? key;
   }
 
-  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels, insurerKey };
+  return { create, dateFromToday, categories, gapEstimates, insuranceOptions, updateSavedLabels, insurerKey,
+    claimDocumentTypes, policyRenewingSoon };
 })();
 
 if (typeof window !== 'undefined') window.ShieldDemoData = shieldDemoData;

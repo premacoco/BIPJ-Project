@@ -43,7 +43,7 @@
     }
 
     const linkedGaps = Shield.state.gaps.filter(gap => gap.policyId === policy.id);
-    const matchingOption = ShieldDemoData.insuranceOptions?.find(option =>
+    const matchingOption = Shield.insuranceOptions.find(option =>
       policy.optionId === option.id ||
       option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
     );

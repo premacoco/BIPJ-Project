@@ -2,7 +2,9 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { createClaimsDemo } from './features/insurance-management/claims-demo.js';
-import { catalogueFor, createIssuedPolicies } from './features/insurer-claims/issued-policies.js';
+import { createClaimEvidence, evidenceBodyLimit } from './features/insurer-claims/claim-evidence.js';
+import { createInsuranceCatalogue } from './features/insurer-claims/insurance-catalogue.js';
+import { createIssuedPolicies } from './features/insurer-claims/issued-policies.js';
 import { createPreviewDelivery } from './features/insurer-claims/preview-delivery.js';
 import { createSmeOrganisations } from './features/insurance-management/sme-organisations.js';
 import { createInsurerAccess } from './features/insurer-claims/insurer-access.js';
@@ -15,6 +17,7 @@ const sessionSeconds = 8 * 60 * 60;
 const smeDashboard = '/features/insurance-management%20-Favian/dashboard.html';
 const insurerView = new URL('./views/insurer/claims.html', import.meta.url);
 const insurerPoliciesView = new URL('./views/insurer/policies.html', import.meta.url);
+const insurerOverviewView = new URL('./views/insurer/overview.html', import.meta.url);
 const profileView = new URL('./views/profile.html', import.meta.url);
 const emailPattern = /^[^\s@\x00-\x1f\x7f]+@[^\s@\x00-\x1f\x7f]+\.[^\s@\x00-\x1f\x7f]+$/;
 
@@ -76,10 +79,14 @@ async function readBody(request, limit = 4096) {
 export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) {
   const accounts = new Map();
   const sessions = new Map();
-  const issuedPolicies = createIssuedPolicies();
+  const catalogue = createInsuranceCatalogue();
+  const issuedPolicies = createIssuedPolicies(catalogue.list);
+  const evidence = createClaimEvidence();
   const regular = {
-    delivery: createPreviewDelivery(issuedPolicies.forTicket),
+    delivery: createPreviewDelivery(issuedPolicies.forTicket, evidence.isOwned),
     issuedPolicies,
+    catalogue,
+    evidence,
     smeOrganisations: createSmeOrganisations(email => accounts.get(email)),
     insurerAccess: createInsurerAccess(),
     assessments: createAssessments()
@@ -128,7 +135,8 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
 
   function openAccount(session, account) {
     session.accountsById.set(account.id, account);
-    return `/account/as/${account.id}/account/${account.role}`;
+    const workspace = account.role === 'insurer' ? '/account/insurer/overview' : '/account/sme';
+    return `/account/as/${account.id}${workspace}`;
   }
 
   function signIn(request, response, account, status) {
@@ -248,8 +256,49 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     }
     const account = accountFor(request, accountId);
     const sample = account?.sample;
-    const { delivery, smeOrganisations, insurerAccess, assessments, issuedPolicies } = sample ?? regular;
+    const { delivery, smeOrganisations, insurerAccess, assessments, issuedPolicies, evidence, catalogue: workspaceCatalogue } = sample ?? regular;
+    const smeCatalogue = accountId ? workspaceCatalogue : regular.catalogue;
     const prefix = accountId ? `/account/as/${accountId}` : '';
+
+    if (path === '/api/auth/claim-evidence') {
+      if (request.method !== 'POST') {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+      } else if (!accountId || !smeOrganisations.context(account)?.businessProfile || request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open the Claims Centre as a signed-in SME to record an image preview.' });
+      } else {
+        const body = await readBody(request, evidenceBodyLimit + 100);
+        const current = accountFor(request, accountId);
+        const { status, ...result } = current
+          ? evidence.upload(current.smeOrganisationId, body?.image)
+          : { status: 401, error: 'Log in again to record the image.' };
+        respond(response, status, result);
+      }
+      return;
+    }
+
+    if (path === '/api/auth/insurer-evidence') {
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
+      } else if (insurerAccess.context(account)?.status !== 'approved') {
+        respond(response, 403, { error: 'Your account needs approved insurer access.' });
+      } else {
+        const params = new URL(request.url, origin).searchParams;
+        const ticket = delivery.forInsurer(account.organisation).find(item => item.id === params.get('ticket'));
+        const id = params.get('image');
+        const permitted = ticket && id && (ticket.documents.some(document => document.evidenceId === id) ||
+          ticket.review.requests.some(item => item.response?.evidenceId === id));
+        const bytes = permitted ? evidence.get(id) : undefined;
+        if (bytes) {
+          response.writeHead(200, {
+            'Content-Type': 'image/jpeg', 'Content-Length': bytes.length, 'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin'
+          }).end(request.method === 'HEAD' ? undefined : bytes);
+        } else {
+          respond(response, 404, { error: 'Image preview unavailable for this ticket.' });
+        }
+      }
+      return;
+    }
     if (path === '/api/auth/insurer-policies') {
       if (request.method !== 'GET') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
@@ -259,9 +308,32 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         respond(response, 403, { error: 'Your account needs approved insurer access.' });
       } else {
         respond(response, 200, {
-          catalogue: catalogueFor(account.organisation), issued: issuedPolicies.forInsurer(account.organisation)
+          catalogue: workspaceCatalogue.forInsurer(account.organisation),
+          issued: issuedPolicies.forInsurer(account.organisation)
         });
       }
+      return;
+    }
+    if (path === '/api/auth/insurer-catalogue-sync') {
+      if (!['GET', 'POST'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, POST' });
+      } else if (!account) {
+        respond(response, 401, { error: 'Log in to sync your insurer catalogue.' });
+      } else if (insurerAccess.context(account)?.status !== 'approved') {
+        respond(response, 403, { error: 'Your account needs approved insurer access.' });
+      } else if (request.method === 'GET') {
+        respond(response, 200, workspaceCatalogue.previewSync(account.organisation));
+      } else if (request.headers.origin !== origin) {
+        respond(response, 403, { error: 'Open your insurer catalogue from this preview.' });
+      } else {
+        const published = workspaceCatalogue.publishSync(account.organisation);
+        respond(response, 200, { published, catalogue: workspaceCatalogue.forInsurer(account.organisation) });
+      }
+      return;
+    }
+    if (path === '/api/auth/insurance-options') {
+      if (request.method === 'GET') respond(response, 200, { options: smeCatalogue.list() });
+      else respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
       return;
     }
 
@@ -334,7 +406,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       return;
     }
 
-    if (['/account/sme', '/account/insurer', '/account/insurer/policies', '/account/profile'].includes(path)) {
+    if (['/account/sme', '/account/insurer', '/account/insurer/overview', '/account/insurer/policies', '/account/profile'].includes(path)) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, HEAD' });
         return;
@@ -348,7 +420,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         response.writeHead(303, { Location: `/account/as/${account.id}${path}${query}`, 'Cache-Control': 'no-store' }).end();
         return;
       }
-      const isInsurerPage = path === '/account/insurer/policies';
+      const isInsurerPage = path.startsWith('/account/insurer');
       if (path !== '/account/profile' && path !== `/account/${account.role}` && !(isInsurerPage && account.role === 'insurer')) {
         respond(response, 403, { error: 'This workspace is restricted to the other account type.' });
         return;
@@ -377,7 +449,8 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
           response.writeHead(303, { Location: `${prefix}/account/profile#insurer-access`, 'Cache-Control': 'no-store' }).end();
           return;
         }
-        await serveView(request, response, isInsurerPage ? insurerPoliciesView : insurerView, {
+        const view = path.endsWith('/overview') ? insurerOverviewView : path.endsWith('/policies') ? insurerPoliciesView : insurerView;
+        await serveView(request, response, view, {
           accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName,
           sampleHidden: sample ? '' : 'hidden'
         });
@@ -395,12 +468,12 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         context.assessment = assessments.summary(context.id, context.businessProfile.industry);
         context.issuedPolicies = issuedPolicies.forSme(context.id);
         if (sample) {
-          const claim = structuredClone(sample.claim);
-          const updates = delivery.updates(sample.source, context.id);
-          for (const ticket of claim.tickets) {
-            ticket.review = updates.find(({ id }) => id === `${claim.id}:${ticket.number}`)?.review;
+          const claims = structuredClone(sample.claims);
+          const reviews = new Map(delivery.updates(sample.source, context.id).map(({ id, review }) => [id, review]));
+          for (const claim of claims) {
+            for (const ticket of claim.tickets) ticket.review = reviews.get(`${claim.id}:${ticket.number}`);
           }
-          context.sample = { claim, source: sample.source };
+          context.sample = { claims, source: sample.source };
         }
       }
       response.writeHead(200, {
@@ -408,7 +481,8 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         'Cache-Control': 'no-store',
         'Cross-Origin-Resource-Policy': 'same-origin'
       });
-      response.end(`window.ShieldSmeWorkspace = ${JSON.stringify(context)};`);
+      response.end(`window.ShieldSmeWorkspace = ${JSON.stringify(context)};
+window.ShieldInsuranceOptions = ${JSON.stringify(smeCatalogue.list())};`);
       return;
     }
 

@@ -8,12 +8,14 @@ window.Shield = (() => {
   let storageAvailable = true;
   let updateTicketNotifications;
   let updateBundleCart;
+  let insuranceOptions = window.ShieldInsuranceOptions ?? ShieldDemoData.insuranceOptions;
+  const newBadgeTimers = new WeakMap();
 
   function initialState() {
     const records = ShieldDemoData.create();
     if (smeWorkspace?.sample) {
-      records.claims = [structuredClone(smeWorkspace.sample.claim)];
-      records.nextClaimNumber = smeWorkspace.sample.claim.number + 1;
+      records.claims = structuredClone(smeWorkspace.sample.claims);
+      records.nextClaimNumber = 1 + Math.max(0, ...records.claims.map(claim => claim.number));
     }
     return records;
   }
@@ -38,6 +40,37 @@ window.Shield = (() => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? 'Your issued policies could not be updated.');
     mergeIssuedPolicies(result.policies);
+  }
+
+  async function refreshInsuranceOptions() {
+    const response = await fetch(ShieldShell.accountPath('/api/auth/insurance-options'));
+    if (!response.ok) throw new Error('Could not refresh insurance options.');
+    const { options } = await response.json();
+    if (JSON.stringify(insuranceOptions) === JSON.stringify(options)) return false;
+    insuranceOptions = options;
+    updateBundleCart?.();
+    return true;
+  }
+
+  function newOptionBadge({ publishedAt }) {
+    if (!Number.isFinite(publishedAt)) return '';
+    const expires = publishedAt + 48 * 60 * 60 * 1000;
+    const now = Date.now();
+    return publishedAt <= now && now < expires ? `<span class="badge" data-new-option-until="${expires}">New</span>` : '';
+  }
+
+  function expireNewOptionBadges(container) {
+    clearTimeout(newBadgeTimers.get(container));
+    const now = Date.now();
+    let nextExpiry = Infinity;
+    for (const badge of container.querySelectorAll('[data-new-option-until]')) {
+      const expires = Number(badge.dataset.newOptionUntil);
+      if (expires <= now) badge.remove();
+      else nextExpiry = Math.min(nextExpiry, expires);
+    }
+    if (Number.isFinite(nextExpiry)) {
+      newBadgeTimers.set(container, setTimeout(() => expireNewOptionBadges(container), nextExpiry - now));
+    }
   }
 
   function refresh() {
@@ -127,7 +160,7 @@ window.Shield = (() => {
 
   function matchingOptionForPolicy(policy) {
     if (!policy) return null;
-    return ShieldDemoData.insuranceOptions?.find(option =>
+    return insuranceOptions.find(option =>
       policy.optionId === option.id ||
       policy.name === option.name ||
       option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
@@ -391,11 +424,10 @@ window.Shield = (() => {
     escape,
     money,
     getCart() {
-      const options = ShieldDemoData.insuranceOptions ?? [];
-      const validIds = new Set(options.filter(option => !isOptionPurchased(option)).map(option => option.id));
+      const validIds = new Set(insuranceOptions.filter(option => !isOptionPurchased(option)).map(option => option.id));
       const selected = [...new Set(state.bundle)]
         .filter(id => validIds.has(id))
-        .map(id => options.find(option => option.id === id))
+        .map(id => insuranceOptions.find(option => option.id === id))
         .filter(Boolean);
       return { selected, summary: summarizeBundle(selected) };
     },
@@ -417,6 +449,8 @@ window.Shield = (() => {
   return {
     storageKey: key, refresh, smeWorkspace,
     get state() { return state; },
+    get insuranceOptions() { return insuranceOptions; },
+    refreshInsuranceOptions, newOptionBadge, expireNewOptionBadges,
     root, save, reset, escape, money, date, uid, notify, formValues, renewals, updateIssuedPolicies,
     gapExposure, totalUncovered, gapBreakdown, renderGapChart,
     summarizeBundle, renderBundleSummary, isOptionPurchased, isPurchasedPolicy

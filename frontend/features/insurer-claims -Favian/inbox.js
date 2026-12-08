@@ -3,17 +3,21 @@
   const { load, refreshDelivered, markRead, updateReview, url } = InsurerTickets;
   const inboxPath = ShieldShell.accountPath('/account/insurer');
   const policiesPath = ShieldShell.accountPath('/account/insurer/policies');
-  const ticketId = new URLSearchParams(window.location.search).get('ticket');
+  const query = new URLSearchParams(window.location.search);
+  const ticketId = query.get('ticket');
   const inbox = document.getElementById('insurer-inbox');
   const filter = document.getElementById('insurer-filter');
   const detail = document.getElementById('insurer-ticket-detail');
   const notifications = document.getElementById('insurer-notifications');
   const notificationMenu = notifications.closest('details');
   const unreadBadge = document.getElementById('insurer-unread');
+  const imageDialog = document.getElementById('insurer-image-dialog');
+  const imageContent = document.getElementById('insurer-image-content');
   const statusStyles = {
     New: 'new', 'In review': 'review', 'Documents requested': 'documents',
     'Documents received': 'review', 'Review complete': 'complete', Approved: 'approved', Declined: 'declined'
   };
+  if (Array.from(filter.options).some(option => option.value === query.get('status'))) filter.value = query.get('status');
 
   function statusBadge(status) {
     return `<span class="badge insurer-status" data-status="${statusStyles[status] ?? 'complete'}">${escape(status)}</span>`;
@@ -78,6 +82,46 @@
           : '<p>Waiting for the SME to respond to the outstanding requests.</p>'}`;
   }
 
+  function imageUrl(ticket, evidenceId) {
+    const path = ShieldShell.accountPath('/api/auth/insurer-evidence');
+    return `${path}?${new URLSearchParams({ ticket: ticket.id, image: evidenceId })}`;
+  }
+
+  function renderEvidence(ticket, documents) {
+    if (!documents.length) return '<p class="empty-state">No documents have been shared on this ticket yet.</p>';
+    return `<ul class="evidence-grid">${documents.map(document => {
+      const preview = document.evidenceId ? imageUrl(ticket, document.evidenceId) : '';
+      return `<li>
+        ${preview ? `<button type="button" class="evidence-photo" data-image-preview="${escape(preview)}" data-image-name="${escape(document.name)}" aria-label="Open photo ${escape(document.name)}">
+          <img src="${escape(preview)}" alt="" loading="lazy">
+        </button>` : ''}
+        <strong>${escape(document.name)}</strong><p>${escape(document.type)}</p>
+      </li>`;
+    }).join('')}</ul>`;
+  }
+
+  function renderChecklist(ticket, documents) {
+    const items = ShieldDemoData.claimDocumentTypes[ticket.category];
+    if (!Array.isArray(items) || !items.length) return '';
+    const { requests, status } = ticket.review;
+    const canRequest = ['In review', 'Documents requested', 'Documents received'].includes(status);
+    return `<section class="panel">
+      <h2>Evidence checklist</h2>
+      <ul class="plain-list evidence-checklist">${items.map(type => {
+        const related = requests.filter(item => item.documentType === type || item.name === type);
+        const received = documents.some(document => document.type === type) || related.some(item => item.response);
+        const pending = related.some(item => !item.response);
+        return `<li class="section-row">
+          <span>${escape(type)}</span>
+          <span class="actions">
+            <span class="badge ${pending ? 'warning' : received ? '' : 'neutral'}">${pending ? 'Requested' : received ? 'Received' : 'Missing'}</span>
+            ${!received && !pending && canRequest ? `<button type="button" class="secondary" data-request-evidence="${escape(type)}" aria-label="Request ${escape(type)}">Request</button>` : ''}
+          </span>
+        </li>`;
+      }).join('')}</ul>
+    </section>`;
+  }
+
   function renderDetail(ticket) {
     if (!ticket) {
       detail.innerHTML = `<a href="${inboxPath}">Back to claims inbox</a><h1>Ticket unavailable</h1><p>Choose a ticket from your organisation’s inbox.</p>`;
@@ -87,6 +131,7 @@
     const actions = reviewActions(status);
     const linkedPolicies = ticket.issuedPolicies ?? [];
     const linkedNames = new Set(linkedPolicies.map(policy => policy.name));
+    const shared = [...ticket.documents, ...requests.flatMap(request => request.response ? [request.response] : [])];
     document.title = `${ticket.number} | Claims inbox | SME Shield AI`;
     detail.innerHTML = `
       <a href="${inboxPath}">Back to claims inbox</a>
@@ -113,11 +158,10 @@
             </ul>
           </section>
           <section class="panel">
-            <h2>Shared documents</h2>
-            ${ticket.documents.length ? `<ul class="plain-list">${ticket.documents.map(document => `
-              <li><strong>${escape(document.name)}</strong><p>${escape(document.type)}</p></li>`).join('')}</ul>`
-              : '<p class="empty-state">No documents were included with this ticket.</p>'}
+            <h2>Shared evidence</h2>
+            ${renderEvidence(ticket, shared)}
           </section>
+          ${renderChecklist(ticket, shared)}
           ${requests.length ? `<section class="panel">
             <h2>Document requests</h2>
             <ul class="plain-list">${requests.map(request => `<li>
@@ -174,10 +218,25 @@
 
   filter.addEventListener('change', () => render());
   detail.addEventListener('click', event => {
+    const preview = event.target.closest('[data-image-preview]');
+    if (preview) {
+      document.getElementById('insurer-image-title').textContent = preview.dataset.imageName;
+      imageContent.alt = preview.dataset.imageName;
+      imageContent.src = preview.dataset.imagePreview;
+      imageDialog.showModal();
+      return;
+    }
+    const request = event.target.closest('[data-request-evidence]');
+    if (request) {
+      const document = request.dataset.requestEvidence;
+      record({ status: 'Documents requested', document, documentType: document });
+      return;
+    }
     const button = event.target.closest('[data-review-status]');
     if (!button) return;
     record({ status: button.dataset.reviewStatus });
   });
+  imageDialog.addEventListener('close', () => imageContent.removeAttribute('src'));
   detail.addEventListener('submit', event => {
     event.preventDefault();
     const values = Shield.formValues(event.target);

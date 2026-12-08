@@ -27,17 +27,21 @@ function ticketFrom(value) {
   const policyIds = Array.isArray(value.policyIds) ? value.policyIds.filter(id => text(id, 80)) : [];
   return {
     id, number, insurer, date, business, category, incidentDate, description, policies, policyIds,
-    documents: documents.map(({ name, type }) => ({ name, type }))
+    documents
   };
 }
 
-export function createPreviewDelivery(policiesForTicket = () => []) {
+export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence = () => false) {
   const snapshots = new Map();
   const snapshotKey = (source, organisationId) => `${organisationId ?? 'sample'}:${source}`;
 
   function updates(source, organisationId) {
     if (typeof source !== 'string') return [];
     return (snapshots.get(snapshotKey(source, organisationId)) ?? []).map(({ id, review }) => ({ id, review }));
+  }
+
+  function shareDocument({ name, type, evidenceId }, organisationId) {
+    return { name, type, ...(ownsEvidence(organisationId, evidenceId) ? { evidenceId } : {}) };
   }
 
   function publish(body, organisationId) {
@@ -53,7 +57,8 @@ export function createPreviewDelivery(policiesForTicket = () => []) {
       const { policyIds, ...details } = ticket;
       // Resolve issued policy IDs against the claimant and recipient before sharing the record.
       const issuedPolicies = policiesForTicket(organisationId, ticket.insurer, policyIds);
-      return { ...details, issuedPolicies, review };
+      const documents = ticket.documents.map(document => shareDocument(document, organisationId));
+      return { ...details, documents, issuedPolicies, review };
     }));
     else snapshots.delete(key);
     return updates(body.source, organisationId);
@@ -78,7 +83,11 @@ export function createPreviewDelivery(policiesForTicket = () => []) {
     if (status === 'Documents requested') {
       const name = typeof body.document === 'string' ? body.document.trim() : '';
       if (!name || name.length > 200) return { status: 400, error: 'Enter the name of the document you need.' };
-      review.requests.push({ id: String(review.requests.length + 1), name });
+      const documentType = text(body.documentType, 200) ? body.documentType : undefined;
+      if (documentType && review.requests.some(request => request.documentType === documentType && !request.response)) {
+        return { status: 409, error: 'This document has already been requested.' };
+      }
+      review.requests.push({ id: String(review.requests.length + 1), name, documentType });
       message = `Document requested · ${name}`;
     } else if (status === 'Approved' || status === 'Declined') {
       const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
@@ -108,7 +117,7 @@ export function createPreviewDelivery(policiesForTicket = () => []) {
       return { status: 400, error: 'Choose a recorded document to share.' };
     }
 
-    request.response = { name: document.name, type: document.type };
+    request.response = shareDocument(document, organisationId);
     const { review } = ticket;
     if (review.requests.every(item => item.response)) review.status = 'Documents received';
     review.activity.push({ message: `Document received · ${document.name}`, date: new Date().toISOString().slice(0, 10) });

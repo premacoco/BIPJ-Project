@@ -10,22 +10,40 @@
   const syncPreview = document.getElementById('catalogue-sync-preview');
   const syncChanges = document.getElementById('catalogue-sync-changes');
   const syncFeedback = document.getElementById('catalogue-sync-feedback');
+  const publish = document.getElementById('apply-catalogue-changes');
+  const cancel = document.getElementById('cancel-catalogue-sync');
+  const syncPath = ShieldShell.accountPath('/api/auth/insurer-catalogue-sync');
+  const metrics = document.getElementById('policy-metrics');
+  const filter = document.getElementById('filter-issued-policies');
+  const query = document.getElementById('search-insurer-policies');
   const title = catalogueView ? 'Catalogue' : 'Issued policies';
-  const samplePlan = {
-    id: 'sample-interruption-extension', name: 'Business interruption extension', premium: 360,
-    covers: [['Assets', 'Temporary premises and relocation costs', 30000]],
-    clauses: ['Applies when covered damage makes the insured premises unusable.'],
-    exclusions: 'Planned relocations and losses unrelated to covered damage.'
-  };
-  const sampleLimitIncrease = 25000;
   let showRequestedPolicy = Boolean(requestedPolicy && !catalogueView);
   let catalogue = [];
-  let sampleApplied = false;
+  let issued = [];
 
   ShieldShell.bindNavigation(document.querySelector('[data-insurer-policy-shell]'));
   document.getElementById(catalogueView ? 'show-catalogue' : 'show-issued').setAttribute('aria-current', 'page');
   document.getElementById('policy-list-heading').textContent = title;
   sync.hidden = !catalogueView;
+  document.getElementById('issued-status-filter').hidden = catalogueView;
+  if (catalogueView) query.placeholder = 'Search by plan name or cover';
+  if (search.get('status') === 'renewing') filter.value = 'renewing';
+
+  function searchMatches(...values) {
+    return values.join(' ').toLowerCase().includes(query.value.trim().toLowerCase());
+  }
+
+  function policyStatus(policy) {
+    if (policy.cancelledOn) return 'Cancelled';
+    return policy.renewal < ShieldDemoData.dateFromToday() ? 'Expired' : 'Active';
+  }
+
+  function renderMetrics(entries) {
+    metrics.innerHTML = entries.map(([label, count, tone]) => `<div class="panel insurer-work-card" data-tone="${tone}">
+      <dt>${label}</dt><dd>${count}</dd>
+    </div>`).join('');
+    metrics.hidden = false;
+  }
 
   function terms(record) {
     return `${record.clauses.length ? `<div>
@@ -33,11 +51,14 @@
     </div>` : ''}${record.exclusions ? `<div><h3>Plan exclusions</h3><p>${escape(record.exclusions)}</p></div>` : ''}`;
   }
 
-  function renderIssued(policy, opened) {
-    const status = policy.cancelledOn ? 'Cancelled' : policy.renewal < ShieldDemoData.dateFromToday() ? 'Expired' : 'Active';
+  function renderIssued(policy, opened, renewing) {
+    const status = policyStatus(policy);
     return `<details class="insurer-policy stack" id="issued-${escape(policy.id)}" tabindex="-1"${opened ? ' open' : ''}>
-      <summary>${escape(policy.name)} <span class="badge ${status === 'Active' ? '' : 'neutral'}">${status}</span></summary>
-      <p>${escape(policy.number)} · ${escape(policy.business)}</p>
+      <summary>
+        <span><strong>${escape(policy.name)}</strong><span class="policy-subtitle">${escape(policy.number)} · ${escape(policy.business)}</span></span>
+        ${renewing ? `<span class="badge warning">Renews ${date(policy.renewal)}</span>`
+          : `<span class="badge ${status === 'Active' ? '' : 'neutral'}">${status}</span>`}
+      </summary>
       <dl class="issued-facts">
         <div><dt>Cover category</dt><dd>${escape(policy.category)}</dd></div>
         <div><dt>Coverage limit</dt><dd>${money(policy.limit)}</dd></div>
@@ -49,10 +70,12 @@
     </details>`;
   }
 
-  function renderPlan(plan, opened, sampleLabel = '') {
+  function renderPlan(plan, opened) {
     return `<details class="insurer-policy stack" id="plan-${escape(plan.id)}"${opened ? ' open' : ''}>
-      <summary>${escape(plan.name)}${sampleLabel ? ` <span class="badge neutral">${escape(sampleLabel)}</span>` : ''}</summary>
-      <p>${plan.sharedPlan ? 'Sample full-plan premium' : 'Sample annual premium'} · ${money(plan.premium)} / year</p>
+      <summary>
+        <span><strong>${escape(plan.name)}</strong><span class="policy-subtitle">${plan.sharedPlan ? 'Sample full-plan premium' : 'Sample annual premium'} · ${money(plan.premium)} / year</span></span>
+        ${Shield.newOptionBadge(plan)}
+      </summary>
       <div>
         <h3>Your cover in this plan</h3>
         <ul class="plain-list">${plan.covers.map(([category, cover, limit]) => `<li>
@@ -69,19 +92,33 @@
 
   function renderCatalogue() {
     const expanded = expandedRows();
-    const entries = catalogue.map((plan, index) => {
-      const updated = sampleApplied && index === 0;
-      const display = updated ? {
-        ...plan,
-        covers: plan.covers.map(([category, cover, limit], coverIndex) =>
-          [category, cover, limit + (coverIndex === 0 ? sampleLimitIncrease : 0)])
-      } : plan;
-      return renderPlan(display, expanded.has(`plan-${plan.id}`), updated ? 'Sample update' : '');
-    });
-    if (sampleApplied) {
-      entries.unshift(renderPlan(samplePlan, expanded.has(`plan-${samplePlan.id}`), 'Sample addition'));
-    }
-    list.innerHTML = entries.join('') || '<p class="empty-state">There are no catalogue plans for this insurer.</p>';
+    const entries = catalogue.filter(plan => searchMatches(plan.name, ...plan.covers.flat()))
+      .sort((first, second) => (second.publishedAt ?? 0) - (first.publishedAt ?? 0))
+      .map(plan => renderPlan(plan, expanded.has(`plan-${plan.id}`)));
+    list.innerHTML = entries.join('') || `<p class="empty-state">${query.value.trim()
+      ? 'No catalogue plans match your search.' : 'There are no catalogue plans for this insurer.'}</p>`;
+    Shield.expireNewOptionBadges(list);
+    renderMetrics([
+      ['Available plans', catalogue.length, 'incoming'],
+      ['Coverage categories', new Set(catalogue.flatMap(plan => plan.covers.map(([category]) => category))).size, 'review']
+    ]);
+  }
+
+  function renderIssuedList() {
+    const expanded = expandedRows();
+    if (requestedPolicy && showRequestedPolicy) expanded.add(`issued-${requestedPolicy}`);
+    const renewals = new Set(issued.filter(ShieldDemoData.policyRenewingSoon).map(policy => policy.id));
+    const visible = issued.filter(policy => searchMatches(policy.name, policy.number, policy.business) &&
+      (filter.value === 'all' || (filter.value === 'renewing' ? renewals.has(policy.id) : filter.value === policyStatus(policy).toLowerCase())));
+    if (filter.value === 'renewing') visible.sort((a, b) => a.renewal.localeCompare(b.renewal));
+    else visible.reverse();
+    list.innerHTML = visible.map(policy => renderIssued(policy, expanded.has(`issued-${policy.id}`), renewals.has(policy.id))).join('') ||
+      `<p class="empty-state">${issued.length ? 'No issued policies match this view.' : 'Issued cover appears after a signed-in SME completes sample checkout.'}</p>`;
+    renderMetrics([
+      ['Issued policies', issued.length, 'incoming'],
+      ['Active cover', issued.filter(policy => policyStatus(policy) === 'Active').length, 'review'],
+      ['Renewing in 30 days', renewals.size, 'renewal']
+    ]);
   }
 
   function showSyncPreview(open) {
@@ -89,38 +126,65 @@
     sync.setAttribute('aria-expanded', String(open));
   }
 
-  sync.addEventListener('click', () => {
-    const plan = catalogue[0];
+  async function requestSync(method) {
+    const response = await fetch(syncPath, { method });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'The catalogue could not be synced.');
+    return result;
+  }
+
+  sync.addEventListener('click', async () => {
     syncFeedback.textContent = '';
-    syncChanges.innerHTML = `<li><span class="badge">New</span><div>
-      <strong>${escape(samplePlan.name)}</strong><p>${money(samplePlan.premium)} / year · ${money(samplePlan.covers[0][2])} limit</p>
-    </div></li>`;
-    if (plan) {
-      const [, cover, limit] = plan.covers[0];
-      syncChanges.insertAdjacentHTML('beforeend', `<li><span class="badge warning">Updated</span><div>
-        <strong>${escape(plan.name)}</strong>
-        <p>${escape(cover)} limit changes from ${money(limit)} to ${money(limit + sampleLimitIncrease)}.</p>
-      </div></li>`);
+    sync.disabled = true;
+    refresh.disabled = true;
+    try {
+      const { addition, limitChange } = await requestSync('GET');
+      if (!addition) {
+        showSyncPreview(false);
+        syncFeedback.textContent = 'Your catalogue is up to date.';
+        return;
+      }
+      syncChanges.innerHTML = `<li><span class="badge">New</span><div>
+        <strong>${escape(addition.name)}</strong><p>${money(addition.premium)} / year · ${money(addition.covers[0][2])} limit</p>
+      </div></li>${limitChange ? `<li><span class="badge warning">Updated</span><div>
+        <strong>${escape(limitChange.name)}</strong>
+        <p>${escape(limitChange.cover)} limit changes from ${money(limitChange.currentLimit)} to ${money(limitChange.nextLimit)}.</p>
+      </div></li>` : ''}`;
+      showSyncPreview(true);
+      document.getElementById('catalogue-sync-heading').focus();
+    } catch (error) {
+      syncFeedback.textContent = error.message;
+    } finally {
+      sync.disabled = false;
+      refresh.disabled = false;
     }
-    showSyncPreview(true);
-    document.getElementById('catalogue-sync-heading').focus();
   });
 
-  document.getElementById('cancel-catalogue-sync').addEventListener('click', () => {
+  cancel.addEventListener('click', () => {
     showSyncPreview(false);
     sync.focus();
   });
 
-  document.getElementById('apply-catalogue-changes').addEventListener('click', () => {
-    sampleApplied = true;
-    renderCatalogue();
-    showSyncPreview(false);
-    syncFeedback.textContent = 'Sample changes applied to this catalogue view.';
-    sync.focus();
+  publish.addEventListener('click', async () => {
+    sync.disabled = refresh.disabled = publish.disabled = cancel.disabled = true;
+    syncFeedback.textContent = '';
+    try {
+      const result = await requestSync('POST');
+      catalogue = result.catalogue;
+      renderCatalogue();
+      showSyncPreview(false);
+      syncFeedback.textContent = result.published ? 'Changes published to SME Insurance Options.' : 'Your catalogue is up to date.';
+    } catch (error) {
+      syncFeedback.textContent = error.message;
+    } finally {
+      sync.disabled = refresh.disabled = publish.disabled = cancel.disabled = false;
+      (syncPreview.hidden ? sync : publish).focus();
+    }
   });
 
   async function load() {
     refresh.disabled = true;
+    sync.disabled = true;
     feedback.textContent = 'Loading policies…';
     try {
       const path = ShieldShell.accountPath('/api/auth/insurer-policies');
@@ -135,10 +199,8 @@
         sync.disabled = false;
         return;
       }
-      const expanded = expandedRows();
-      if (requestedPolicy) expanded.add(`issued-${requestedPolicy}`);
-      list.innerHTML = [...result.issued].reverse().map(policy => renderIssued(policy, expanded.has(`issued-${policy.id}`))).join('') ||
-        '<p class="empty-state">Issued cover appears here after an SME completes a signed-in sample checkout.</p>';
+      issued = result.issued;
+      renderIssuedList();
       if (showRequestedPolicy) {
         const policy = document.getElementById(`issued-${requestedPolicy}`);
         policy?.focus();
@@ -152,5 +214,7 @@
   }
 
   refresh.addEventListener('click', load);
+  query.addEventListener('input', catalogueView ? renderCatalogue : renderIssuedList);
+  filter.addEventListener('change', renderIssuedList);
   load();
 })();
