@@ -7,6 +7,7 @@
   const statuses = ['Open', 'In review', 'Verified addressed'];
   const requestedArea = new URLSearchParams(window.location.search).get('area');
   const highlightedArea = ShieldDemoData.categories.includes(requestedArea) ? requestedArea : '';
+  let activeGapCategory = 'All';
   let viewedId = null;
 
   function renderPolicies() {
