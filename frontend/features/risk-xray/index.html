@@ -31,7 +31,7 @@
         <p>Tick what applies to how you operate today. Nothing here is advice, and you can change your answers any time.</p>
         <div class="xray-scan">
           <span class="xray-scan-label">Start from a document</span>
-          <p class="xray-scan-hint">Have a business profile, financial summary or insurance schedule as a PDF? Drop it in and the Risk X-Ray reads it to fill your answers. It is read in your browser and never uploaded.</p>
+          <p class="xray-scan-hint">Have a business profile, financial statement or insurance schedule as a PDF? Drop it in and the Risk X-Ray reads it, including balance-sheet figures like revenue and assets, to fill your answers. It is read in your browser and never uploaded.</p>
           <label class="scan-drop" id="scan-drop">
             <input type="file" id="scan-file" accept="application/pdf,.pdf" hidden>
             <span class="scan-drop-main">Drop a PDF here, or choose a file</span>
@@ -41,15 +41,8 @@
             <span class="scan-samples-label">No file handy? Try a sample:</span>
             <span id="scan-samples"></span>
           </div>
+          <a class="scan-view" id="scan-view" target="_blank" rel="noopener" hidden>See an example financial statement</a>
           <p class="feedback" id="scan-feedback" role="status"></p>
-        </div>
-        <div class="xray-presets">
-          <span class="xray-presets-label">Start from an example</span>
-          <div class="xray-preset-buttons">
-            <button type="button" class="secondary" data-preset="retailer">Retailer</button>
-            <button type="button" class="secondary" data-preset="manufacturer">Manufacturer</button>
-            <button type="button" class="secondary" data-preset="services">Service provider</button>
-          </div>
         </div>
         <form id="xray-form">
           <div class="xray-field">

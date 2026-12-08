@@ -7,6 +7,7 @@ window.Shield = (() => {
   let state = initialState();
   let storageAvailable = true;
   let updateTicketNotifications;
+  let updateBundleCart;
 
   function initialState() {
     const records = ShieldDemoData.create();
@@ -52,6 +53,7 @@ window.Shield = (() => {
         notice.hidden = true;
       });
     }
+    updateTicketNotifications?.(state.claims);
     return true;
   }
 
@@ -60,6 +62,8 @@ window.Shield = (() => {
     ShieldReview.init(state);
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     save();
+    updateTicketNotifications?.(state.claims);
+    updateBundleCart?.();
   }
 
   function escape(value) {
@@ -360,23 +364,7 @@ window.Shield = (() => {
   }
 
   updateTicketNotifications = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
-    claims: state.claims, reviews: state.reviewMonitor.notifications, storageKey: key, date, escape
-  });
-  // Frontend-only scheduling: evaluate on page open, while open, and on returning to the tab.
-  function checkReviewSchedule() {
-    if (ShieldReview.checkDue(state)) {
-      save();
-      document.dispatchEvent(new CustomEvent('shield-review-updated'));
-    }
-  }
-  checkReviewSchedule();
-  save();
-  setInterval(checkReviewSchedule, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReviewSchedule(); });
-  window.addEventListener('storage', event => {
-    if (event.key !== key) return;
-    refresh();
-    updateTicketNotifications?.(state.claims, state.reviewMonitor.notifications);
+    claims: state.claims, storageKey: key, date, escape
   });
   if (!storageAvailable) {
     document.querySelectorAll('[data-storage-notice]').forEach(notice => {

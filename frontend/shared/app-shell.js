@@ -47,6 +47,28 @@ window.ShieldShell = (() => {
         <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
         <span class="topbar-title">${active?.[1] ?? (page === 'profile' ? 'Business profile' : 'Workspace')}</span>
         <span class="organisation" data-organisation></span>
+        <details class="topbar-cart" data-bundle-cart>
+          <summary aria-label="Bundle cart">
+            <svg class="cart-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="20" r="1.5"></circle>
+              <circle cx="18" cy="20" r="1.5"></circle>
+              <path d="M2.5 4h2.8l2.2 10.5a2 2 0 0 0 2 1.5h7.8a2 2 0 0 0 1.9-1.4L21 7H6.1"></path>
+            </svg>
+            <span class="cart-label">Cart</span>
+            <span class="badge" data-cart-count aria-live="polite" hidden></span>
+          </summary>
+          <section class="panel" aria-labelledby="sme-cart-heading">
+            <div class="section-row">
+              <h2 id="sme-cart-heading">Bundle cart</h2>
+              <span class="badge neutral" data-cart-total></span>
+            </div>
+            <div data-cart-items></div>
+            <div class="cart-actions">
+              <button type="button" data-cart-checkout disabled aria-disabled="true">Proceed to checkout</button>
+              <a class="button secondary" href="${root}features/insurance-options/index.html">Browse options</a>
+            </div>
+          </section>
+        </details>
         <details class="topbar-notifications" data-sme-notifications>
           <summary><span aria-hidden="true">🔔</span><span class="notification-label">Notifications</span><span class="badge" data-ticket-count aria-live="polite" hidden></span></summary>
           <section class="panel" aria-labelledby="sme-notification-heading">
@@ -60,7 +82,10 @@ window.ShieldShell = (() => {
     shell.querySelector('[data-organisation]').textContent = organisation;
     bindNavigation(shell);
     bindSmeSession(shell);
-    return bindTicketNotifications(shell.querySelector('[data-sme-notifications]'), root, notificationOptions);
+    return {
+      updateTickets: bindTicketNotifications(shell.querySelector('[data-sme-notifications]'), root, notificationOptions),
+      updateCart: bindBundleCart(shell.querySelector('[data-bundle-cart]'), root, notificationOptions)
+    };
   }
 
   async function bindSmeSession(shell) {
@@ -198,6 +223,62 @@ window.ShieldShell = (() => {
     });
     bindNotificationMenu(menu);
     update(claims);
+    return update;
+  }
+
+  function bindBundleCart(menu, root, { storageKey, escape, money, getCart, removeCartItem }) {
+    if (!menu || !getCart) return () => {};
+    const itemsContainer = menu.querySelector('[data-cart-items]');
+    const countBadge = menu.querySelector('[data-cart-count]');
+    const totalBadge = menu.querySelector('[data-cart-total]');
+    const checkoutButton = menu.querySelector('[data-cart-checkout]');
+    const summaryTrigger = menu.querySelector('summary');
+
+    function update() {
+      const { selected, summary } = getCart();
+      const count = selected.length;
+      countBadge.hidden = count === 0;
+      countBadge.textContent = String(count);
+      totalBadge.textContent = count ? `${money(summary.totalPremium)} / yr` : 'Empty';
+      summaryTrigger.setAttribute('aria-label', count ? `Bundle cart, ${count} ${count === 1 ? 'policy' : 'policies'}` : 'Bundle cart, empty');
+
+      checkoutButton.disabled = count === 0;
+      checkoutButton.setAttribute('aria-disabled', String(count === 0));
+
+      itemsContainer.innerHTML = count
+        ? `<p class="cart-cover-summary">Total coverage: <strong>${money(summary.totalCoverage)}</strong></p>
+          <ul class="plain-list">${selected.map(option => `
+            <li class="cart-item">
+              <div>
+                <strong>${escape(option.name)}</strong>
+                <p>${money(option.premium)} / yr · ${escape(option.providers)}</p>
+              </div>
+              <button type="button" class="text-button" data-cart-remove="${escape(option.id)}" aria-label="Remove ${escape(option.name)} from cart">Remove</button>
+            </li>`).join('')}</ul>`
+        : '<p class="empty-state">Your bundle cart is empty. Add policies from Insurance options.</p>';
+    }
+
+    menu.addEventListener('click', event => {
+      const removeButton = event.target.closest('[data-cart-remove]');
+      if (removeButton) {
+        removeCartItem?.(removeButton.dataset.cartRemove);
+        update();
+        return;
+      }
+      if (event.target.closest('[data-cart-checkout]')) {
+        const { selected } = getCart();
+        if (!selected.length) return;
+        menu.open = false;
+        window.location.href = `${root}features/insurance-options/payment.html`;
+      }
+    });
+
+    window.addEventListener('storage', event => {
+      if (event.key === storageKey) update();
+    });
+
+    bindNotificationMenu(menu);
+    update();
     return update;
   }
 

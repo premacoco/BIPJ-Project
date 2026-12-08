@@ -46,6 +46,38 @@ function docHtml({ name, sub, profile, operations, insurance, note }) {
     <p class="note">${esc(note)}</p>`;
 }
 
+// A financial statement is mostly tables, not prose. This one lets the reader prove it can
+// pull revenue, assets, inventory and staff costs straight off a balance sheet and P&L.
+function statementHtml() {
+  const row = (label, a, b) => `<tr><td>${esc(label)}</td><td style="text-align:right">${a}</td><td style="text-align:right">${b}</td></tr>`;
+  return `<!doctype html>${style}<div class="wm">SAMPLE</div>
+    <h1>Harbourfront Trading Pte Ltd</h1>
+    <p class="sub">Financial Statements for the year ended 31 December 2025 · Fictional record for the SME Shield AI demo</p>
+    <h2>Statement of comprehensive income</h2>
+    <table>
+      <tr><th>&nbsp;</th><th style="text-align:right">FY2025 (S$)</th><th style="text-align:right">FY2024 (S$)</th></tr>
+      ${row('Revenue', '4,100,000', '3,650,000')}
+      ${row('Cost of sales', '(2,480,000)', '(2,210,000)')}
+      ${row('Gross profit', '1,620,000', '1,440,000')}
+      ${row('Staff costs', '(912,000)', '(848,000)')}
+      ${row('Depreciation of property, plant and equipment', '(184,000)', '(176,000)')}
+      ${row('Other operating expenses', '(240,000)', '(226,000)')}
+      ${row('Profit before tax', '284,000', '190,000')}
+    </table>
+    <h2>Statement of financial position</h2>
+    <table>
+      <tr><th>&nbsp;</th><th style="text-align:right">FY2025 (S$)</th><th style="text-align:right">FY2024 (S$)</th></tr>
+      ${row('Property, plant and equipment', '1,260,000', '1,180,000')}
+      ${row('Inventories', '548,000', '512,000')}
+      ${row('Trade receivables', '395,000', '362,000')}
+      ${row('Cash and cash equivalents', '210,000', '188,000')}
+      ${row('Total assets', '2,413,000', '2,242,000')}
+      ${row('Trade and other payables', '(430,000)', '(401,000)')}
+      ${row('Total equity', '1,983,000', '1,841,000')}
+    </table>
+    <p class="note">This is a fictional financial statement created for demonstration. Figures are illustrative. No insurance information is included in this document.</p>`;
+}
+
 const docs = [
   {
     key: 'retailer', label: 'Retailer', file: 'meridian-goods-summary.pdf',
@@ -106,6 +138,10 @@ const docs = [
       insurance: [],
       note: 'No business insurance is currently recorded. This is a fictional document created for demonstration. Figures are illustrative.'
     })
+  },
+  {
+    key: 'financials', label: 'Financial statement', file: 'harbourfront-financials.pdf',
+    html: statementHtml()
   }
 ];
 
