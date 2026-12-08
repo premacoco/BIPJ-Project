@@ -6,6 +6,7 @@
   const list = document.getElementById('claim-list');
   const filters = document.getElementById('claim-filters');
   const search = document.getElementById('claim-search');
+  const insurerFilter = document.getElementById('claim-insurer');
   const retryDelivery = document.getElementById('retry-ticket-delivery');
   const today = ShieldDemoData.dateFromToday;
   const { statuses, group, statusLabel, reference, anchor, recipients, matchingPacks, nextAction, refresh } = ClaimRecords;
@@ -28,14 +29,18 @@
 
   function updateReviews(updates) {
     refresh();
-    const reviews = new Map(updates.map(({ id, review }) => [id, review]));
+    const byId = new Map(updates.map(ticket => [ticket.id, ticket]));
     const changed = [];
     let filterChanged = false;
     for (const claim of Shield.state.claims) {
       const previousGroup = group(claim);
       let updated = false;
       for (const ticket of claim.tickets ?? []) {
-        const review = reviews.get(ticketId(claim, ticket.number));
+        const { review, expenses } = byId.get(ticketId(claim, ticket.number)) ?? {};
+        if (expenses && JSON.stringify(expenses) !== JSON.stringify(claim.expenses)) {
+          claim.expenses = expenses;
+          updated = true;
+        }
         if (review && JSON.stringify(ticket.review) !== JSON.stringify(review)) {
           ticket.review = review;
           updated = true;
@@ -56,6 +61,10 @@
       const article = document.getElementById(anchor(claim));
       if (!article) continue;
       updateSummary(article, claim);
+      const expensesSection = article.querySelector('[data-claim-expenses]');
+      if (claim.expenses && expensesSection?.querySelector('[data-expense-form]')) {
+        expensesSection.innerHTML = renderExpenses(claim);
+      }
       updateSubmission(article, claim);
     }
   }
@@ -74,7 +83,8 @@
     return claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
       number: ticket.number, insurer: ticket.insurer, date: ticket.date,
       documents: ticket.documents, id: ticketId(claim, ticket.number),
-      category: claim.category, incidentDate: claim.incidentDate, description: claim.description
+      category: claim.category, incidentDate: claim.incidentDate, description: claim.description,
+      expenses: claim.expenses
     })));
   }
 
@@ -183,9 +193,16 @@
 
   function badgeTone(status) {
     if (status === 'Declined') return 'declined';
-    if (['Documents requested', 'Missing checklist items'].includes(status)) return 'pending';
+    if (['Documents requested', 'Missing checklist items', 'Partially approved'].includes(status)) return 'pending';
     if (['Draft', 'Awaiting review'].includes(status)) return 'neutral';
     return 'active';
+  }
+
+  function amountLabel(claim) {
+    if (!claim.expenses?.length) return '';
+    const claimed = `${ClaimAmounts.format(ClaimAmounts.total(claim.expenses))} claimed`;
+    const decision = claim.tickets?.length === 1 ? claim.tickets[0].review?.decision : null;
+    return decision ? `${claimed} · ${ClaimAmounts.format(decision.approved)} approved` : claimed;
   }
 
   function updateSummary(record, claim) {
@@ -196,6 +213,37 @@
     const action = record.querySelector('[data-claim-next]');
     action.textContent = nextAction(claim)?.label ?? '';
     action.hidden = !action.textContent;
+    record.querySelector('[data-claim-amount]').textContent = amountLabel(claim);
+  }
+
+  function expenseRow(item, removable) {
+    return `<div class="claim-expense-row" data-expense-row>
+      <label>Expense description<input name="description" maxlength="140" required value="${escape(item?.description ?? '')}"></label>
+      <label>Amount (SGD)<input name="amount" type="number" inputmode="decimal" min="0.01" max="999999999.99" step="0.01" required value="${item ? (item.amount / 100).toFixed(2) : ''}"></label>
+      ${removable ? '<button type="button" class="secondary" data-remove-expense>Remove item</button>' : ''}
+    </div>`;
+  }
+
+  function renderExpenses(claim) {
+    const items = claim.expenses ?? [];
+    const submitted = Boolean(claim.tickets?.length);
+    const editable = !submitted || (!items.length && ClaimRecords.group(claim) !== 'resolved');
+    const table = items.length ? `<ul class="plain-list claim-expense-list">${items.map(item =>
+      `<li><span>${escape(item.description)}</span><strong>${ClaimAmounts.format(item.amount)}</strong></li>`).join('')}</ul>` : '';
+    if (!editable) return table || '<p>No claim amount was recorded.</p>';
+    return `${table}<details class="record-disclosure"${items.length ? '' : ' open'}>
+      <summary>${items.length ? 'Edit claimed expenses' : 'Enter claimed expenses'}</summary>
+      <form data-expense-form>
+        <div class="stack" data-expense-rows>${items.length
+          ? items.map((item, index) => expenseRow(item, index > 0)).join('') : expenseRow(null, false)}</div>
+        <div class="actions">
+          <button type="button" class="secondary" data-add-expense${items.length === ClaimAmounts.maxItems ? ' disabled' : ''}>Add expense</button>
+          <button type="submit">Save expenses</button>
+        </div>
+        <output data-expense-total>Total claimed · ${ClaimAmounts.format(ClaimAmounts.total(items))}</output>
+        <p class="feedback" data-expense-feedback role="status"></p>
+      </form>
+    </details>`;
   }
 
   function renderRequests(claim, ticket) {
@@ -233,6 +281,7 @@
               <span class="badge claim-badge" data-ticket-status data-tone="${badgeTone(ticketStatus(ticket))}">${escape(ticketStatus(ticket))}</span>
             </div>
             <p>Created ${date(ticket.date)} · ${ticket.policies.map(escape).join(', ')}</p>
+            ${ticket.review?.decision ? ClaimAmounts.renderDecision(ticket.review.decision) : ''}
             ${ticket.review?.decisionReason ? `<div class="claim-requests"><h5>Decision reason</h5><p>${escape(ticket.review.decisionReason)}</p></div>` : ''}
             ${ticket.documents.length ? renderDocuments(ticket.documents) : '<p>No supporting documents included.</p>'}
             ${renderRequests(claim, ticket)}
@@ -248,6 +297,8 @@
       ${!Shield.smeWorkspace ? '<p class="empty-state"><a href="../../login.html">Log in as an SME</a> to send a claim to an insurer.</p>'
       : insurers.length ? `<p>Choose from insurers with a matching policy in effect on ${date(claim.incidentDate)}.</p>
       <form data-submission-form>
+        <p>${claim.expenses?.length ? `Amount claimed · ${ClaimAmounts.format(ClaimAmounts.total(claim.expenses))}`
+          : 'Save your claimed expenses before submitting.'}</p>
         <div class="stack">${insurers.map(recipient => `
           <fieldset class="claim-pack">
             <legend>${escape(recipient.insurer)}</legend>
@@ -307,13 +358,15 @@
       if (!delivered.length) throw new Error('The insurer could not be matched to a policy in effect on the incident date. Your draft is saved.');
 
       refresh();
-      const current = Shield.state.claims.find(record => record.id === id) ?? claim;
-      if (!Shield.state.claims.includes(current)) Shield.state.claims.push(current);
+      const draftIndex = Shield.state.claims.findIndex(record => record.id === id);
+      const current = draftIndex < 0 ? claim : Shield.state.claims.splice(draftIndex, 1)[0];
+      Shield.state.claims.push(current);
       current.tickets = delivered;
       current.status = 'Submitted';
       current.history.push({ date: today(), status: 'Submission tickets created' });
       const saved = Shield.save();
       if (activeFilter !== 'all') activeFilter = 'open';
+      if (!matchesInsurer(current)) insurerFilter.value = '';
       render();
       revealClaimTarget(`${anchor(current)}-tickets`);
       notify('claim-list-feedback', `Ticket references · ${delivered.map(ticket => ticket.number).join(', ')}.`);
@@ -370,6 +423,7 @@
         <span class="claim-row-text">
           <strong class="claim-row-title">${escape(claim.category)} incident</strong>
           <span class="claim-row-meta">${number} · ${date(claim.incidentDate)}</span>
+          <span class="claim-row-meta" data-claim-amount>${amountLabel(claim)}</span>
           <span class="claim-row-action" data-claim-next${action ? '' : ' hidden'}>${escape(action ?? '')}</span>
         </span>
         <span class="badge claim-badge" data-claim-badge data-tone="${badgeTone(status)}">${escape(status)}</span>
@@ -382,6 +436,10 @@
         </section>
         <div class="claim-detail-grid">
           <div class="stack">
+            <section class="claim-section stack" id="${id}-expenses" tabindex="-1" aria-labelledby="${id}-expenses-heading">
+              <h3 id="${id}-expenses-heading">Amount claimed</h3>
+              <div class="stack" data-claim-expenses>${renderExpenses(claim)}</div>
+            </section>
             ${submitted ? '' : renderChecklists(claim)}
             <div data-claim-submission>${renderSubmission(claim)}</div>
           </div>
@@ -425,8 +483,30 @@
     </details>`;
   }
 
+  function claimInsurers(claim) {
+    return (claim.tickets?.length ? claim.tickets : claim.packs).map(record => record.insurer).filter(Boolean);
+  }
+
+  function matchesInsurer(claim) {
+    return !insurerFilter.value || claimInsurers(claim).some(name => ShieldDemoData.insurerKey(name) === insurerFilter.value);
+  }
+
+  function updateInsurerOptions() {
+    const selected = insurerFilter.value;
+    const names = new Map();
+    for (const claim of Shield.state.claims) {
+      for (const name of claimInsurers(claim)) {
+        const key = ShieldDemoData.insurerKey(name);
+        if (key && !names.has(key)) names.set(key, name.trim());
+      }
+    }
+    insurerFilter.replaceChildren(new Option('All insurers', ''), ...[...names].sort((a, b) =>
+      a[1].localeCompare(b[1])).map(([key, name]) => new Option(name, key)));
+    insurerFilter.value = names.has(selected) ? selected : '';
+  }
+
   function updateFilters() {
-    const claims = Shield.state.claims;
+    const claims = Shield.state.claims.filter(matchesInsurer);
     const counts = { all: claims.length, draft: 0, open: 0, resolved: 0 };
     for (const claim of claims) counts[group(claim)] += 1;
     for (const button of filters.querySelectorAll('[data-claim-filter]')) {
@@ -439,8 +519,9 @@
   function render() {
     const opened = [...list.querySelectorAll('details[open][id]')].map(disclosure => disclosure.id);
     const query = search.value.trim().toLowerCase();
+    updateInsurerOptions();
     const claims = Shield.state.claims.filter(claim => {
-      if (activeFilter !== 'all' && group(claim) !== activeFilter) return false;
+      if (!matchesInsurer(claim) || (activeFilter !== 'all' && group(claim) !== activeFilter)) return false;
       if (!query) return true;
       const fields = [reference(claim), claim.category, claim.description,
         ...claim.packs.flatMap(pack => [pack.insurer, pack.policy]),
@@ -448,10 +529,11 @@
       return fields.join(' ').toLowerCase().includes(query);
     });
     updateFilters();
+    const filtered = query || insurerFilter.value || activeFilter !== 'all';
     notify('claim-results', `${claims.length} ${claims.length === 1 ? 'claim' : 'claims'} shown`);
     list.innerHTML = claims.length ? claims.reverse().map(renderClaim).join('') : `<div class="claim-queue-empty">
-      <h3>${query || activeFilter !== 'all' ? 'No matching claims' : 'No claims yet'}</h3>
-      <p>${query || activeFilter !== 'all' ? 'Try a different search or status.' : 'Report an incident to create your first claim draft.'}</p>
+      <h3>${filtered ? 'No matching claims' : 'No claims yet'}</h3>
+      <p>${filtered ? 'Try a different search, status or insurer.' : 'Report an incident to create your first claim draft.'}</p>
     </div>`;
     for (const id of opened) {
       const disclosure = document.getElementById(id);
@@ -469,6 +551,10 @@
   });
 
   search.addEventListener('input', () => {
+    refresh();
+    render();
+  });
+  insurerFilter.addEventListener('change', () => {
     refresh();
     render();
   });
@@ -495,7 +581,17 @@
   }
 
   function revealHash() {
-    if (window.location.hash) revealClaimTarget(window.location.hash.slice(1));
+    const target = window.location.hash.slice(1);
+    if (!target) return;
+    if (!list.contains(document.getElementById(target)) && Shield.state.claims.some(claim =>
+      target === anchor(claim) || target.startsWith(`${anchor(claim)}-`) ||
+      claim.tickets?.some(ticket => target === `ticket-${ticket.number}`))) {
+      activeFilter = 'all';
+      search.value = '';
+      insurerFilter.value = '';
+      render();
+    }
+    revealClaimTarget(target);
   }
 
   intake.addEventListener('submit', async event => {
@@ -528,6 +624,7 @@
     intake.reset();
     intake.elements.namedItem('incidentDate').value = today();
     if (activeFilter !== 'all') activeFilter = 'draft';
+    if (!matchesInsurer(claim)) insurerFilter.value = '';
     search.value = '';
     notify('incident-feedback', '');
     notify('claim-list-feedback', `${reference(claim)} draft saved.`);
@@ -571,6 +668,35 @@
     article.querySelector('[data-claim-feedback]').textContent = 'Checklist updated.';
   });
 
+  function updateExpenseTotal(form) {
+    const amounts = new FormData(form).getAll('amount');
+    const total = amounts.reduce((sum, amount) => sum + (ClaimAmounts.parse(amount) ?? 0), 0);
+    form.querySelector('[data-expense-total]').textContent = `Total claimed · ${ClaimAmounts.format(total)}`;
+    form.querySelector('[data-add-expense]').disabled = amounts.length >= ClaimAmounts.maxItems;
+  }
+
+  list.addEventListener('input', event => {
+    if (event.target.name === 'amount' && event.target.form?.matches('[data-expense-form]')) {
+      updateExpenseTotal(event.target.form);
+    }
+  });
+
+  list.addEventListener('click', event => {
+    const button = event.target.closest('[data-add-expense], [data-remove-expense]');
+    if (!button) return;
+    const form = button.form;
+    if (button.matches('[data-add-expense]')) {
+      const rows = form.querySelector('[data-expense-rows]');
+      if (rows.children.length >= ClaimAmounts.maxItems) return;
+      rows.insertAdjacentHTML('beforeend', expenseRow(null, true));
+      rows.lastElementChild.querySelector('input').focus();
+    } else {
+      button.closest('[data-expense-row]').remove();
+      form.querySelector('[data-add-expense]').focus();
+    }
+    updateExpenseTotal(form);
+  });
+
   list.addEventListener('submit', async event => {
     event.preventDefault();
     const article = event.target.closest('[data-claim]');
@@ -578,10 +704,62 @@
     const claim = Shield.state.claims.find(claim => claim.id === article.dataset.claim);
     if (!claim) { render(); return; }
     const feedback = article.querySelector('[data-claim-feedback]');
+    if (event.target.matches('[data-expense-form]')) {
+      const form = event.target;
+      const values = new FormData(form);
+      const expenses = ClaimAmounts.expensesFrom(values.getAll('description').map((description, index) =>
+        ({ description, amount: ClaimAmounts.parse(values.getAll('amount')[index]) })));
+      const message = form.querySelector('[data-expense-feedback]');
+      if (!expenses) {
+        message.textContent = 'Enter a description and a positive SGD amount for each expense.';
+        return;
+      }
+      const button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      try {
+        if (claim.tickets?.length) {
+          const ids = claim.tickets.filter(ticket => !ClaimRecords.finalReviews.has(ticket.review?.status))
+            .map(ticket => ticketId(claim, ticket.number));
+          if (submitting.has(claim.id)) return;
+          submitting.add(claim.id);
+          const request = deliveryQueue.then(() => deliveryRequest('PATCH', {
+            action: 'record-expenses', source: ticketSource(), ids, expenses
+          }));
+          deliveryQueue = request.catch(() => {});
+          try {
+            await request;
+          } finally {
+            submitting.delete(claim.id);
+          }
+        } else {
+          const previous = claim.expenses;
+          claim.expenses = expenses;
+          if (!Shield.save()) {
+            claim.expenses = previous;
+            throw new Error('Unable to save expenses in this browser.');
+          }
+          article.querySelector('[data-claim-expenses]').innerHTML = renderExpenses(claim);
+          updateSummary(article, claim);
+          updateSubmission(article, claim);
+        }
+        const saved = document.getElementById(anchor(claim));
+        if (saved) saved.querySelector('[data-claim-feedback]').textContent = 'Claimed expenses saved.';
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
     if (event.target.matches('[data-submission-form]')) {
       if (!Shield.smeWorkspace || claim.tickets?.length || submitting.has(claim.id)) return;
       const form = event.target;
       const selected = new FormData(form);
+      if (!claim.expenses?.length) {
+        form.querySelector('[data-submission-feedback]').textContent = 'Save the claimed expenses before submitting.';
+        article.querySelector('[data-expense-form] input')?.focus();
+        return;
+      }
       if (!selected.has('recipient')) {
         form.querySelector('[data-submission-feedback]').textContent = 'Select at least one insurer to create a submission ticket.';
         form.querySelector('[name="recipient"]').focus();

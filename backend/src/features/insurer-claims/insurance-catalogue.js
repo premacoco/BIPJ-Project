@@ -10,8 +10,8 @@ export function createInsuranceCatalogue() {
     return [...options.values()].flatMap(option => {
       const covers = option.covers.filter(([, , , insurer]) => insurerKey(insurer) === key);
       if (!covers.length) return [];
-      const { id, name, premium, clauses, exclusions, publishedAt } = option;
-      return [{ id, name, premium, clauses, exclusions, publishedAt, covers, sharedPlan: covers.length !== option.covers.length }];
+      const { id, name, premium, clauses, exclusions, publishedAt, image } = option;
+      return [{ id, name, premium, clauses, exclusions, publishedAt, image, covers, sharedPlan: covers.length !== option.covers.length }];
     });
   }
 
@@ -23,6 +23,7 @@ export function createInsuranceCatalogue() {
 
     const addition = {
       id, name: 'Business interruption extension', providers: organisation, premium: 360,
+      image: 'assets/options/continuity-bundle.svg',
       covers: [['Assets', 'Temporary premises and relocation costs', 30000, organisation]],
       clauses: ['Applies when covered damage makes the insured premises unusable.'],
       exclusions: 'Planned relocations and losses unrelated to covered damage.'

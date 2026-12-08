@@ -10,11 +10,20 @@
 .insurer-status[data-status="complete"] { background: #edf1f5; color: #354f61; }
 .insurer-status[data-status="approved"] { background: var(--tint); color: var(--accent-hover); }
 .insurer-status[data-status="declined"] { background: #f8e8e8; color: #862e2e; }
-.insurer-inbox-table { min-width: 34rem; }
-.insurer-inbox-table thead { background: var(--canvas); }
-.insurer-inbox-table :is(th, td) { padding-block: 0.8rem; }
-.insurer-inbox-table tr:focus-within,
-.insurer-inbox-table tbody tr:hover { background: #f2f8f7; }
+.insurer-ticket-list { display: grid; gap: 0.55rem; list-style: none; padding: 0; }
+.insurer-ticket-card {
+  padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 0.65rem;
+  background: var(--surface);
+}
+.insurer-ticket-card:hover, .insurer-ticket-card:focus-within { background: var(--tint); }
+.insurer-ticket-card p { margin-top: 0.2rem; font-size: 0.875rem; }
+.insurer-ticket-status { text-align: end; }
+.insurer-ticket-jump { display: none; }
+.claim-review-item { min-width: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.65rem; }
+.claim-review-item legend { padding-inline: 0.3rem; font-weight: 750; overflow-wrap: anywhere; }
+.claim-review-item label + label { margin-top: 0.65rem; }
+.claim-policy-allocation { padding: 0.7rem; border-radius: 0.55rem; background: var(--canvas); }
+.claim-policy-allocation > button, .claim-review-item > button, .claim-review-item > label { margin-top: 0.65rem; }
 .insurer-empty { padding: 1.4rem; }
 .insurer-empty > * + * { margin-top: 0.5rem; }
 .insurer-ticket-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
@@ -44,6 +53,7 @@
 .insurer-image-dialog img { display: block; max-width: 100%; max-height: 71vh; object-fit: contain; margin: 0.8rem auto 0; }
 @media (max-width: 1060px) {
   .insurer-ticket-layout { grid-template-columns: 1fr; }
+  .insurer-ticket-jump { display: inline-block; font-size: 0.9rem; }
 }
 @media (max-width: 630px) {
   .insurer-metrics { grid-template-columns: 1fr; gap: 0.65rem; }
@@ -52,7 +62,5 @@
   .insurer-metric[data-status="review"] { border-inline-start-color: #6a9cbe; border-block-start-color: var(--line); }
   .insurer-metric[data-status="documents"] { border-inline-start-color: #c49042; border-block-start-color: var(--line); }
   .insurer-metrics dd { font-size: 1.5rem; }
-  .insurer-inbox-table { min-width: 0; }
-  .insurer-inbox-table :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
-  .insurer-inbox-table :is(th, td) { padding-inline: 0.4rem; }
+  .insurer-ticket-status { text-align: start; }
 }

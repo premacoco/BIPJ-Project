@@ -91,7 +91,9 @@
     fetch('/api/auth/demo').then(response => response.ok ? response.json() : null).then(demo => {
       if (!demo?.enabled) return;
       sampleAccounts.hidden = false;
-      document.getElementById('sample-reset-feedback').hidden = search.get('sampleReset') !== '1';
+      const wasReset = search.get('sampleReset') === '1';
+      sampleAccounts.open = wasReset || window.location.hash === '#sample-accounts';
+      document.getElementById('sample-reset-feedback').hidden = !wasReset;
     }).catch(() => { /* The standard login form is usable without sample accounts. */ });
   }
   if (form.getAttribute('action') === '/api/auth/login') {

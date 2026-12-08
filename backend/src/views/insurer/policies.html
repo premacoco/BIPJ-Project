@@ -17,14 +17,13 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div data-insurer-policy-shell>
     <aside class="sidebar" id="workspace-nav" aria-label="Insurer workspace navigation">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
+      <a class="brand" href="{{accountPrefix}}/account/insurer/overview"><span class="brand-mark" aria-hidden="true">S</span> SME Shield AI</a>
       <nav aria-label="Insurer workspace">
         <a href="{{accountPrefix}}/account/insurer/overview">Overview</a>
         <a href="{{accountPrefix}}/account/insurer">Claims inbox</a>
         <a href="{{accountPrefix}}/account/insurer/policies" aria-current="page">Policies</a>
       </nav>
       <div class="sidebar-session">
-        <a class="sidebar-profile-link" href="/login.html#sample-accounts" {{sampleHidden}}>Sample accounts</a>
         <a class="sidebar-profile-link" href="{{accountPrefix}}/account/profile">Account<span>{{displayName}}</span></a>
         <form method="post" action="{{accountPrefix}}/api/auth/logout" data-account-form>
           <button type="submit" class="secondary">Log out</button>

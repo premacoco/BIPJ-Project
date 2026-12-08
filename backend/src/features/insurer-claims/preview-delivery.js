@@ -1,3 +1,5 @@
+import claimAmounts from '../../../../frontend/shared/claim-amounts.js';
+
 export function insurerKey(name) {
   const key = name.trim().toLowerCase().replace(/\s+/g, ' ');
   return /^(harbour assurance|strait mutual|summit digital)(?: demo| \(demo\))$/.exec(key)?.[1] ?? key;
@@ -7,11 +9,12 @@ const text = (value, maxLength) => typeof value === 'string' && value.length <= 
 const defaultReview = () => ({ status: 'New', activity: [], requests: [] });
 const transitions = {
   New: ['In review'],
-  'In review': ['Documents requested', 'Approved', 'Declined', 'Review complete'],
+  'In review': ['Documents requested', 'Record decision', 'Review complete'],
   'Documents requested': ['Documents requested'],
   'Documents received': ['In review', 'Documents requested'],
   'Review complete': [],
   Approved: [],
+  'Partially approved': [],
   Declined: []
 };
 
@@ -23,17 +26,20 @@ function ticketFrom(value) {
         document && text(document.name, 255) && text(document.type, 200))) return null;
 
   const { id, number, insurer, date, category, incidentDate, description, documents } = value;
-  return { id, number, insurer, date, category, incidentDate, description, documents };
+  const expenses = value.expenses === undefined ? undefined : claimAmounts.expensesFrom(value.expenses);
+  if (expenses === null) return null;
+  return { id, number, insurer, date, category, incidentDate, description, documents, expenses };
 }
 
 export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence = () => false) {
   const snapshots = new Map();
+  let receivedCount = 0;
   const snapshotKey = (source, organisationId) => `${organisationId ?? 'sample'}:${source}`;
 
   function updates(source, organisationId) {
     if (typeof source !== 'string') return [];
-    return (snapshots.get(snapshotKey(source, organisationId)) ?? []).map(({ id, insurer, issuedPolicies, review }) => ({
-      id, insurer, policies: issuedPolicies.map(policy => `${policy.number} · ${policy.name}`), review
+    return (snapshots.get(snapshotKey(source, organisationId)) ?? []).map(({ id, insurer, issuedPolicies, review, expenses }) => ({
+      id, insurer, policies: issuedPolicies.map(policy => `${policy.number} · ${policy.name}`), review, expenses
     }));
   }
 
@@ -55,7 +61,7 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
       if (!issuedPolicies.length) return [];
       const documents = ticket.documents.map(document => shareDocument(document, organisationId));
       return [{ ...ticket, insurer: issuedPolicies[0].insurer, business, documents,
-        policies: issuedPolicies.map(policy => policy.name), issuedPolicies, review: defaultReview() }];
+        policies: issuedPolicies.map(policy => policy.name), issuedPolicies, receivedOrder: ++receivedCount, review: defaultReview() }];
     }));
     else snapshots.delete(key);
     return updates(body.source, organisationId);
@@ -63,14 +69,15 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
 
   function forInsurer(organisation) {
     const key = insurerKey(organisation);
-    return [...snapshots.values()].flat().filter(ticket => insurerKey(ticket.insurer) === key);
+    return [...snapshots.values()].flat().filter(ticket => insurerKey(ticket.insurer) === key)
+      .sort((first, second) => second.receivedOrder - first.receivedOrder);
   }
 
   function recordReview(organisation, body) {
     const ticket = forInsurer(organisation).find(ticket => ticket.id === body?.id);
     if (!ticket) return { status: 404, error: 'Ticket unavailable.' };
     const { review } = ticket;
-    const status = body.status;
+    let { status } = body;
     if (!transitions[review.status].includes(status)) {
       return { status: 409, error: 'The review has changed. Refresh the ticket before continuing.' };
     }
@@ -86,13 +93,23 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
       }
       review.requests.push({ id: String(review.requests.length + 1), name, documentType });
       message = `Document requested · ${name}`;
-    } else if (status === 'Approved' || status === 'Declined') {
+    } else if (status === 'Record decision') {
       const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
       if (!reason || reason.length > 1000) {
         return { status: 400, error: 'Enter a reason to share with the SME.' };
       }
+      const legacy = body.excesses === undefined && typeof body.policyId === 'string' && Array.isArray(body.items);
+      const items = legacy ? body.items.map(item => ({
+        allocations: [{ policyId: body.policyId, covered: item?.covered }], reason: item?.reason
+      })) : body.items;
+      const excesses = legacy ? [{ policyId: body.policyId, excess: body.excess }] : body.excesses;
+      const decision = claimAmounts.decisionFor(ticket.expenses, items, ticket.issuedPolicies, excesses);
+      if (decision.error) return { status: 400, error: decision.error };
+      status = decision.status;
+      review.decision = decision;
       review.decisionReason = reason;
-      message = status === 'Approved' ? 'Claim approved' : 'Claim declined';
+      message = status === 'Declined' ? 'Claim declined'
+        : status === 'Approved' ? 'Claim approved' : 'Claim partially approved';
     } else {
       message = status === 'In review'
         ? (review.status === 'New' ? 'Review started' : 'Review resumed')
@@ -101,6 +118,21 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
     review.status = status;
     review.activity.push({ message, date });
     return { status: 200, message, ticket };
+  }
+
+  function recordExpenses(body, organisationId) {
+    const tickets = snapshots.get(snapshotKey(body.source, organisationId)) ?? [];
+    const expenses = claimAmounts.expensesFrom(body.expenses);
+    const ids = Array.isArray(body.ids) ? new Set(body.ids) : new Set();
+    const matching = tickets.filter(ticket => ids.has(ticket.id));
+    if (typeof body.source !== 'string' || !expenses || !ids.size || matching.length !== ids.size) {
+      return { status: 400, error: 'Unable to save the expenses for this claim.' };
+    }
+    if (matching.some(ticket => ticket.expenses || !transitions[ticket.review.status].length)) {
+      return { status: 409, error: 'The claim already has expenses or a completed decision. Refresh the claim.' };
+    }
+    for (const ticket of matching) ticket.expenses = expenses;
+    return { status: 200, updates: updates(body.source, organisationId) };
   }
 
   function recordResponse(body, organisationId) {
@@ -121,5 +153,5 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
     return { status: 200, updates: updates(body.source, organisationId) };
   }
 
-  return { publish, forInsurer, updates, recordReview, recordResponse };
+  return { publish, forInsurer, updates, recordReview, recordResponse, recordExpenses };
 }

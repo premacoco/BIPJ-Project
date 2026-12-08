@@ -144,7 +144,7 @@
         syncFeedback.textContent = 'Your catalogue is up to date.';
         return;
       }
-      syncChanges.innerHTML = `<li><span class="badge">New</span><div>
+      syncChanges.innerHTML = `<li>${addition.image ? `<img class="catalogue-thumbnail" src="/${escape(addition.image)}" alt="">` : ''}<span class="badge">New</span><div>
         <strong>${escape(addition.name)}</strong><p>${money(addition.premium)} / year · ${money(addition.covers[0][2])} limit</p>
       </div></li>${limitChange ? `<li><span class="badge warning">Updated</span><div>
         <strong>${escape(limitChange.name)}</strong>

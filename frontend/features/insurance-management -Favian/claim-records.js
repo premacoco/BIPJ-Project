@@ -1,6 +1,6 @@
 window.ClaimRecords = (() => {
   const statuses = ['Draft', 'Documents needed', 'Ready to submit', 'Manually submitted', 'Under review', 'Resolved'];
-  const finalReviews = new Set(['Approved', 'Declined', 'Review complete']);
+  const finalReviews = new Set(['Approved', 'Partially approved', 'Declined', 'Review complete']);
 
   // Preserve the claim numbers shown before removal was available.
   function numberClaims() {
@@ -84,6 +84,13 @@ window.ClaimRecords = (() => {
           };
         }
       }
+      if (!claim.expenses?.length && group(claim) === 'open') {
+        return {
+          label: 'Enter the amount claimed',
+          target: `${anchor(claim)}-expenses`,
+          link: 'Enter expenses'
+        };
+      }
       return null;
     }
     if (claim.status === 'Ready to submit') {
@@ -101,5 +108,5 @@ window.ClaimRecords = (() => {
     return { label, target: anchor(claim), link: 'Review claim' };
   }
 
-  return { statuses, group, statusLabel, reference, anchor, recipients, matchingPacks, nextAction, refresh };
+  return { statuses, finalReviews, group, statusLabel, reference, anchor, recipients, matchingPacks, nextAction, refresh };
 })();

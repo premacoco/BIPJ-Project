@@ -375,7 +375,8 @@
     recommendedCountBadge.textContent = String(recommendedMatches.length);
     allCountBadge.textContent = String(unpurchasedMatches.length);
 
-    const visibleEntries = activeTab === 'recommended' ? recommendedMatches : unpurchasedMatches;
+    const visibleEntries = activeTab === 'recommended' ? recommendedMatches : unpurchasedMatches
+      .sort((first, second) => (second.option.publishedAt ?? 0) - (first.option.publishedAt ?? 0));
     const relevantGaps = openGaps.filter(gap => !category || gap.category === category);
     const uncovered = Shield.totalUncovered(relevantGaps);
 

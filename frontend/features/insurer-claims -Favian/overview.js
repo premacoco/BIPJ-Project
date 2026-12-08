@@ -31,7 +31,6 @@
   async function load() {
     try {
       const [{ tickets }, { issued }] = await Promise.all([read('/api/insurer/claim-tickets'), read('/api/auth/insurer-policies')]);
-      tickets.sort((a, b) => b.date.localeCompare(a.date));
       const renewals = issued.filter(policyRenewingSoon).sort((a, b) => a.renewal.localeCompare(b.renewal));
       queue.innerHTML = workCard({
         title: 'New claims', rows: ticketRows(tickets, 'New'), empty: 'No new claims to start.',

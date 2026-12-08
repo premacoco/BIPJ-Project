@@ -47,6 +47,14 @@ export function createClaimsDemo() {
   const date = demoData.dateFromToday();
   const [property] = demoData.create().policies.map(policy =>
     issuedPolicies.add(sme.smeOrganisationId, profile.name, { ...policy, clauses: [], exclusions: '' }));
+  const temporaryPremises = issuedPolicies.add(sme.smeOrganisationId, profile.name, {
+    id: 'policy-demo-temporary-premises', name: 'Temporary premises cover', insurer: insurer.organisation,
+    category: 'Assets', limit: 30_000, startsOn: date, renewal: demoData.dateFromToday(365),
+    source: 'Sample record',
+    clauses: ['Covers temporary premises and relocation costs after covered damage makes the insured premises unusable.'],
+    exclusions: 'Routine relocations and the cost of repairing the damaged property.'
+  });
+  const assetPolicies = [property, temporaryPremises];
   const photo = { name: 'stockroom-damage.jpg', type: 'Photographs of damage' };
   const quotation = { name: 'stockroom-door-repair.pdf', type: 'Repair or replacement quotations' };
   const inventory = { name: 'display-cabinet-inventory.pdf', type: 'Asset inventory or proof of ownership' };
@@ -54,15 +62,15 @@ export function createClaimsDemo() {
   function claim(number, description, documents, attached) {
     const ticket = {
       number: `TKT-${String(number).padStart(3, '0')}-01`, insurer: insurer.organisation, date,
-      policies: [property.name], policyIds: [property.id], documents: attached
+      policies: assetPolicies.map(policy => policy.name), policyIds: assetPolicies.map(policy => policy.id), documents: attached
     };
     return {
       id: randomUUID(), number, category: 'Assets', incidentDate: date, description,
       status: 'Submitted', documents, tickets: [ticket],
-      packs: [{
-        policy: property.name, policyId: property.id, insurer: ticket.insurer,
+      packs: assetPolicies.map(policy => ({
+        policy: policy.name, policyId: policy.id, insurer: ticket.insurer,
         items: [photo.type, inventory.type, quotation.type].map(label => ({ label, done: true }))
-      }],
+      })),
       history: [{ date, status: 'Draft created' }, { date, status: 'Submission tickets created' }]
     };
   }

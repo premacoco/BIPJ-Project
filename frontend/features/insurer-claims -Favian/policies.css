@@ -54,4 +54,5 @@
   gap: 0.45rem 0.8rem;
 }
 .catalogue-sync-preview li > div { flex: 1 1 12rem; }
+.catalogue-thumbnail { width: 4.25rem; height: 3rem; object-fit: cover; border-radius: 0.5rem; }
 .catalogue-sync-preview li p { margin-top: 0.15rem; font-size: 0.9rem; }

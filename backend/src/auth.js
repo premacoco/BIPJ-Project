@@ -533,7 +533,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       } else if (request.headers.origin !== origin) {
         respond(response, 403, { error: 'Open the ticket from this preview to update it.' });
       } else {
-        const { status, ...body } = delivery.recordReview(account.organisation, await readBody(request));
+        const { status, ...body } = delivery.recordReview(account.organisation, await readBody(request, 64 * 1024));
         respond(response, status, body);
       }
       return;
@@ -548,7 +548,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       } else if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
         respond(response, 415, { error: 'Expected a JSON request.' });
       } else {
-        const body = await readBody(request, request.method === 'PUT' ? 1024 * 1024 : 4096);
+        const body = await readBody(request, request.method === 'PUT' ? 1024 * 1024 : 16 * 1024);
         const workspace = smeOrganisations.context(accountFor(request, accountId));
         if (!workspace?.businessProfile) {
           respond(response, 403, { error: 'Open this claim from your SME account.' });
@@ -561,7 +561,9 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         } else if (request.method === 'POST') {
           respond(response, 200, { updates: delivery.updates(body?.source, workspace.id) });
         } else {
-          const { status, ...reply } = delivery.recordResponse(body, workspace.id);
+          const { status, ...reply } = body?.action === 'record-expenses'
+            ? delivery.recordExpenses(body, workspace.id)
+            : delivery.recordResponse(body, workspace.id);
           respond(response, status, reply);
         }
       }
@@ -604,7 +606,6 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
           organisation: account.organisation,
           organisationDomain: account.organisationDomain,
           emailVerificationLabel: account.emailVerified ? 'Verified through invite' : 'Sample account',
-          sampleHidden: sample ? '' : 'hidden',
           inboxHidden: insurerAccess.context(account)?.status === 'approved' ? '' : 'hidden'
         });
       } else {
@@ -614,8 +615,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         }
         const view = path.endsWith('/overview') ? insurerOverviewView : path.endsWith('/policies') ? insurerPoliciesView : insurerView;
         await serveView(request, response, view, {
-          accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName,
-          sampleHidden: sample ? '' : 'hidden'
+          accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName
         });
       }
       return;

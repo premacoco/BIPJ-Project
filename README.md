@@ -22,10 +22,10 @@ Start the local preview in demo mode.
 node preview.mjs --demo
 ```
 
-1. Open `http://127.0.0.1:8080/login.html` and choose **Log in as SME** under **Sample accounts**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
-2. Open the ticket from **Claim actions**, choose `stockroom-door-repair.pdf` and click **Share document**.
-3. Choose **Log in as Insurer** in the SME sidebar to open Harbour Assurance in the same tab. Open the ticket, click **Resume review** and record a decision.
-4. Choose **Sample accounts** in the insurer sidebar, then **Log in as SME** to check the decision. To restore the scenario, click **Reset demo** in the SME sidebar or on the login page.
+1. Open `http://127.0.0.1:8080/login.html`, expand **Accounts** and choose **Log in as SME**. Meridian Goods opens on **Overview** with a Business Profile, policies and a claim waiting for a repair quotation.
+2. Open the ticket from **Claim actions**. In **Amount claimed**, enter a fictional expense such as “Stockroom door repair” and an amount, then click **Save expenses**. Choose `stockroom-door-repair.pdf` and click **Share document**.
+3. Return to `http://127.0.0.1:8080/login.html` in the same tab, expand **Accounts** and choose **Log in as Insurer**. Open the ticket and click **Resume review**. Choose a linked policy for each expense and enter the covered amount. To split an expense between policies, click **Add another policy**. Explain any reductions, enter each used policy's excess and record the decision.
+4. Return to **Accounts** on the login page and choose **Log in as SME** to check the approved amount and reasons on the ticket. Use **Reset demo** there to restore the scenario.
 
 Each browser session has its own sample data. The standard login and signup forms are available in demo mode. To test insurer invites in the same preview, add `--demo` to your usual insurer startup command.
 
@@ -102,7 +102,7 @@ Use the same preview address and port for both tabs. In **Claims Centre**, save 
 
 Use the two sample accounts to try an **Assets** claim with Harbour Assurance. For a separately registered test SME, first complete sample checkout to add cover for that business. **Explore workspace** supports practising the draft but shared tickets require a signed-in SME. In the insurer inbox, open the ticket using its number or the bell, click **Start review**, and request a document such as a repair quotation.
 
-In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, the **Evidence checklist** shows received, requested and missing items. Sign in as an SME to share a JPEG, PNG or WebP. The insurer can click the photo under **Shared evidence** to enlarge it. Other documents display their name and type. Click **Resume review** to approve or decline the claim and record a reason. The SME sees the decision on the same ticket. Claims Centre can resend a ticket from the SME's browser, and image previews and review history are held in Node memory until the server stops.
+In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, the **Evidence checklist** shows received, requested and missing items. Sign in as an SME to share a JPEG, PNG or WebP. The insurer can click the photo under **Shared evidence** to enlarge it. Other documents display their name and type. Click **Resume review** to allocate covered amounts and record reasons against the linked policies. The preview prevents allocations from exceeding the expense amount, applies each policy's limit and excess once, and shows both breakdowns to the SME on the same ticket. Claims Centre can resend a ticket from the SME's browser, and image previews and review history are held in Node memory until the server stops.
 
 After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
 
@@ -128,7 +128,7 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 - Risk X-Ray records illustrative findings in `gaps`. My Policies & Gaps tracks those findings and their review history.
 - Insurance Options compares fictional options. A choice there leaves the risk finding open until the user verifies coverage against a recorded policy.
 - Overview shows separate Draft Claims and Open Claims counts and one next action for each claim that needs attention. The links open filtered claim records or a specific checklist.
-- Use **Save draft** in Claims Centre to keep an incident and its preparation checklists in the browser. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer. Submitted tickets show read-only review statuses. **Remove** clears the local claim and updates the preview inbox after confirmation.
+- Use **Save draft** in Claims Centre to keep an incident and its preparation checklists in the browser, then add and save its claimed expenses. Under **Review & submit**, confirm the insurers suggested from the incident category and your policy records, then select the documents for each recipient. **Confirm & submit** creates one ticket per insurer. Submitted tickets show the insurer's review status and decision. **Remove** clears the local claim and updates the preview inbox after confirmation.
 - Review & Renewal monitors confirmed business changes, compares asset exposure with recorded policy limits, and generates independent coverage-gap alerts and periodic reminders. Emails are simulated locally, with previews; no actual email is sent.
 
 ## Review & Renewal — Business Change Tracker
