@@ -154,7 +154,7 @@
     { id: 'costly-equipment', test: /\b(equipment|machinery|machine|specialised|specialized|plant|hardware|apparatus|fixed assets|motor vehicles)\b|property,? plant and equipment/ },
     { id: 'key-supplier', test: /one main supplier|single supplier|sole supplier|key supplier|main supplier|one supplier|primary supplier|rely on (?:one|a single|our main|its)[\w\s]*supplier/ },
     { id: 'outsourced-it', test: /outsourced it|external it|it provider|it vendor|cloud provider|managed service|managed it|third.?party it|hosting provider/ },
-    { id: 'employs-staff', test: /\b(employ|employee|employees|staff|workers|workforce|headcount|payroll|team of \d|\d+\s*(?:full.?time|part.?time)?\s*(?:staff|employees|workers))\b|\bwe hire\b/, not: /\bno (?:employees|staff|paid staff|full.?time staff)\b|sole proprietor|run the business on my own|without employees|one.?person business|no paid workers/ }
+    { id: 'employs-staff', test: /\b(employ|employee|employees|staff|workers|workforce|headcount|payroll|team of \d|(?<![\d,.])\d+\s*(?:full.?time|part.?time)?\s*(?:staff|employees|workers))\b|\bwe hire\b/, not: /\bno (?:employees|staff|paid staff|full.?time staff)\b|sole proprietor|run the business on my own|without employees|one.?person business|no paid workers/ }
   ];
   const scanLabels = {
     'online-sales': 'online or card payments',
@@ -170,9 +170,50 @@
     { label: 'cyber', test: /cyber (?:cover|insurance|policy|liability)/ }
   ];
 
+  const revenuePattern = /(?:revenue|turnover|total income)[^$0-9]{0,30}(?:s\$|sgd|\$)?\s*([\d][\d.,]*)\s*(thousand|k|million|mil|mn|m|billion|bn|b)?/i;
+
+  // Find where a rule matched in the document and keep the sentence around it, so the report
+  // can show the owner the exact words behind each answer. Long lines are trimmed to a window
+  // around the match at word boundaries. When a phrase appears more than once, prefer a line
+  // where the owner speaks about the business ("we", "our") over a heading or company name.
+  function quoteAround(rawText, pattern) {
+    const flat = rawText.replace(/\s+/g, ' ').trim();
+    const finder = new RegExp(pattern.source, 'gi');
+    let best = null;
+    for (let found = finder.exec(flat); found; found = finder.exec(flat)) {
+      if (!found[0]) { finder.lastIndex += 1; continue; }
+      const quote = quoteAt(flat, found.index, found[0].trimEnd());
+      const score = /\b(?:we|our|us|i|my)\b/i.test(quote.before + quote.after) ? 1 : 0;
+      if (!best || score > best.score) best = { score, quote };
+      if (score) break;
+    }
+    return best?.quote ?? null;
+  }
+
+  function quoteAt(flat, start, text) {
+    const reach = 90;
+    const end = start + text.length;
+
+    const head = flat.slice(Math.max(0, start - reach), start);
+    const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '));
+    let before;
+    if (stop >= 0) before = head.slice(stop + 2);
+    else if (start > reach) before = '…' + head.replace(/^\S*\s/, '');
+    else before = head;
+
+    const tail = flat.slice(end, end + reach);
+    const close = tail.search(/[.!?](?:\s|$)/);
+    let after;
+    if (close >= 0) after = tail.slice(0, close + 1);
+    else if (end + reach < flat.length) after = tail.replace(/\s\S*$/, '') + '…';
+    else after = tail;
+
+    return { before, match: text, after };
+  }
+
   // Pull an annual revenue figure out of the text and map it to a band.
   function parseRevenue(text) {
-    const match = text.match(/(?:revenue|turnover|total income)[^$0-9]{0,30}(?:s\$|sgd|\$)?\s*([\d][\d.,]*)\s*(k|thousand|m|mn|mil|million|b|bn|billion)?/i);
+    const match = text.match(revenuePattern);
     if (!match) return null;
     let value = parseFloat(match[1].replace(/,/g, ''));
     const unit = (match[2] || '').toLowerCase();
@@ -194,6 +235,45 @@
   const scanFile = document.getElementById('scan-file');
   const scanSamples = document.getElementById('scan-samples');
   const scanFeedback = document.getElementById('scan-feedback');
+
+  // The page shows one full-width view at a time: the input screen, or the report.
+  const mainEl = document.getElementById('main-content');
+  const inputTitle = document.getElementById('xray-input-title');
+  const backButton = document.getElementById('xray-back');
+  const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  function setMode(mode) {
+    if (!mainEl) return;
+    mainEl.classList.toggle('xray-mode-report', mode === 'report');
+    mainEl.classList.toggle('xray-mode-input', mode === 'input');
+  }
+  // Moving between views on purpose takes the owner to the top of the new view and puts
+  // keyboard and screen reader focus on its heading, so focus never sits on a hidden button.
+  function showView(mode) {
+    setMode(mode);
+    const heading = mode === 'report' ? document.getElementById('xray-report-title') : inputTitle;
+    heading?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  }
+
+  // What the last document read found. It lives in the X-Ray's own state, never on a gap, so
+  // the report can say where its answers came from. A hand edit to any answer clears it.
+  let scanSource = Shield.state.xray?.source ?? null;
+
+  // The document behind a report can be opened from it. Samples ship with the page, so they
+  // can always be reopened. A file the owner chose is held in memory for this visit only and
+  // is never stored or uploaded, so after a reload its name shows without a link.
+  const samples = Array.isArray(window.SHIELD_SAMPLES) ? window.SHIELD_SAMPLES : [];
+  const documentUrls = new Map();
+  function documentUrl(name) {
+    if (!name) return null;
+    if (documentUrls.has(name)) return documentUrls.get(name);
+    const sample = samples.find(item => item.file === name);
+    if (!sample) return null;
+    const bytes = Uint8Array.from(atob(sample.data.split(',')[1]), char => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    documentUrls.set(name, url);
+    return url;
+  }
 
   document.getElementById('trait-list').innerHTML = traits.map(trait => `
     <label class="checkbox trait">
@@ -256,7 +336,7 @@
       ? '<span class="badge warning">Required by law</span>'
       : `<span class="badge warning">${Shield.escape(graded.priority)} priority</span>`;
     const detail = statutory
-      ? '<p class="finding-statutory">Mandatory in Singapore if you employ staff. This is a legal requirement, not an optional cover.</p>'
+      ? '<p class="finding-statutory">Employers in Singapore must hold this cover under the Work Injury Compensation Act, so it sits outside the risk score.</p>'
       : renderScore(graded);
     return `
       <article class="finding">
@@ -278,7 +358,7 @@
         <ul>
           ${used.map(key => `<li><a href="${Shield.escape(sources[key].url)}" target="_blank" rel="noopener">${Shield.escape(sources[key].text)}</a> <span class="sources-blurb">${Shield.escape(sources[key].blurb)}</span></li>`).join('')}
         </ul>
-        <p class="sources-note">Dollar figures are illustrative modelled estimates, not quotes or guarantees.</p>
+        <p class="sources-note">Dollar figures are illustrative modelled estimates. Confirm them with an insurer before you rely on any cover.</p>
       </div>`;
   }
 
@@ -291,6 +371,7 @@
     const total = findings.reduce((sum, finding) => sum + Shield.gapExposure(finding).uncovered, 0);
     const areas = new Set(findings.map(finding => finding.category));
     const used = [...new Set(findings.map(finding => findingInfo[finding.id]?.source).filter(Boolean))];
+    const readFrom = Shield.state.xray?.source?.file;
 
     const rows = findings.map(finding => {
       const amount = Shield.gapExposure(finding).uncovered;
@@ -320,7 +401,7 @@
         <div>
           <p class="report-kicker">AI Risk X-Ray summary</p>
           <p class="report-name">${Shield.escape(profile.name)}</p>
-          <p class="report-sub">Revenue band ${Shield.escape(band.label)} &middot; Prepared ${when}</p>
+          <p class="report-sub">Revenue band ${Shield.escape(band.label)} &middot; Prepared ${when}${readFrom ? ` &middot; Read from ${Shield.escape(readFrom)}` : ''}</p>
         </div>
         <p class="report-brand">SME Shield AI</p>
       </div>
@@ -338,9 +419,9 @@
       </table>
       <div class="report-notes">
         <p><strong>How these are scored.</strong> Each risk is scored out of 100 from how likely it is for a business like yours, the size of the potential loss, and the gap against your recorded policies.</p>
-        <p><strong>Where the estimates come from.</strong> ${used.length ? used.map(key => Shield.escape(sources[key].text)).join(', ') + '. ' : ''}Dollar figures are illustrative modelled estimates scaled to your revenue band, not quotes or guarantees.</p>
+        <p><strong>Where the estimates come from.</strong> ${used.length ? used.map(key => Shield.escape(sources[key].text)).join(', ') + '. ' : ''}Dollar figures are illustrative modelled estimates scaled to your revenue band. Confirm them with an insurer before you rely on any cover.</p>
       </div>
-      <p class="report-foot">Generated by SME Shield AI &middot; ${when} &middot; Illustrative only, not financial advice.</p>`;
+      <p class="report-foot">Generated by SME Shield AI &middot; ${when} &middot; Illustrative only and does not constitute financial advice.</p>`;
   }
 
   let reportMount;
@@ -362,42 +443,71 @@
     const findings = resolveFindings(ids);
     lastRenderedIds = findings.length ? ids : [];
     if (!findings.length) {
-      results.innerHTML = `<h2>Your risk picture</h2>
-        <div class="xray-empty">
-          <p class="xray-empty-lead">Drop in a document or tick a few boxes on the left, then run the X-Ray. You will get:</p>
-          <ul class="xray-empty-list">
-            <li>A plain-language picture of where you may be underinsured</li>
-            <li>A transparent risk score behind every gap</li>
-            <li>Figures sized to your revenue, each with a source</li>
-            <li>A one-page summary you can save as a PDF for a broker</li>
-          </ul>
-          <p class="xray-empty-foot">Everything stays in your browser. Nothing is uploaded.</p>
-        </div>`;
+      results.innerHTML = '';
+      if (backButton) backButton.hidden = true;
+      setMode('input');
       return;
     }
 
     const band = revenueBands[Shield.state.xray?.revenue] ?? revenueBands[bandKey()];
     const when = Shield.date(Shield.state.xray?.date ?? ShieldDemoData.dateFromToday());
     const areas = new Set(findings.map(finding => finding.category));
-    results.innerHTML = `<h2>Your risk picture</h2>
-      <p class="risk-meta">Based on what you told us · revenue ${Shield.escape(band.label)} · ${when}</p>
-      <div class="report-actions">
-        <button type="button" class="secondary" data-action="report">Download one-page summary</button>
-        <span class="report-actions-hint">Opens your print dialog. Save as PDF to send a broker or insurer.</span>
+    const source = Shield.state.xray?.source;
+    const docUrl = source ? documentUrl(source.file) : null;
+    const docName = docUrl
+      ? `<a class="xray-doc-link" href="${Shield.escape(docUrl)}" target="_blank" rel="noopener" title="Open this document in a new tab">${Shield.escape(source?.file)}</a>`
+      : `<strong>${Shield.escape(source?.file ?? '')}</strong>`;
+    const sourceLine = source
+      ? `<p class="xray-source">Read from ${docName}: ${Shield.escape(source.found)}.${source.cover?.length ? ` Existing cover noted: ${Shield.escape(source.cover.join(', '))}.` : ''}</p>`
+      : '';
+    const quotes = Array.isArray(source?.evidence) ? source.evidence : [];
+    const evidenceBlock = quotes.length
+      ? `<details class="xray-evidence">
+          <summary>See the lines in your document behind each answer</summary>
+          <ul>
+            ${quotes.map(item => `
+              <li>
+                <span class="xray-evidence-label">${Shield.escape(item.label)}</span>
+                <q>${Shield.escape(item.before)}<mark>${Shield.escape(item.match)}</mark>${Shield.escape(item.after)}</q>
+              </li>`).join('')}
+          </ul>
+        </details>`
+      : '';
+    results.innerHTML = `<button type="button" class="xray-back-link" data-action="edit"><span aria-hidden="true">&larr;</span> Edit answers</button>
+      <div class="xray-report-head">
+        <div class="xray-report-title">
+          <h2 id="xray-report-title" tabindex="-1">Your risk picture</h2>
+          <p class="risk-meta">${source ? 'Based on your document' : 'Based on what you told us'} · revenue ${Shield.escape(band.label)} · ${when}</p>
+          ${sourceLine}
+        </div>
+        <div class="xray-report-tools">
+          <div class="report-actions">
+            <button type="button" class="secondary" data-action="report">Download one-page summary</button>
+          </div>
+          <p class="report-actions-hint">Download opens your print dialog, where you can save a PDF for a broker or insurer.</p>
+        </div>
       </div>
+      ${evidenceBlock}
       ${Shield.renderGapChart(findings, { heading: 'Total potential coverage gap', graphHref: '../policies-gaps/policies.html' })}
       <p class="risk-summary">We flagged <strong>${findings.length}</strong> potential ${findings.length === 1 ? 'gap' : 'gaps'} across <strong>${areas.size}</strong> risk ${areas.size === 1 ? 'area' : 'areas'}, sized to your revenue band. They are illustrative prompts to check with an adviser or insurer before you rely on any cover.</p>
-      <p class="method-note">Dollar figures are illustrative and scaled to your revenue band. The risk areas and the underinsurance view are informed by published Singapore SME data, with a source on each finding.</p>
-      <p class="score-note">Each risk is scored out of 100 from how likely it is, the size of the potential loss and the gap versus your recorded policies.</p>
-      <div class="stack">${findings.map(renderFinding).join('')}</div>
+      <p class="method-note">Each risk is scored out of 100 from how likely it is for a business like yours, the size of the potential loss and the gap against your recorded policies. Dollar figures are illustrative and scaled to your revenue band, and each finding cites the published Singapore SME data behind it.</p>
+      <div class="finding-grid" data-count="${findings.length}">${findings.map(renderFinding).join('')}</div>
       ${renderSources(findings)}
       <a href="../policies-gaps/policies.html#gap-summary">View the full gap breakdown in My policies &amp; gaps</a>`;
+    if (backButton) backButton.hidden = false;
+    setMode('report');
   }
 
   function runXray(ids) {
     const date = ShieldDemoData.dateFromToday();
     const band = bandKey();
-    Shield.state.xray = { date, traits: ids, revenue: band };
+    Shield.state.xray = {
+      date, traits: ids, revenue: band,
+      // Running the X-Ray is the reassessment Overview and Reviews & alerts ask for after a
+      // major business change, so every major change on record counts as reviewed.
+      reviewedChanges: (Shield.state.changes ?? []).filter(change => change.major).map(change => change.id),
+      ...(scanSource ? { source: scanSource } : {})
+    };
 
     const xrayIds = new Set(traits.map(trait => trait.finding.id));
     const selectedFindingIds = new Set(
@@ -442,6 +552,7 @@
       ? `Risk picture updated from ${ids.length} ${ids.length === 1 ? 'answer' : 'answers'} at revenue ${revenueBands[band].label}.`
       : 'No business traits selected, so there are no new risks to flag.';
     renderResults(ids);
+    if (ids.length) showView('report');
   }
 
   form.addEventListener('submit', event => {
@@ -449,12 +560,28 @@
     runXray(selectedIds());
   });
 
+  // A hand edit means the answers no longer come straight from the document. Answers filled
+  // in by the reader are set in code, which fires no change event, so they keep the source.
+  form.addEventListener('change', () => { scanSource = null; });
+
   results.addEventListener('click', event => {
     if (event.target.closest('[data-action="report"]')) openReport();
+    if (event.target.closest('[data-action="edit"]')) showView('input');
+  });
+
+  // Go back to the report on screen without re-running, putting the answers back the way
+  // they were for it so the form and the report never disagree.
+  backButton?.addEventListener('click', () => {
+    const chosen = new Set(lastRenderedIds);
+    for (const box of boxes()) box.checked = chosen.has(box.value);
+    const savedBand = Shield.state.xray?.revenue;
+    if (savedBand && revenueBands[savedBand]) revenueSelect.value = savedBand;
+    scanSource = Shield.state.xray?.source ?? null;
+    showView('report');
   });
 
   // Fill the form from text read out of a document, then run the X-Ray.
-  function applyScan(rawText) {
+  function applyScan(rawText, fileName) {
     const text = rawText.toLowerCase();
     const detected = scanRules.filter(rule => rule.test.test(text) && !(rule.not && rule.not.test(text))).map(rule => rule.id);
     const band = parseRevenue(text);
@@ -472,18 +599,38 @@
     const cover = coverTerms.filter(term => term.test.test(text)).map(term => term.label);
     let message = `Read from your document: ${parts.join('; ')}.`;
     if (cover.length) message += ` Existing cover noted: ${cover.join(', ')}.`;
-    message += detected.length ? ' Adjust anything below if needed. Your X-Ray is shown on the right.' : ' Tick what applies below, then run the X-Ray.';
+    message += detected.length ? ' Change anything below and run the X-Ray again to update your report.' : ' Tick what applies below, then run the X-Ray.';
     scanFeedback.textContent = message;
 
+    // Keep the line behind every answer, in the order the questions appear.
+    const evidence = [];
+    for (const rule of scanRules) {
+      if (!chosen.has(rule.id)) continue;
+      const quote = quoteAround(rawText, rule.test);
+      const trait = traits.find(item => item.id === rule.id);
+      if (quote) evidence.push({ label: trait?.label ?? scanLabels[rule.id], ...quote });
+    }
+    if (band) {
+      const quote = quoteAround(rawText, revenuePattern);
+      if (quote) evidence.push({ label: `Annual revenue, ${revenueBands[band].label}`, ...quote });
+    }
+    for (const term of coverTerms) {
+      if (!cover.includes(term.label)) continue;
+      const quote = quoteAround(rawText, term.test);
+      if (quote) evidence.push({ label: `Existing ${term.label} cover`, ...quote });
+    }
+
+    scanSource = detected.length ? { file: fileName || 'your document', found: parts.join('; '), cover, evidence } : null;
     if (detected.length) form.requestSubmit();
   }
 
   async function handleScan(file) {
     if (!file) return;
     if (file.type ? !/pdf/i.test(file.type) : !/\.pdf$/i.test(file.name)) {
-      scanFeedback.textContent = 'Please choose a PDF document.';
+      scanFeedback.textContent = 'Choose a PDF document to read.';
       return;
     }
+    documentUrls.set(file.name, URL.createObjectURL(file));
     scanFeedback.textContent = 'Reading your document in this browser…';
     try {
       const result = await SHIELD_PDF.readFile(file);
@@ -491,7 +638,7 @@
         scanFeedback.textContent = 'That looks like a scanned image with no text layer. Try a PDF with selectable text, or tick the boxes below.';
         return;
       }
-      applyScan(result.text);
+      applyScan(result.text, file.name);
     } catch (err) {
       scanFeedback.textContent = err.message || 'We could not read that document. Tick the boxes below instead.';
     }
@@ -508,22 +655,24 @@
       const file = e.dataTransfer?.files?.[0];
       if (file) handleScan(file);
     });
-    scanFile.addEventListener('change', () => { if (scanFile.files[0]) handleScan(scanFile.files[0]); });
+    // Clear the input after taking the file, so choosing the same document again still reads it.
+    scanFile.addEventListener('change', () => {
+      const file = scanFile.files[0];
+      scanFile.value = '';
+      if (file) handleScan(file);
+    });
 
     // Offer a button per bundled sample document so the ingestion can be shown with one click.
-    const samples = Array.isArray(window.SHIELD_SAMPLES) ? window.SHIELD_SAMPLES : [];
     if (scanSamples && samples.length) {
       scanSamples.innerHTML = samples.map(sample =>
         `<button type="button" class="scan-sample" data-sample="${Shield.escape(sample.key)}">${Shield.escape(sample.label)}</button>`).join('');
       // Let people open the mock financial statement in a new tab, so the sample doubles as an
-      // example of the kind of document the reader accepts. Blob URL is pre-made on load.
+      // example of the kind of document the reader accepts.
       const viewLink = document.getElementById('scan-view');
       const financials = samples.find(item => item.key === 'financials') ?? samples[0];
       if (viewLink && financials) {
-        fetch(financials.data)
-          .then(response => response.blob())
-          .then(blob => { viewLink.href = URL.createObjectURL(blob); viewLink.hidden = false; })
-          .catch(() => {});
+        viewLink.href = documentUrl(financials.file);
+        viewLink.hidden = false;
       }
 
       scanSamples.addEventListener('click', async event => {
@@ -542,10 +691,8 @@
     }
   }
 
-  // Re-size the figures live when the owner states a different revenue, if a picture is showing.
-  revenueSelect.addEventListener('change', () => {
-    if (selectedIds().length) form.requestSubmit();
-  });
+  // Revenue lives on the input screen with the other answers, so a change there waits for the
+  // owner to run the X-Ray instead of jumping to the report mid-edit.
 
   // Restore the last run, including older saved state that used a single scenario.
   const savedBand = Shield.state.xray?.revenue;
