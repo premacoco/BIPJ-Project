@@ -150,11 +150,11 @@
   // summary is likely to use, so the X-Ray fills its answers from what the document says.
   const scanRules = [
     { id: 'online-sales', test: /\bonline\b|e-?commerce|card payment|credit card|debit card|digital wallet|digital payment|point.?of.?sale|\bpos\b|web\s?store|website/ },
-    { id: 'moves-goods', test: /\b(stock|inventory|goods|shipping|shipment|cargo|freight|logistics|warehouse|courier)\b/ },
-    { id: 'costly-equipment', test: /\b(equipment|machinery|machine|specialised|specialized|plant|hardware|apparatus)\b/ },
+    { id: 'moves-goods', test: /\b(stock|inventor(?:y|ies)|goods|shipping|shipment|cargo|freight|logistics|warehouse|courier)\b/ },
+    { id: 'costly-equipment', test: /\b(equipment|machinery|machine|specialised|specialized|plant|hardware|apparatus|fixed assets|motor vehicles)\b|property,? plant and equipment/ },
     { id: 'key-supplier', test: /one main supplier|single supplier|sole supplier|key supplier|main supplier|one supplier|primary supplier|rely on (?:one|a single|our main|its)[\w\s]*supplier/ },
     { id: 'outsourced-it', test: /outsourced it|external it|it provider|it vendor|cloud provider|managed service|managed it|third.?party it|hosting provider/ },
-    { id: 'employs-staff', test: /\b(employ|employee|employees|staff|workers|workforce|headcount|payroll|team of \d|\d+\s*(?:full.?time|part.?time)?\s*(?:staff|employees|workers))\b|\bwe hire\b/, not: /\bno (?:employees|staff|paid staff|full.?time staff)\b|sole proprietor|run the business on my own|without employees|one.?person business|no paid workers/ }
+    { id: 'employs-staff', test: /\b(employ|employee|employees|staff|workers|workforce|headcount|payroll|team of \d|(?<![\d,.])\d+\s*(?:full.?time|part.?time)?\s*(?:staff|employees|workers))\b|\bwe hire\b/, not: /\bno (?:employees|staff|paid staff|full.?time staff)\b|sole proprietor|run the business on my own|without employees|one.?person business|no paid workers/ }
   ];
   const scanLabels = {
     'online-sales': 'online or card payments',
@@ -170,9 +170,50 @@
     { label: 'cyber', test: /cyber (?:cover|insurance|policy|liability)/ }
   ];
 
+  const revenuePattern = /(?:revenue|turnover|total income)[^$0-9]{0,30}(?:s\$|sgd|\$)?\s*([\d][\d.,]*)\s*(thousand|k|million|mil|mn|m|billion|bn|b)?/i;
+
+  // Find where a rule matched in the document and keep the sentence around it, so the report
+  // can show the owner the exact words behind each answer. Long lines are trimmed to a window
+  // around the match at word boundaries. When a phrase appears more than once, prefer a line
+  // where the owner speaks about the business ("we", "our") over a heading or company name.
+  function quoteAround(rawText, pattern) {
+    const flat = rawText.replace(/\s+/g, ' ').trim();
+    const finder = new RegExp(pattern.source, 'gi');
+    let best = null;
+    for (let found = finder.exec(flat); found; found = finder.exec(flat)) {
+      if (!found[0]) { finder.lastIndex += 1; continue; }
+      const quote = quoteAt(flat, found.index, found[0].trimEnd());
+      const score = /\b(?:we|our|us|i|my)\b/i.test(quote.before + quote.after) ? 1 : 0;
+      if (!best || score > best.score) best = { score, quote };
+      if (score) break;
+    }
+    return best?.quote ?? null;
+  }
+
+  function quoteAt(flat, start, text) {
+    const reach = 90;
+    const end = start + text.length;
+
+    const head = flat.slice(Math.max(0, start - reach), start);
+    const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '));
+    let before;
+    if (stop >= 0) before = head.slice(stop + 2);
+    else if (start > reach) before = '…' + head.replace(/^\S*\s/, '');
+    else before = head;
+
+    const tail = flat.slice(end, end + reach);
+    const close = tail.search(/[.!?](?:\s|$)/);
+    let after;
+    if (close >= 0) after = tail.slice(0, close + 1);
+    else if (end + reach < flat.length) after = tail.replace(/\s\S*$/, '') + '…';
+    else after = tail;
+
+    return { before, match: text, after };
+  }
+
   // Pull an annual revenue figure out of the text and map it to a band.
   function parseRevenue(text) {
-    const match = text.match(/revenue[^$0-9]{0,30}(?:s\$|sgd|\$)?\s*([\d][\d.,]*)\s*(k|thousand|m|mn|mil|million|b|bn|billion)?/i);
+    const match = text.match(revenuePattern);
     if (!match) return null;
     let value = parseFloat(match[1].replace(/,/g, ''));
     const unit = (match[2] || '').toLowerCase();
@@ -190,13 +231,50 @@
   const feedback = document.getElementById('xray-feedback');
   const results = document.getElementById('xray-results');
   const revenueSelect = document.getElementById('xray-revenue');
-  const bufferToggle = document.getElementById('xray-buffer-toggle');
-  const bufferControls = document.getElementById('xray-buffer-controls');
-  const bufferInput = document.getElementById('xray-buffer');
+  const bufferSelect = document.getElementById('xray-buffer');
   const scanDrop = document.getElementById('scan-drop');
   const scanFile = document.getElementById('scan-file');
   const scanSamples = document.getElementById('scan-samples');
   const scanFeedback = document.getElementById('scan-feedback');
+
+  // The page shows one full-width view at a time: the input screen, or the report.
+  const mainEl = document.getElementById('main-content');
+  const inputTitle = document.getElementById('xray-input-title');
+  const backButton = document.getElementById('xray-back');
+  const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  function setMode(mode) {
+    if (!mainEl) return;
+    mainEl.classList.toggle('xray-mode-report', mode === 'report');
+    mainEl.classList.toggle('xray-mode-input', mode === 'input');
+  }
+  // Moving between views on purpose takes the owner to the top of the new view and puts
+  // keyboard and screen reader focus on its heading, so focus never sits on a hidden button.
+  function showView(mode) {
+    setMode(mode);
+    const heading = mode === 'report' ? document.getElementById('xray-report-title') : inputTitle;
+    heading?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  }
+
+  // What the last document read found. It lives in the X-Ray's own state, never on a gap, so
+  // the report can say where its answers came from. A hand edit to any answer clears it.
+  let scanSource = Shield.state.xray?.source ?? null;
+
+  // The document behind a report can be opened from it. Samples ship with the page, so they
+  // can always be reopened. A file the owner chose is held in memory for this visit only and
+  // is never stored or uploaded, so after a reload its name shows without a link.
+  const samples = Array.isArray(window.SHIELD_SAMPLES) ? window.SHIELD_SAMPLES : [];
+  const documentUrls = new Map();
+  function documentUrl(name) {
+    if (!name) return null;
+    if (documentUrls.has(name)) return documentUrls.get(name);
+    const sample = samples.find(item => item.file === name);
+    if (!sample) return null;
+    const bytes = Uint8Array.from(atob(sample.data.split(',')[1]), char => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    documentUrls.set(name, url);
+    return url;
+  }
 
   document.getElementById('trait-list').innerHTML = traits.map(trait => `
     <label class="checkbox trait">
@@ -210,17 +288,19 @@
   const boxes = () => [...form.querySelectorAll('input[name="trait"]')];
   const selectedIds = () => boxes().filter(box => box.checked).map(box => box.value);
   const bandKey = () => revenueBands[revenueSelect.value] ? revenueSelect.value : 'mid';
-  function bufferPercent() {
-    if (!bufferToggle?.checked) return 0;
-    const raw = Number(bufferInput?.value ?? 0);
-    if (!Number.isFinite(raw) || raw < 0) return 0;
-    return Math.min(200, Math.round(raw));
-  }
 
-  // Scale a finding's baseline estimate to the chosen revenue band and growth buffer, rounded cleanly.
+  // Room for growth adds headroom on top of today's figures, so cover bought now still fits
+  // a business that is bigger by renewal. It is kept in the X-Ray's own state, never on a gap.
+  const growthSteps = [0, 10, 25, 50];
+  const toGrowth = value => growthSteps.includes(Number(value)) ? Number(value) : 0;
+  const growthKey = () => toGrowth(bufferSelect?.value);
+  const savedGrowth = () => toGrowth(Shield.state.xray?.growthBuffer);
+
+  // Scale a finding's baseline estimate to the revenue band and growth headroom, rounded to a
+  // clean figure.
   function estimate(finding) {
     const base = ShieldDemoData.gapEstimates[finding.id] ?? localEstimates[finding.id] ?? 0;
-    const factor = revenueBands[bandKey()].factor * (1 + bufferPercent() / 100);
+    const factor = revenueBands[bandKey()].factor * (1 + growthKey() / 100);
     return Math.round((base * factor) / 500) * 500;
   }
 
@@ -266,38 +346,30 @@
       ? '<span class="badge warning">Required by law</span>'
       : `<span class="badge warning">${Shield.escape(graded.priority)} priority</span>`;
     const detail = statutory
-      ? '<p class="finding-statutory">Mandatory in Singapore if you employ staff. This is a legal requirement, not an optional cover.</p>'
+      ? '<p class="finding-statutory">Employers in Singapore must hold this cover under the Work Injury Compensation Act, so it sits outside the risk score.</p>'
       : renderScore(graded);
-    const activeBuffer = Number(finding.growthBuffer ?? Shield.state.xray?.growthBuffer ?? 0);
     return `
       <article class="finding">
         <div class="section-row"><h3>${Shield.escape(finding.title)}</h3>${badge}</div>
         <p class="finding-meta">${Shield.escape(finding.category)}</p>
         ${detail}
         <p>${Shield.escape(finding.evidence)}</p>
-        <p class="gap-exposure">Estimated amount not covered: <a class="gap-amount-link" href="../policies-gaps/policies.html?area=${encodeURIComponent(finding.category)}#gap-summary"><strong>${Shield.money(amount)}</strong></a> <span>(illustrative range ${Shield.money(span.low)} to ${Shield.money(span.high)}${activeBuffer > 0 ? ` · includes +${activeBuffer}% growth buffer` : ''})</span></p>
+        <p class="gap-exposure">Estimated amount not covered: <a class="gap-amount-link" href="../policies-gaps/policies.html?area=${encodeURIComponent(finding.category)}#gap-summary"><strong>${Shield.money(amount)}</strong></a> <span>(illustrative range ${Shield.money(span.low)} to ${Shield.money(span.high)})</span></p>
         ${info ? `<p class="finding-basis">${Shield.escape(info.basis)}${source ? ` <a href="${Shield.escape(source.url)}" target="_blank" rel="noopener">${Shield.escape(source.text)}</a>` : ''}</p>` : ''}
       </article>`;
   }
 
   function renderSources(findings) {
     const used = [...new Set(findings.map(finding => findingInfo[finding.id]?.source).filter(Boolean))];
+    if (!used.length) return '';
     return `
-      <details class="sources-drawer">
-        <summary>Methodology, scoring &amp; sources${used.length ? ` (${used.length})` : ''}</summary>
-        <div class="sources-drawer-body">
-          <p class="method-note">Dollar figures are illustrative and scaled to your revenue band. The risk areas and the underinsurance view are informed by published Singapore SME data, with a source on each finding.</p>
-          <p class="score-note">Each risk is scored out of 100 from how likely it is, the size of the potential loss and the gap versus your recorded policies.</p>
-          ${used.length ? `
-            <div class="sources">
-              <h3>Where these estimates come from</h3>
-              <ul>
-                ${used.map(key => `<li><a href="${Shield.escape(sources[key].url)}" target="_blank" rel="noopener">${Shield.escape(sources[key].text)}</a> <span class="sources-blurb">${Shield.escape(sources[key].blurb)}</span></li>`).join('')}
-              </ul>
-              <p class="sources-note">Dollar figures are illustrative modelled estimates, not quotes or guarantees.</p>
-            </div>` : ''}
-        </div>
-      </details>`;
+      <div class="sources">
+        <h3>Where these estimates come from</h3>
+        <ul>
+          ${used.map(key => `<li><a href="${Shield.escape(sources[key].url)}" target="_blank" rel="noopener">${Shield.escape(sources[key].text)}</a> <span class="sources-blurb">${Shield.escape(sources[key].blurb)}</span></li>`).join('')}
+        </ul>
+        <p class="sources-note">Dollar figures are illustrative modelled estimates. Confirm them with an insurer before you rely on any cover.</p>
+      </div>`;
   }
 
   // Build a self-contained one-page summary an owner can save as PDF and send a broker.
@@ -305,11 +377,12 @@
   function buildReportSheet(findings) {
     const profile = Shield.state.profile;
     const band = revenueBands[Shield.state.xray?.revenue] ?? revenueBands[bandKey()];
-    const growthPct = Number(Shield.state.xray?.growthBuffer ?? bufferPercent());
     const when = Shield.date(Shield.state.xray?.date ?? ShieldDemoData.dateFromToday());
     const total = findings.reduce((sum, finding) => sum + Shield.gapExposure(finding).uncovered, 0);
     const areas = new Set(findings.map(finding => finding.category));
     const used = [...new Set(findings.map(finding => findingInfo[finding.id]?.source).filter(Boolean))];
+    const readFrom = Shield.state.xray?.source?.file;
+    const growth = savedGrowth();
 
     const rows = findings.map(finding => {
       const amount = Shield.gapExposure(finding).uncovered;
@@ -339,7 +412,7 @@
         <div>
           <p class="report-kicker">AI Risk X-Ray summary</p>
           <p class="report-name">${Shield.escape(profile.name)}</p>
-          <p class="report-sub">Revenue band ${Shield.escape(band.label)}${growthPct > 0 ? ` &middot; +${growthPct}% growth buffer` : ''} &middot; Prepared ${when}</p>
+          <p class="report-sub">Revenue band ${Shield.escape(band.label)}${growth ? ` &middot; ${growth}% room for growth` : ''} &middot; Prepared ${when}${readFrom ? ` &middot; Read from ${Shield.escape(readFrom)}` : ''}</p>
         </div>
         <p class="report-brand">SME Shield AI</p>
       </div>
@@ -357,9 +430,9 @@
       </table>
       <div class="report-notes">
         <p><strong>How these are scored.</strong> Each risk is scored out of 100 from how likely it is for a business like yours, the size of the potential loss, and the gap against your recorded policies.</p>
-        <p><strong>Where the estimates come from.</strong> ${used.length ? used.map(key => Shield.escape(sources[key].text)).join(', ') + '. ' : ''}Dollar figures are illustrative modelled estimates scaled to your revenue band, not quotes or guarantees.</p>
+        <p><strong>Where the estimates come from.</strong> ${used.length ? used.map(key => Shield.escape(sources[key].text)).join(', ') + '. ' : ''}Dollar figures are illustrative modelled estimates scaled to your revenue band${growth ? `, with ${growth}% added for growth` : ''}. Confirm them with an insurer before you rely on any cover.</p>
       </div>
-      <p class="report-foot">Generated by SME Shield AI &middot; ${when} &middot; Illustrative only, not financial advice.</p>`;
+      <p class="report-foot">Generated by SME Shield AI &middot; ${when} &middot; Illustrative only and does not constitute financial advice.</p>`;
   }
 
   let reportMount;
@@ -376,83 +449,88 @@
   }
 
   let lastRenderedIds = [];
-  let lastFindings = [];
-  let activeSlide = 0;
-
-  function renderFindingsCarousel(findings) {
-    if (activeSlide >= findings.length) activeSlide = 0;
-    const multiple = findings.length > 1;
-    return `
-      <div class="findings-carousel" role="region" aria-roledescription="carousel" aria-label="Flagged coverage risks">
-        <div class="carousel-head">
-          <p class="carousel-counter" data-carousel-counter>Risk <strong>${activeSlide + 1}</strong> of ${findings.length}</p>
-          ${multiple ? `
-            <div class="carousel-controls">
-              <button type="button" class="secondary carousel-btn" data-carousel-prev aria-label="Previous risk">&larr; Prev</button>
-              <button type="button" class="secondary carousel-btn" data-carousel-next aria-label="Next risk">Next &rarr;</button>
-            </div>` : ''}
-        </div>
-        ${multiple ? `
-          <div class="carousel-pills" role="tablist" aria-label="Choose a flagged risk to inspect">
-            ${findings.map((finding, index) => `
-              <button type="button" role="tab" class="carousel-pill" data-carousel-index="${index}" aria-selected="${index === activeSlide}">${index + 1}. ${Shield.escape(finding.title)}</button>`).join('')}
-          </div>` : ''}
-        <div class="carousel-viewport">
-          ${findings.map((finding, index) => `
-            <div class="carousel-slide" data-carousel-slide="${index}"${index === activeSlide ? '' : ' hidden'}>
-              ${renderFinding(finding)}
-            </div>`).join('')}
-        </div>
-      </div>`;
-  }
-
-  function showSlide(nextIndex) {
-    const count = lastFindings.length;
-    if (count < 2) return;
-    activeSlide = ((nextIndex % count) + count) % count;
-    const counter = results.querySelector('[data-carousel-counter]');
-    if (counter) counter.innerHTML = `Risk <strong>${activeSlide + 1}</strong> of ${count}`;
-    results.querySelectorAll('[data-carousel-slide]').forEach(slide => {
-      slide.hidden = Number(slide.dataset.carouselSlide) !== activeSlide;
-    });
-    results.querySelectorAll('[data-carousel-index]').forEach(pill => {
-      pill.setAttribute('aria-selected', String(Number(pill.dataset.carouselIndex) === activeSlide));
-    });
-  }
 
   function renderResults(ids) {
     const findings = resolveFindings(ids);
     lastRenderedIds = findings.length ? ids : [];
-    lastFindings = findings;
     if (!findings.length) {
-      activeSlide = 0;
-      results.innerHTML = `<h2>Your risk picture</h2>
-        <p class="empty-state">Tell us how your business runs, then run the X-Ray to see where you may be exposed.</p>`;
+      results.innerHTML = '';
+      if (backButton) backButton.hidden = true;
+      setMode('input');
       return;
     }
 
     const band = revenueBands[Shield.state.xray?.revenue] ?? revenueBands[bandKey()];
-    const growthPct = Number(Shield.state.xray?.growthBuffer ?? bufferPercent());
     const when = Shield.date(Shield.state.xray?.date ?? ShieldDemoData.dateFromToday());
     const areas = new Set(findings.map(finding => finding.category));
-    results.innerHTML = `<h2>Your risk picture</h2>
-      <p class="risk-meta">Based on what you told us · revenue ${Shield.escape(band.label)}${growthPct > 0 ? ` · +${growthPct}% growth buffer` : ''} · ${when}</p>
-      <div class="report-actions">
-        <button type="button" class="secondary" data-action="report">Download one-page summary</button>
-        <span class="report-actions-hint">Opens your print dialog. Save as PDF to send a broker or insurer.</span>
+    const total = findings.reduce((sum, finding) => sum + Shield.gapExposure(finding).uncovered, 0);
+    const growth = savedGrowth();
+    const source = Shield.state.xray?.source;
+    const docUrl = source ? documentUrl(source.file) : null;
+    const docName = docUrl
+      ? `<a class="xray-doc-link" href="${Shield.escape(docUrl)}" target="_blank" rel="noopener" title="Open this document in a new tab">${Shield.escape(source?.file)}</a>`
+      : `<strong>${Shield.escape(source?.file ?? '')}</strong>`;
+    const sourceLine = source
+      ? `<p class="xray-source">Read from ${docName}: ${Shield.escape(source.found)}.${source.cover?.length ? ` Existing cover noted: ${Shield.escape(source.cover.join(', '))}.` : ''}</p>`
+      : '';
+    const quotes = Array.isArray(source?.evidence) ? source.evidence : [];
+    const evidenceBlock = quotes.length
+      ? `<details class="xray-evidence">
+          <summary>See the lines in your document behind each answer</summary>
+          <ul>
+            ${quotes.map(item => `
+              <li>
+                <span class="xray-evidence-label">${Shield.escape(item.label)}</span>
+                <q>${Shield.escape(item.before)}<mark>${Shield.escape(item.match)}</mark>${Shield.escape(item.after)}</q>
+              </li>`).join('')}
+          </ul>
+        </details>`
+      : '';
+    results.innerHTML = `<button type="button" class="xray-back-link" data-action="edit"><span aria-hidden="true">&larr;</span> Edit answers</button>
+      <div class="xray-report-head">
+        <div class="xray-report-title">
+          <h2 id="xray-report-title" tabindex="-1">Your risk picture</h2>
+          <p class="risk-meta">${source ? 'Based on your document' : 'Based on what you told us'} · revenue ${Shield.escape(band.label)}${growth ? ` · ${growth}% room for growth` : ''} · ${when}</p>
+          ${sourceLine}
+        </div>
+        <div class="xray-report-tools">
+          <div class="report-actions">
+            <button type="button" class="secondary" data-action="report">Download one-page summary</button>
+          </div>
+          <p class="report-actions-hint">Download opens your print dialog, where you can save a PDF for a broker or insurer.</p>
+        </div>
       </div>
+      ${evidenceBlock}
       ${Shield.renderGapChart(findings, { heading: 'Total potential coverage gap', graphHref: '../policies-gaps/policies.html' })}
       <p class="risk-summary">We flagged <strong>${findings.length}</strong> potential ${findings.length === 1 ? 'gap' : 'gaps'} across <strong>${areas.size}</strong> risk ${areas.size === 1 ? 'area' : 'areas'}, sized to your revenue band. They are illustrative prompts to check with an adviser or insurer before you rely on any cover.</p>
-      ${renderFindingsCarousel(findings)}
+      <p class="method-note">Each risk is scored out of 100 from how likely it is for a business like yours, the size of the potential loss and the gap against your recorded policies. Dollar figures are illustrative and scaled to your revenue band${growth ? `, with ${growth}% added for growth` : ''}, and each finding cites the published Singapore SME data behind it.</p>
+      <div class="finding-grid" data-count="${findings.length}">${findings.map(renderFinding).join('')}</div>
       ${renderSources(findings)}
-      <a class="xray-footer-link" href="../policies-gaps/policies.html#gap-summary">View the full gap breakdown in My policies &amp; gaps</a>`;
+      <div class="xray-next">
+        <div class="xray-next-copy">
+          <h3>Cover these gaps</h3>
+          <p>Insurance options puts together a bundle of plans for the ${findings.length === 1 ? 'gap' : `${findings.length} gaps`} found here, ${Shield.money(total)} in all, and shows how much of it each plan covers. You can swap plans before checkout.</p>
+        </div>
+        <div class="xray-next-actions">
+          <a class="button" href="../insurance-options/index.html#custom-bundle-panel">See your recommended bundle</a>
+          <a href="../policies-gaps/policies.html#gap-summary">View the full gap breakdown</a>
+        </div>
+      </div>`;
+    if (backButton) backButton.hidden = false;
+    setMode('report');
   }
 
   function runXray(ids) {
     const date = ShieldDemoData.dateFromToday();
     const band = bandKey();
-    const growthPct = bufferPercent();
-    Shield.state.xray = { date, traits: ids, revenue: band, growthBuffer: growthPct };
+    const growth = growthKey();
+    Shield.state.xray = {
+      date, traits: ids, revenue: band, growthBuffer: growth,
+      // Running the X-Ray is the reassessment Overview and Reviews & alerts ask for after a
+      // major business change, so every major change on record counts as reviewed.
+      reviewedChanges: (Shield.state.changes ?? []).filter(change => change.major).map(change => change.id),
+      ...(scanSource ? { source: scanSource } : {})
+    };
 
     const xrayIds = new Set(traits.map(trait => trait.finding.id));
     const selectedFindingIds = new Set(
@@ -479,7 +557,6 @@
       if (existing) {
         if (ownsGap(existing) && untouched(existing)) {
           existing.uncoveredAmount = amount;
-          existing.growthBuffer = growthPct;
           existing.evidence = trait.evidence;
           existing.severity = severity;
         }
@@ -487,7 +564,7 @@
       }
       Shield.state.gaps.push({
         id: trait.finding.id, category: trait.finding.category, title: trait.finding.title,
-        severity, evidence: trait.evidence, uncoveredAmount: amount, growthBuffer: growthPct,
+        severity, evidence: trait.evidence, uncoveredAmount: amount,
         source: 'AI Risk X-Ray', status: 'Open', policyId: '',
         history: [{ date, message: 'Flagged by AI Risk X-Ray' }]
       });
@@ -495,9 +572,10 @@
 
     Shield.save();
     feedback.textContent = ids.length
-      ? `Risk picture updated from ${ids.length} ${ids.length === 1 ? 'answer' : 'answers'} at revenue ${revenueBands[band].label}${growthPct > 0 ? ` (+${growthPct}% growth buffer)` : ''}.`
+      ? `Risk picture updated from ${ids.length} ${ids.length === 1 ? 'answer' : 'answers'} at revenue ${revenueBands[band].label}${growth ? ` with ${growth}% room for growth` : ''}.`
       : 'No business traits selected, so there are no new risks to flag.';
     renderResults(ids);
+    if (ids.length) showView('report');
   }
 
   form.addEventListener('submit', event => {
@@ -505,36 +583,33 @@
     runXray(selectedIds());
   });
 
-  results.addEventListener('click', event => {
-    if (event.target.closest('[data-action="report"]')) {
-      openReport();
-      return;
-    }
-    if (event.target.closest('[data-carousel-prev]')) {
-      showSlide(activeSlide - 1);
-      return;
-    }
-    if (event.target.closest('[data-carousel-next]')) {
-      showSlide(activeSlide + 1);
-      return;
-    }
-    const pill = event.target.closest('[data-carousel-index]');
-    if (pill) showSlide(Number(pill.dataset.carouselIndex));
+  // A hand edit means the answers no longer come straight from the document. Answers filled
+  // in by the reader are set in code, which fires no change event, so they keep the source.
+  // Room for growth is the owner's plan, never read from the document, so it keeps the source.
+  form.addEventListener('change', event => {
+    if (event.target === bufferSelect) return;
+    scanSource = null;
   });
 
-  results.addEventListener('keydown', event => {
-    if (!event.target.closest('.findings-carousel')) return;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      showSlide(activeSlide - 1);
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      showSlide(activeSlide + 1);
-    }
+  results.addEventListener('click', event => {
+    if (event.target.closest('[data-action="report"]')) openReport();
+    if (event.target.closest('[data-action="edit"]')) showView('input');
+  });
+
+  // Go back to the report on screen without re-running, putting the answers back the way
+  // they were for it so the form and the report never disagree.
+  backButton?.addEventListener('click', () => {
+    const chosen = new Set(lastRenderedIds);
+    for (const box of boxes()) box.checked = chosen.has(box.value);
+    const savedBand = Shield.state.xray?.revenue;
+    if (savedBand && revenueBands[savedBand]) revenueSelect.value = savedBand;
+    if (bufferSelect) bufferSelect.value = String(savedGrowth());
+    scanSource = Shield.state.xray?.source ?? null;
+    showView('report');
   });
 
   // Fill the form from text read out of a document, then run the X-Ray.
-  function applyScan(rawText) {
+  function applyScan(rawText, fileName) {
     const text = rawText.toLowerCase();
     const detected = scanRules.filter(rule => rule.test.test(text) && !(rule.not && rule.not.test(text))).map(rule => rule.id);
     const band = parseRevenue(text);
@@ -552,18 +627,38 @@
     const cover = coverTerms.filter(term => term.test.test(text)).map(term => term.label);
     let message = `Read from your document: ${parts.join('; ')}.`;
     if (cover.length) message += ` Existing cover noted: ${cover.join(', ')}.`;
-    message += detected.length ? ' Adjust anything below if needed. Your X-Ray is shown on the right.' : ' Tick what applies below, then run the X-Ray.';
+    message += detected.length ? ' Change anything below and run the X-Ray again to update your report.' : ' Tick what applies below, then run the X-Ray.';
     scanFeedback.textContent = message;
 
+    // Keep the line behind every answer, in the order the questions appear.
+    const evidence = [];
+    for (const rule of scanRules) {
+      if (!chosen.has(rule.id)) continue;
+      const quote = quoteAround(rawText, rule.test);
+      const trait = traits.find(item => item.id === rule.id);
+      if (quote) evidence.push({ label: trait?.label ?? scanLabels[rule.id], ...quote });
+    }
+    if (band) {
+      const quote = quoteAround(rawText, revenuePattern);
+      if (quote) evidence.push({ label: `Annual revenue, ${revenueBands[band].label}`, ...quote });
+    }
+    for (const term of coverTerms) {
+      if (!cover.includes(term.label)) continue;
+      const quote = quoteAround(rawText, term.test);
+      if (quote) evidence.push({ label: `Existing ${term.label} cover`, ...quote });
+    }
+
+    scanSource = detected.length ? { file: fileName || 'your document', found: parts.join('; '), cover, evidence } : null;
     if (detected.length) form.requestSubmit();
   }
 
   async function handleScan(file) {
     if (!file) return;
     if (file.type ? !/pdf/i.test(file.type) : !/\.pdf$/i.test(file.name)) {
-      scanFeedback.textContent = 'Please choose a PDF document.';
+      scanFeedback.textContent = 'Choose a PDF document to read.';
       return;
     }
+    documentUrls.set(file.name, URL.createObjectURL(file));
     scanFeedback.textContent = 'Reading your document in this browser…';
     try {
       const result = await SHIELD_PDF.readFile(file);
@@ -571,7 +666,7 @@
         scanFeedback.textContent = 'That looks like a scanned image with no text layer. Try a PDF with selectable text, or tick the boxes below.';
         return;
       }
-      applyScan(result.text);
+      applyScan(result.text, file.name);
     } catch (err) {
       scanFeedback.textContent = err.message || 'We could not read that document. Tick the boxes below instead.';
     }
@@ -588,13 +683,26 @@
       const file = e.dataTransfer?.files?.[0];
       if (file) handleScan(file);
     });
-    scanFile.addEventListener('change', () => { if (scanFile.files[0]) handleScan(scanFile.files[0]); });
+    // Clear the input after taking the file, so choosing the same document again still reads it.
+    scanFile.addEventListener('change', () => {
+      const file = scanFile.files[0];
+      scanFile.value = '';
+      if (file) handleScan(file);
+    });
 
     // Offer a button per bundled sample document so the ingestion can be shown with one click.
-    const samples = Array.isArray(window.SHIELD_SAMPLES) ? window.SHIELD_SAMPLES : [];
     if (scanSamples && samples.length) {
       scanSamples.innerHTML = samples.map(sample =>
         `<button type="button" class="scan-sample" data-sample="${Shield.escape(sample.key)}">${Shield.escape(sample.label)}</button>`).join('');
+      // Let people open the mock financial statement in a new tab, so the sample doubles as an
+      // example of the kind of document the reader accepts.
+      const viewLink = document.getElementById('scan-view');
+      const financials = samples.find(item => item.key === 'financials') ?? samples[0];
+      if (viewLink && financials) {
+        viewLink.href = documentUrl(financials.file);
+        viewLink.hidden = false;
+      }
+
       scanSamples.addEventListener('click', async event => {
         const button = event.target.closest('[data-sample]');
         if (!button) return;
@@ -611,46 +719,13 @@
     }
   }
 
-  for (const button of document.querySelectorAll('[data-preset]')) {
-    button.addEventListener('click', () => {
-      const chosen = new Set(presets[button.dataset.preset] ?? []);
-      for (const box of boxes()) box.checked = chosen.has(box.value);
-      form.requestSubmit();
-    });
-  }
-
-  // Re-size the figures live when the owner states a different revenue or growth buffer, if a picture is showing.
-  revenueSelect.addEventListener('change', () => {
-    if (selectedIds().length) form.requestSubmit();
-  });
-
-  if (bufferToggle && bufferControls && bufferInput) {
-    bufferToggle.addEventListener('change', () => {
-      bufferControls.hidden = !bufferToggle.checked;
-      if (selectedIds().length) form.requestSubmit();
-    });
-    bufferInput.addEventListener('input', () => {
-      if (bufferToggle.checked && selectedIds().length) form.requestSubmit();
-    });
-    for (const presetBtn of document.querySelectorAll('[data-buffer-preset]')) {
-      presetBtn.addEventListener('click', () => {
-        bufferToggle.checked = true;
-        bufferControls.hidden = false;
-        bufferInput.value = presetBtn.dataset.bufferPreset;
-        if (selectedIds().length) form.requestSubmit();
-      });
-    }
-  }
+  // Revenue lives on the input screen with the other answers, so a change there waits for the
+  // owner to run the X-Ray instead of jumping to the report mid-edit.
 
   // Restore the last run, including older saved state that used a single scenario.
   const savedBand = Shield.state.xray?.revenue;
   if (savedBand && revenueBands[savedBand]) revenueSelect.value = savedBand;
-  const savedBuffer = Number(Shield.state.xray?.growthBuffer ?? 0);
-  if (savedBuffer > 0 && bufferToggle && bufferControls && bufferInput) {
-    bufferToggle.checked = true;
-    bufferControls.hidden = false;
-    bufferInput.value = String(savedBuffer);
-  }
+  if (bufferSelect) bufferSelect.value = String(savedGrowth());
 
   let saved = Shield.state.xray?.traits;
   const legacy = Shield.state.xray?.scenario;
