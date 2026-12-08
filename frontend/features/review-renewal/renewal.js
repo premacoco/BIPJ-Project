@@ -21,7 +21,8 @@ window.ShieldRenewal = (() => {
     const scope = ShieldReview.policyFields(policy);
     const exposure = scope.reduce((sum, key) => sum + monitor.business[key], 0);
     const limit = Number(policy.limit);
-    const recommendedLimit = Math.max(limit, exposure);
+    const assignedExposure = existing.checks.find(check => check.policyId === policyId)?.exposure ?? 0;
+    const recommendedLimit = Math.max(limit, assignedExposure);
     const adjusted = ShieldReview.assess({ ...projected, policies: projected.policies.map(p => p.id === policyId ? { ...p, limit: recommendedLimit } : p) }, monitor.business, [], on);
     const premium = amount => Math.max(300, Math.round(amount * 0.008));
     return { policyId, policyName: policy.name, insurer: policy.insurer, expiry: policy.renewal, start, renewal,
@@ -86,5 +87,18 @@ window.ShieldRenewal = (() => {
     state.renewalCart = [];
     return records;
   }
-  return { quote, confirm, validateCart, addToCart, cartItems, completeCart };
+  function recommend(state, on = today()) {
+    const monitor = ShieldReview.init(state);
+    const assessment = ShieldReview.assess(state, monitor.business, [], on);
+    const dueBy = new Date(`${on}T00:00:00Z`);
+    dueBy.setUTCDate(dueBy.getUTCDate() + 45);
+    return { assessment, policies: state.policies.map(policy => {
+      const check = assessment.checks.find(c => c.policyId === policy.id);
+      const due = policy.renewal <= dueBy.toISOString().slice(0, 10);
+      const gap = check?.shortfall > 0;
+      return { policy, check, due, gap, recommendedLimit: Math.max(Number(policy.limit), check?.exposure ?? 0),
+        action: due ? (gap ? 'Renew with recommended coverage adjustments' : 'Review renewal with existing coverage') : 'Review an adjustment to the current policy' };
+    }).filter(item => item.gap || item.due) };
+  }
+  return { quote, confirm, validateCart, addToCart, cartItems, completeCart, recommend };
 })();

@@ -11,6 +11,57 @@ for (const file of ['frontend/shared/demo-data.js', 'frontend/shared/review-moni
 }
 const R = context.ShieldReview;
 const renewal = context.ShieldRenewal;
+test('without a gap renewal is recommended only at the 45-day boundary or earlier expiry', () => {
+  const state = context.ShieldDemoData.create();
+  R.init(state);
+  const on = context.ShieldDemoData.dateFromToday();
+  const expiry = days => {
+    const value = new Date(`${on}T00:00:00Z`);
+    value.setUTCDate(value.getUTCDate() + days);
+    return value.toISOString().slice(0, 10);
+  };
+  const policy = state.policies[0];
+  policy.renewal = expiry(46);
+  assert.equal(renewal.recommend(state, on).assessment.gaps.length, 0);
+  assert.equal(renewal.recommend(state, on).policies.some(item => item.policy.id === policy.id), false);
+  assert.throws(() => renewal.quote(state, policy.id, on), /not due/);
+  for (const days of [45, 0]) {
+    policy.renewal = expiry(days);
+    const item = renewal.recommend(state, on).policies.find(item => item.policy.id === policy.id);
+    assert.equal(item.gap, false);
+    assert.equal(item.action, 'Review renewal with existing coverage');
+    assert.equal(renewal.quote(state, policy.id, on).policyId, policy.id);
+  }
+});
+test('recommendations combine current gaps and expiry without changing records', () => {
+  const state = context.ShieldDemoData.create();
+  const monitor = R.init(state);
+  const on = context.ShieldDemoData.dateFromToday();
+  state.policies[0].renewal = R.nextDate(on, 'Custom', 6);
+  monitor.business.equipment = 190000;
+  const before = JSON.stringify(state);
+  let recommendation = renewal.recommend(state, on).policies.find(item => item.policy.id === state.policies[0].id);
+  assert.equal(recommendation.gap, true);
+  assert.equal(recommendation.due, false);
+  assert.match(recommendation.action, /adjustment to the current policy/);
+  assert.equal(JSON.stringify(state), before);
+  state.policies[0].renewal = on;
+  recommendation = renewal.recommend(state, on).policies.find(item => item.policy.id === state.policies[0].id);
+  assert.equal(recommendation.action, 'Renew with recommended coverage adjustments');
+  monitor.business.equipment = 80000;
+  recommendation = renewal.recommend(state, on).policies.find(item => item.policy.id === state.policies[0].id);
+  assert.equal(recommendation.action, 'Review renewal with existing coverage');
+});
+test('separately covered inventory does not inflate the property renewal recommendation', () => {
+  const state = context.ShieldDemoData.create();
+  const on = context.ShieldDemoData.dateFromToday();
+  R.init(state).business.inventory = 150000;
+  state.policies[0].renewal = on;
+  state.policies.push({ id: 'stock', name: 'Stock insurance', category: 'Assets', insurer: 'Sample', limit: 200000, renewal: R.nextDate(on, 'Custom', 12) });
+  const offer = renewal.quote(state, state.policies[0].id);
+  assert.equal(offer.existing.gaps.length, 0);
+  assert.equal(offer.recommendedLimit, offer.limit);
+});
 function fresh(equipment = 80000) {
   const state = context.ShieldDemoData.create();
   const monitor = R.init(state);
