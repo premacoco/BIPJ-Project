@@ -11,8 +11,10 @@
   <script src="../../shared/app-shell.js" defer></script>
   <script src="../../api/auth/workspace-context.js" defer></script>
   <script src="../../shared/review-monitor.js" defer></script>
+  <script src="../../features/review-renewal/renewal.js" defer></script>
   <script src="../../shared/main.js" defer></script>
   <script src="../risk-xray/pdf-reader.js" defer></script>
+  <script src="./reassessment-ai.js" defer></script>
   <script src="./review-renewal.js" defer></script>
 </head>
 <body class="workspace" data-page="reviews" data-root="../../">
@@ -60,7 +62,8 @@
       <div id="comparison"></div>
       <div class="actions"><button type="button" id="confirm-changes">Confirm &amp; reassess coverage</button><button type="button" id="edit-changes" class="secondary">Back to edit</button></div>
     </section>
-    <section class="panel" id="reassessment" tabindex="-1" aria-labelledby="reassessment-title"><h2 id="reassessment-title">Coverage reassessment</h2><div id="assessment-results"></div></section>
+    <section class="panel" id="reassessment" tabindex="-1" aria-labelledby="reassessment-title"><h2 id="reassessment-title">AI-Assisted Coverage Reassessment</h2><p class="review-note">AI-assisted insights are simulated using predefined guidance for this prototype. Coverage shortfalls use the existing rule-based calculations.</p><p id="assessment-progress" role="status" aria-live="polite" hidden></p><div id="assessment-results"></div></section>
+    <section class="panel" id="coverage-recommendations" hidden tabindex="-1" aria-labelledby="recommendations-title"><h2 id="recommendations-title">Recommended coverage review</h2><p>Recommendations consider recorded coverage gaps and policy expiry dates. AI guidance is simulated; policy terms require insurer confirmation.</p><div id="recommended-plans" class="stack"></div><button type="button" class="secondary" id="close-recommendations">Close recommendations</button></section>
     <section class="panel" id="outstanding-alerts"><h2>Outstanding alerts &amp; actions</h2><div id="active-notifications" class="stack"></div></section>
     <div class="two-columns">
       <section class="panel">
@@ -77,6 +80,19 @@
       </section>
       <section class="panel"><h2>Renewals due for review</h2><p>Policies due within 45 days or already past their renewal date.</p><div id="renewals"></div><a href="../policies-gaps/policies.html">Manage policy records</a></section>
     </div>
+    <section class="panel" id="renewal-review" hidden tabindex="-1">
+      <h2>Review Renewal</h2>
+      <p><strong>Simulated renewal.</strong> Premiums are mock estimates. Add the renewal to your cart and complete sample checkout to update the policy. No real payment or insurer transaction occurs.</p>
+      <div id="renewal-summary" class="stack"></div>
+      <form id="renewal-form">
+        <label>Renewal coverage<select name="coverage"><option value="existing">Renew existing coverage</option><option value="adjusted">Renew with recommended coverage adjustments</option></select></label>
+        <div id="renewal-outcome" class="stack" aria-live="polite"></div>
+        <label class="checkbox" id="renewal-gap-ack"><input type="checkbox" name="acknowledge">I understand the remaining potential coverage gaps and want to proceed.</label>
+        <div class="actions"><button>Add renewal to cart</button><button type="button" class="secondary" id="cancel-renewal">Cancel</button></div>
+      </form>
+      <p id="renewal-feedback" class="feedback" role="status"></p>
+    </section>
+    <section class="panel"><h2>Renewal history</h2><div id="renewal-history" class="stack"></div><p id="renewal-success" class="feedback" role="status" tabindex="-1"></p></section>
     <section class="panel"><h2>Business change history</h2><div id="change-history" class="stack"></div></section>
     <section class="panel" id="notification-history"><h2>Notification history &amp; email previews</h2><p>Email previews are local simulations. Marking an alert read does not resolve its coverage shortfall.</p><div id="notifications" class="stack"></div></section>
   </main>

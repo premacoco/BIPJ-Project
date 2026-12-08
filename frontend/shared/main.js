@@ -23,7 +23,9 @@ window.Shield = (() => {
 
   function mergeIssuedPolicies(policies) {
     smeWorkspace.issuedPolicies = policies;
-    state.policies = policies.filter(policy => !policy.cancelledOn);
+    const activePolicies = policies.filter(policy => !policy.cancelledOn);
+    // Simulated renewals are displayed in the SME workspace. Claim routing uses the issued records above.
+    state.policies = window.ShieldRenewal?.applySimulatedTerms(activePolicies, state.reviewMonitor?.renewalHistory) ?? activePolicies;
   }
 
   async function updateIssuedPolicies(method, body) {
@@ -428,11 +430,15 @@ window.Shield = (() => {
         .filter(id => validIds.has(id))
         .map(id => insuranceOptions.find(option => option.id === id))
         .filter(Boolean);
+      selected.push(...(window.ShieldRenewal?.cartItems(state) ?? []));
       return { selected, summary: summarizeBundle(selected) };
     },
     removeCartItem(id) {
-      state.bundle = state.bundle.filter(itemId => itemId !== id);
-      state.autoBundleApplied = false;
+      if (state.bundle.includes(id)) {
+        state.bundle = state.bundle.filter(itemId => itemId !== id);
+        state.autoBundleApplied = false;
+      }
+      state.renewalCart = (state.renewalCart ?? []).filter(item => item.id !== id);
       save();
       window.dispatchEvent(new CustomEvent('shield:bundle-updated'));
     }

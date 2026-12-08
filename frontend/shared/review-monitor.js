@@ -135,15 +135,10 @@ window.ShieldReview = (() => {
     const reviewId = uid();
     for (const change of changes) state.changes.push({ ...change, id: uid(), reviewId, date: on,
       detectedAt: stamp(), source, details, documentName, major: false, reassessed: true });
-    const active = new Set(assessment.gaps.map(gap => gap.key));
     for (const n of monitor.notifications) {
-      if (!n.resolvedAt && (n.type === 'periodic' || !active.has(n.coverage.key))) n.resolvedAt = stamp();
+      if (n.type === 'periodic' && !n.resolvedAt) n.resolvedAt = stamp();
     }
-    for (const coverage of assessment.gaps) {
-      const existing = monitor.notifications.find(n => n.type === 'gap' && !n.resolvedAt && n.coverage.key === coverage.key);
-      if (existing) { existing.coverage = coverage; existing.updatedAt = stamp(); }
-      else addNotification(state, { type: 'gap', title: 'Potential coverage gap: ' + coverage.policy, coverage });
-    }
+    syncGapNotifications(state, assessment);
     monitor.business = { ...business };
     if (changes.length) monitor.lastBusinessUpdate = on;
     monitor.lastReview = on;
@@ -152,5 +147,17 @@ window.ShieldReview = (() => {
     state.reminder = { cadence: monitor.frequency, customMonths: monitor.customMonths, date: monitor.nextReview };
     return assessment;
   }
-  return { fields, baseline, init, diff, validate, assess, confirm, checkDue, setPreferences, nextDate, frequencyLabel };
+  function syncGapNotifications(state, assessment) {
+    const monitor = init(state);
+    const active = new Set(assessment.gaps.map(gap => gap.key));
+    for (const n of monitor.notifications) {
+      if (n.type === 'gap' && !n.resolvedAt && !active.has(n.coverage.key)) n.resolvedAt = stamp();
+    }
+    for (const coverage of assessment.gaps) {
+      const existing = monitor.notifications.find(n => n.type === 'gap' && !n.resolvedAt && n.coverage.key === coverage.key);
+      if (existing) { existing.coverage = coverage; existing.updatedAt = stamp(); }
+      else addNotification(state, { type: 'gap', title: 'Potential coverage gap: ' + coverage.policy, coverage });
+    }
+  }
+  return { fields, baseline, init, diff, validate, assess, confirm, checkDue, setPreferences, nextDate, frequencyLabel, policyFields, syncGapNotifications };
 })();
