@@ -1,0 +1,256 @@
+(() => {
+  const R = ShieldReview;
+  const { escape: esc, money, date } = Shield;
+  const $ = id => document.getElementById(id);
+  const monitor = () => R.init(Shield.state);
+  const manual = $('business-change-form');
+  const financial = $('financial-form');
+  const preferences = $('reminder-form');
+  function toggleCustomPeriod() {
+    const custom = preferences.elements.cadence.value === 'Custom';
+    $('custom-period').hidden = !custom;
+    preferences.elements.customMonths.disabled = !custom;
+    preferences.elements.customMonths.required = custom;
+  }
+  preferences.elements.cadence.addEventListener('change', toggleCustomPeriod);
+  let pending = null;
+  let selectedMethod = null;
+  let documentName = '';
+  let processing = false;
+  let uploadSequence = 0;
+  let registeredEmail = Shield.smeWorkspace?.accountEmail || '';
+  const display = (key, value) => R.fields[key]?.money ? money(value) : String(value ?? '—');
+  const timestamp = value => new Date(value).toLocaleString('en-SG');
+  const message = (id, value) => { $(id).textContent = value; };
+  const focus = id => { $(id).focus(); $(id).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  function save() { return Shield.save() ? '' : ' Browser storage is unavailable; changes are only held for this page.'; }
+  function fields(container, keys, values) {
+    $(container).innerHTML = keys.map(key => {
+      const f = R.fields[key];
+      return '<label>' + esc(f.label) + (f.money ? ' (SGD)' : '') +
+        (f.numeric ? '<input type="number" name="' + key + '" min="0" max="1000000000000" step="' + (key === 'employees' ? '1' : '.01') + '" required value="' + esc(values[key]) + '">'
+          : '<textarea name="' + key + '" required maxlength="1000" rows="2">' + esc(values[key]) + '</textarea>') + '</label>';
+    }).join('');
+  }
+  function fillManual() { fields('business-fields', Object.keys(R.fields), monitor().business); }
+  function invalidate() { pending = null; $('change-preview').hidden = true; }
+  function choose(method) {
+    if (processing) return;
+    uploadSequence++;
+    $('sample-upload').disabled = false;
+    $('scan-drop').setAttribute('aria-busy', 'false');
+    invalidate();
+    selectedMethod = method;
+    $('manual-panel').hidden = method !== 'manual';
+    $('upload-panel').hidden = method !== 'upload';
+    document.querySelectorAll('[data-method]').forEach(button => button.setAttribute('aria-expanded', String(button.dataset.method === method)));
+    if (method === 'manual') fillManual();
+    focus(method + '-title');
+  }
+  function comparison(changes) {
+    if (!changes.length) return '<p class="empty-state">No changes detected. Confirm to reassess your current coverage and complete this review.</p>';
+    return '<div class="table-wrap" tabindex="0" role="region" aria-label="Business change comparison"><table><thead><tr><th>Change</th><th>Previous</th><th>Updated</th><th>Magnitude</th><th>Potential insurance implication</th></tr></thead><tbody>' +
+      changes.map(c => '<tr class="' + (c.significant ? 'review-significant' : '') + '"><td>' + esc(c.type) +
+        (c.significant ? '<br><span class="badge warning">Significant change</span>' : '') + '</td><td>' + esc(display(c.key, c.previous)) + '</td><td>' + esc(display(c.key, c.updated)) +
+        '</td><td>' + esc(c.delta === null ? 'Qualitative change' : (c.delta >= 0 ? '+' : '') + display(c.key, c.delta) + ' · ' + (c.percent === null ? 'New value (previously zero)' : (c.percent >= 0 ? '+' : '') + c.percent.toFixed(1) + '%')) +
+        '</td><td>' + esc(c.implication) + '</td></tr>').join('') + '</tbody></table></div>';
+  }
+  function buildPreview(form, source) {
+    const updated = { ...monitor().business };
+    const values = Shield.formValues(form);
+    for (const key of Object.keys(R.fields)) if (key in values) updated[key] = R.fields[key].numeric ? Number(values[key]) : values[key];
+    try { R.validate(updated); } catch (error) { message('change-feedback', error.message); return; }
+    pending = { updated, source, details: values.details || '', documentName: source === 'Financial upload' ? documentName : '', baseline: JSON.stringify(monitor().business) };
+    message('preview-source', source + (pending.documentName ? ' · ' + pending.documentName + ' · Simulated extraction' : '') + ' · Detected ' + date(ShieldDemoData.dateFromToday()));
+    $('comparison').innerHTML = comparison(R.diff(monitor().business, updated));
+    $('change-preview').hidden = false;
+    focus('change-preview');
+  }
+  function coverage(check) {
+    return '<p><strong>' + esc(check.policy) + '</strong>' + (check.insurer ? ' · ' + esc(check.insurer) : '') + '</p>' +
+      '<p>Existing limit: <strong>' + money(check.limit) + '</strong> · Updated exposure: <strong>' + money(check.exposure) + '</strong> · Estimated shortfall: <strong>' + money(check.shortfall) + '</strong></p>' +
+      '<details><summary>View recommendation and explanation</summary><p>' + esc(check.explanation) + '</p><p>' + (check.shortfall ? 'Losses above this limit may have to be funded by your business. ' + esc(check.action) : 'The recorded exposure is within this applicable limit. Recheck declared items when renewing.') + '</p></details>';
+  }
+  function renderAssessment() {
+    const result = monitor().assessment;
+    $('assessment-results').innerHTML = !result ? '<p class="empty-state">Complete either update method to reassess coverage against your existing policies.</p>'
+      : '<div class="stack"><p class="' + (result.gaps.length ? 'badge warning' : 'review-success') + '">' +
+        (result.gaps.length ? result.gaps.length + ' potential coverage shortfall(s) identified' : 'Reassessment successful — no potential coverage gaps identified in the assessed asset limits.') + '</p>' +
+        '<p>Completed ' + date(result.date) + ' · ' + esc(result.source) + '. Based on policy records at that time.</p>' +
+        result.checks.map(c => '<article class="managed-record" id="coverage-' + esc(c.key) + '">' + coverage(c) + '<a href="../policies-gaps/policies.html?policy=' + encodeURIComponent(c.policyId) + '#policy-details">Review affected coverage</a></article>').join('') +
+        (result.recommendations.length ? '<h3>Other recommended policy reviews</h3>' + result.recommendations.map(r => '<details class="managed-record"><summary>' + esc(r.title) + ' — review declaration</summary><p>' + esc(r.explanation) + '</p><p>No quantified coverage gap is inferred from this change.</p></details>').join('') : '') +
+        '<p class="review-note">Prototype comparison uses policy names and categories to infer asset scope. Actual cover depends on schedules, exclusions and valuation. Revenue and staffing are not compared directly with property limits.</p></div>';
+  }
+  function notificationCard(n, history) {
+    const status = n.resolvedAt ? (n.type === 'periodic' ? 'Review completed' : 'Resolved by reassessment') : 'Outstanding';
+    return '<article class="review-notification ' + n.type + (n.read ? ' is-read' : '') + '"' + (history ? ' id="notification-' + esc(n.id) + '"' : '') + '>' +
+      '<div class="section-row"><span class="badge ' + (n.type === 'gap' ? 'warning' : '') + '">' + (n.type === 'gap' ? 'Coverage gap alert' : 'Periodic review reminder') + '</span><span>' + status + ' · ' + (n.read ? 'Read' : 'Unread') + '</span></div>' +
+      '<h3>' + esc(n.title) + '</h3><p>' + esc(timestamp(n.createdAt)) + (n.simulated ? ' · Scheduled-date simulation' : '') + '</p>' +
+      (n.type === 'gap' ? coverage(n.coverage) : '<p>' + esc(n.frequency) + ' review scheduled for ' + date(n.due) + '. Update your business information using either method above.</p>') +
+      '<div class="actions"><a href="' + (n.type === 'gap' ? '#reassessment' : '#business-tracker') + '">' + (n.type === 'gap' ? 'Review affected coverage' : 'Open Business Change Tracker') + '</a>' +
+      '<button type="button" class="secondary" data-read="' + esc(n.id) + '">' + (n.read ? 'Mark unread' : 'Mark read') + '</button></div>' +
+      (history ? '<details><summary>Email preview · ' + esc(n.email.status) + '</summary><p><strong>Simulation only — no actual email delivery.</strong></p><p>To: ' + esc(n.email.to || 'Save a notification email in preferences') + '</p><p>Subject: ' + esc(n.email.subject) + '</p><pre class="email-preview">' + esc(n.email.body) + '</pre>' +
+        (n.email.simulatedAt ? '<p>Simulated at ' + esc(timestamp(n.email.simulatedAt)) + '</p>' : '') +
+        (n.updatedAt ? '<p>Latest coverage figures were refreshed at ' + esc(timestamp(n.updatedAt)) + '. This preview preserves the original email; no duplicate was generated.</p>' : '') + '</details>'
+        : '<a href="#notification-' + esc(n.id) + '">View email preview</a>') + '</article>';
+  }
+  function renderNotifications() {
+    const all = monitor().notifications;
+    $('active-notifications').innerHTML = all.filter(n => !n.resolvedAt).map(n => notificationCard(n, false)).join('') || '<p class="empty-state">No outstanding alerts. Coverage gaps and scheduled reminders will appear here independently.</p>';
+    $('notifications').innerHTML = all.map(n => notificationCard(n, true)).join('') || '<p class="empty-state">No notifications yet.</p>';
+  }
+  function render() {
+    const m = monitor();
+    $('review-summary').innerHTML = [['Last business update', m.lastBusinessUpdate ? date(m.lastBusinessUpdate) : 'Sample baseline · ' + date(m.baselineDate)], ['Last coverage review', m.lastReview ? date(m.lastReview) : 'Not completed yet'], ['Next scheduled review', date(m.nextReview)]].map(([label, value]) => '<dl class="panel"><dt>' + label + '</dt><dd>' + value + '</dd></dl>').join('');
+    preferences.elements.cadence.value = m.frequency;
+    preferences.elements.customMonths.value = m.customMonths ?? 6;
+    toggleCustomPeriod();
+    preferences.elements.email.value = registeredEmail || m.email;
+    message('preference-dates', 'Last completed review: ' + (m.lastReview ? date(m.lastReview) : 'Not completed yet') + ' · Next scheduled review: ' + date(m.nextReview));
+    const renewals = Shield.renewals();
+    $('renewals').innerHTML = renewals.length ? '<ul class="plain-list">' + renewals.map(p => '<li><strong>' + esc(p.name) + '</strong><p>' + esc(p.insurer) + ' · ' + (p.renewal < ShieldDemoData.dateFromToday() ? 'Overdue · ' : '') + date(p.renewal) + '</p></li>').join('') + '</ul>' : '<p class="empty-state">No renewals due within 45 days.</p>';
+    $('change-history').innerHTML = [...Shield.state.changes].reverse().map(c => '<article class="change-entry"><h3>' + esc(c.type) + '</h3><p>' + date(c.date) + ' · ' + esc(c.source || 'Manual check-in (legacy record)') + (c.detectedAt ? ' · Detected ' + esc(timestamp(c.detectedAt)) : '') + '</p>' +
+      (c.key ? comparison([c]) : '') + (c.details ? '<p>' + esc(c.details) + '</p>' : '') + (c.documentName ? '<p>Document: ' + esc(c.documentName) + ' · Simulated extraction</p>' : '') +
+      '<span class="badge">' + (c.reassessed ? 'Reassessment completed' : 'Previous business change record') + '</span></article>').join('') || '<p class="empty-state">No confirmed business changes yet.</p>';
+    renderAssessment();
+    renderNotifications();
+  }
+  document.querySelectorAll('[data-method]').forEach(button => button.addEventListener('click', () => choose(button.dataset.method)));
+  for (const form of [manual, financial]) form.addEventListener('input', invalidate);
+  manual.addEventListener('submit', event => { event.preventDefault(); buildPreview(manual, 'Manual check-in'); });
+  financial.addEventListener('submit', event => { event.preventDefault(); buildPreview(financial, 'Financial upload'); });
+  $('edit-changes').addEventListener('click', () => { invalidate(); focus(selectedMethod + '-title'); });
+  $('confirm-changes').addEventListener('click', async () => {
+    if (!pending || processing) return;
+    const draft = pending;
+    processing = true;
+    for (const form of [manual, financial]) for (const control of form.elements) control.disabled = true;
+    $('edit-changes').disabled = true;
+    $('confirm-changes').disabled = true;
+    message('change-feedback', 'Reassessing your confirmed information against existing policy limits…');
+    await new Promise(resolve => setTimeout(resolve, 450));
+    try {
+      Shield.refresh();
+      if (JSON.stringify(monitor().business) !== draft.baseline) throw new Error('Business information changed in another tab. Open an update method and review the latest values again.');
+      const result = R.confirm(Shield.state, draft.updated, draft.source, draft.details, draft.documentName);
+      const notice = save();
+      invalidate();
+      financial.hidden = true;
+      $('manual-panel').hidden = true;
+      $('upload-panel').hidden = true;
+      document.querySelectorAll('[data-method]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+      render();
+      message('change-feedback', 'Reassessment completed. ' + (result.gaps.length ? 'Coverage gap alerts and simulated email previews are ready.' : 'No potential coverage gap identified in the assessed limits.') + ' Your next review date has been updated.' + notice);
+      focus('reassessment');
+    } catch (error) { invalidate(); message('change-feedback', error.message); }
+    finally {
+      processing = false;
+      for (const form of [manual, financial]) for (const control of form.elements) control.disabled = false;
+      $('edit-changes').disabled = false;
+      $('confirm-changes').disabled = false;
+    }
+  });
+  preferences.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      R.setPreferences(Shield.state, preferences.elements.cadence.value, registeredEmail || preferences.elements.email.value.trim(), preferences.elements.customMonths.value);
+      const notice = save(); render();
+      message('reminder-feedback', 'Review preferences saved. Email delivery is simulated.' + notice);
+    } catch (error) { message('reminder-feedback', error.message); }
+  });
+  $('simulate-due').addEventListener('click', () => {
+    const created = R.checkDue(Shield.state, monitor().nextReview, true);
+    const notice = save(); renderNotifications();
+    message('simulation-feedback', (created ? R.frequencyLabel(monitor().frequency, monitor().customMonths) + ' review reminder generated, with a simulated email preview.' : 'This review already has an outstanding reminder; no duplicate generated.') + notice);
+  });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-read]');
+    if (!button) return;
+    const n = monitor().notifications.find(n => n.id === button.dataset.read);
+    if (n) { n.read = !n.read; save(); renderNotifications(); }
+  });
+  function loadFigures(name) {
+    documentName = name;
+    const business = { ...monitor().business };
+    if ($('upload-scenario').value === 'growth') {
+      const maxAssetLimit = Math.max(0, ...Shield.state.policies.filter(p => p.category === 'Assets').map(p => Number(p.limit) || 0));
+      business.equipment = Math.max(business.equipment + 40000, maxAssetLimit + 40000);
+      business.revenue = Math.round(business.revenue * 1.25);
+      business.inventory = Math.round(business.inventory * 1.2);
+    }
+    fields('financial-fields', ['revenue', 'equipment', 'inventory'], business);
+    message('document-name', 'Document: ' + name + ' · Simulated figures; edit to match your intended demonstration.');
+    financial.hidden = false;
+  }
+  async function upload(file, sample = false) {
+    if (processing) return;
+    invalidate();
+    financial.hidden = true;
+    const sequence = ++uploadSequence;
+    $('sample-upload').disabled = false;
+    $('scan-drop').setAttribute('aria-busy', 'false');
+    if (!sample && (!file || !/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf') || file.size === 0 || file.size > 10 * 1024 * 1024)) {
+      message('scan-feedback', 'Choose a non-empty PDF up to 10 MB.'); return;
+    }
+    $('sample-upload').disabled = true;
+    $('scan-drop').setAttribute('aria-busy', 'true');
+    message('scan-feedback', sample ? 'Preparing simulated financial figures…' : 'Reading your PDF locally…');
+    try {
+      let pages = null;
+      if (sample) await new Promise(resolve => setTimeout(resolve, 450));
+      else {
+        const result = await SHIELD_PDF.readFile(file);
+        if (SHIELD_PDF.looksScanned(result)) throw new Error('This PDF has no readable text layer. Choose a text PDF or use the sample financial update.');
+        pages = result.pages;
+      }
+      if (sequence !== uploadSequence) return;
+      loadFigures(sample ? 'Sample updated financial summary.pdf' : file.name);
+      message('scan-feedback', (pages ? 'Read ' + pages + ' page(s). ' : '') + 'Simulated extraction ready. These figures are examples, not extracted financial values. Review and correct them below.');
+    } catch (error) {
+      if (sequence === uploadSequence) message('scan-feedback', error.message || 'Could not read this PDF. Try another document or the sample update.');
+    } finally {
+      if (sequence === uploadSequence) { $('sample-upload').disabled = false; $('scan-drop').setAttribute('aria-busy', 'false'); }
+    }
+  }
+  $('sample-upload').addEventListener('click', () => upload(null, true));
+  $('scan-file').addEventListener('change', event => upload(event.target.files[0]));
+  $('upload-scenario').addEventListener('change', () => {
+    uploadSequence++;
+    $('sample-upload').disabled = false;
+    $('scan-drop').setAttribute('aria-busy', 'false');
+    invalidate(); financial.hidden = true;
+    message('scan-feedback', 'Choose a PDF again or use the sample to apply this scenario.');
+  });
+  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) $('scan-drop').addEventListener(type, event => {
+    event.preventDefault();
+    $('scan-drop').classList.toggle('is-drag', type === 'dragenter' || type === 'dragover');
+    if (type === 'drop') upload(event.dataTransfer?.files?.[0]);
+  });
+  document.addEventListener('shield-review-updated', () => { renderNotifications(); });
+  window.addEventListener('storage', event => {
+    if (event.key !== Shield.storageKey) return;
+    Shield.refresh(); invalidate(); render();
+    message('change-feedback', 'Workspace records changed in another tab. Open an update method to use the latest values.');
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+  render();
+  fillManual();
+  if (registeredEmail) {
+    preferences.elements.email.readOnly = true;
+    message('email-context', 'Using your registered account email. Delivery is simulated; no email is actually sent.');
+  }
+  // Reuse the existing account endpoint; public demo users can choose a fictional address.
+  if (!registeredEmail && ShieldShell.accountPath('')) {
+    fetch(ShieldShell.accountPath('/api/auth/session')).then(response => {
+      if (!response.ok) throw new Error('Session unavailable');
+      return response.json();
+    }).then(account => {
+      if (!account.email) return;
+      registeredEmail = account.email;
+      preferences.elements.email.readOnly = true;
+      R.setPreferences(Shield.state, monitor().frequency, registeredEmail);
+      save(); render();
+      message('email-context', 'Using your registered account email. Delivery is simulated; no email is actually sent.');
+    }).catch(() => message('email-context', 'Could not load your registered email. Enter your notification email and save preferences.'));
+  }
+})();

@@ -27,12 +27,15 @@ window.Shield = (() => {
     }
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     if (!Array.isArray(state.bundle)) state.bundle = [];
+    ShieldReview.init(state);
+    if (smeWorkspace?.accountEmail) ShieldReview.setPreferences(state, state.reviewMonitor.frequency, smeWorkspace.accountEmail);
   }
   refresh();
   const browserReset = document.getElementById('reset-demo');
   if (smeWorkspace?.sample && browserReset) browserReset.hidden = true;
 
   function save() {
+    updateTicketNotifications?.(state.claims, state.reviewMonitor?.notifications ?? []);
     try {
       const records = smeWorkspace ? { ...state, profile: undefined } : state;
       localStorage.setItem(key, JSON.stringify(records));
@@ -49,12 +52,12 @@ window.Shield = (() => {
         notice.hidden = true;
       });
     }
-    updateTicketNotifications?.(state.claims);
     return true;
   }
 
   function reset() {
     state = ShieldDemoData.create();
+    ShieldReview.init(state);
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     save();
   }
@@ -357,7 +360,23 @@ window.Shield = (() => {
   }
 
   updateTicketNotifications = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
-    claims: state.claims, storageKey: key, date, escape
+    claims: state.claims, reviews: state.reviewMonitor.notifications, storageKey: key, date, escape
+  });
+  // Frontend-only scheduling: evaluate on page open, while open, and on returning to the tab.
+  function checkReviewSchedule() {
+    if (ShieldReview.checkDue(state)) {
+      save();
+      document.dispatchEvent(new CustomEvent('shield-review-updated'));
+    }
+  }
+  checkReviewSchedule();
+  save();
+  setInterval(checkReviewSchedule, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReviewSchedule(); });
+  window.addEventListener('storage', event => {
+    if (event.key !== key) return;
+    refresh();
+    updateTicketNotifications?.(state.claims, state.reviewMonitor.notifications);
   });
   if (!storageAvailable) {
     document.querySelectorAll('[data-storage-notice]').forEach(notice => {

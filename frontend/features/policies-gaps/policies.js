@@ -7,7 +7,7 @@
   const statuses = ['Open', 'In review', 'Verified addressed'];
   const requestedArea = new URLSearchParams(window.location.search).get('area');
   const highlightedArea = ShieldDemoData.categories.includes(requestedArea) ? requestedArea : '';
-  let viewedId = null;
+  let viewedId = new URLSearchParams(window.location.search).get('policy');
 
   function renderPolicies() {
     const { policies } = Shield.state;

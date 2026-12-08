@@ -1,0 +1,30 @@
+.review-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.review-summary dt { color: var(--muted); font-size: .9rem; }
+.review-summary dd { font-weight: 700; margin-top: .35rem; }
+.update-options { align-items: stretch; }
+.update-options article { display: flex; flex-direction: column; align-items: start; gap: .7rem; }
+.update-options article > * { margin: 0; }
+.update-options button { margin-top: auto; }
+.update-options button[aria-expanded="true"] { outline: 3px solid var(--tint); }
+#manual-panel, #upload-panel { padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.change-entry, .review-notification { border: 1px solid var(--line); border-radius: .55rem; padding: 1rem; }
+.change-entry > * + *, .review-notification > * + *, .demo-controls > * + * { margin-top: .65rem; }
+.review-notification.gap { border-left: 4px solid var(--focus); }
+.review-notification.periodic { border-left: 4px solid var(--accent); }
+.review-notification.is-read { background: var(--canvas); }
+.review-notification summary, .demo-controls summary, #assessment-results summary { cursor: pointer; font-weight: 650; color: var(--accent); }
+.email-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: var(--canvas); border: 1px solid var(--line); padding: 1rem; border-radius: .5rem; }
+.review-significant { background: #fff8eb; }
+.review-success { padding: 1rem; border-radius: .55rem; background: var(--tint); color: var(--accent); }
+.review-note { font-size: .875rem; }
+#scan-drop input { max-width: 100%; }
+@media (max-width: 690px) { .review-summary { grid-template-columns: 1fr; } }
+.workspace #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"]) {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.workspace #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"])::-webkit-inner-spin-button,
+.workspace #business-change-form input:is([name="revenue"], [name="equipment"], [name="inventory"])::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

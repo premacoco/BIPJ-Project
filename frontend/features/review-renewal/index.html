@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review &amp; Renewal | SME Shield AI</title>
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <link rel="stylesheet" href="../risk-xray/risk-xray.css" media="screen">
+  <link rel="stylesheet" href="./review-renewal.css">
+  <script src="../../shared/demo-data.js" defer></script>
+  <script src="../../shared/app-shell.js" defer></script>
+  <script src="../../api/auth/workspace-context.js" defer></script>
+  <script src="../../shared/review-monitor.js" defer></script>
+  <script src="../../shared/main.js" defer></script>
+  <script src="../risk-xray/pdf-reader.js" defer></script>
+  <script src="./review-renewal.js" defer></script>
+</head>
+<body class="workspace" data-page="reviews" data-root="../../">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div data-app-shell></div>
+  <main id="main-content" tabindex="-1" class="workspace-content">
+    <p class="demo-banner"><strong>Frontend prototype.</strong> Use fictional information. Financial extraction and all email deliveries are simulated. Records stay in this browser.</p>
+    <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
+    <header class="page-header"><h1>Review &amp; Renewal</h1><p>Keep your business information current, reassess your coverage and plan your next review.</p></header>
+    <div id="review-summary" class="review-summary"></div>
+    <section class="panel" id="business-tracker" aria-labelledby="tracker-title">
+      <h2 id="tracker-title">Business Change Tracker</h2>
+      <p>Choose either update method whenever your business changes. Scheduled check-ins use these same two options.</p>
+      <div class="two-columns update-options">
+        <article class="managed-record"><span class="badge">Option 1</span><h3>Report Business Changes</h3><p>Update your existing business check-in, including people, assets, locations and operations.</p><button type="button" data-method="manual" aria-controls="manual-panel" aria-expanded="false">Report Business Changes</button></article>
+        <article class="managed-record"><span class="badge">Option 2</span><h3>Update Financial Data</h3><p>Add an updated financial PDF and review simulated changes before confirming.</p><button type="button" data-method="upload" aria-controls="upload-panel" aria-expanded="false">Update Financial Data</button></article>
+      </div>
+      <section id="manual-panel" class="stack" hidden aria-labelledby="manual-title">
+        <h3 id="manual-title" tabindex="-1">Business check-in</h3>
+        <p>Current values are prefilled. Update what changed, or confirm unchanged information to complete your periodic review. Initial figures are sample business data.</p>
+        <form id="business-change-form">
+          <div class="form-grid" id="business-fields"></div>
+          <label>Additional context (optional)<textarea name="details" maxlength="1000" rows="2" placeholder="For example, new equipment purchased for expansion"></textarea></label>
+          <button>Review changes</button>
+        </form>
+      </section>
+      <section id="upload-panel" class="stack" hidden aria-labelledby="upload-title">
+        <h3 id="upload-title" tabindex="-1">Updated financial documents</h3>
+        <p>PDFs are read locally using the existing document reader. The figures below are a simulated extraction, not values extracted from your file. Review and correct them before continuing.</p>
+        <label class="scan-drop" id="scan-drop"><span class="scan-drop-main">Drop a financial PDF here, or choose a file</span><input type="file" id="scan-file" accept="application/pdf,.pdf"><span class="scan-drop-sub">PDF only, up to 10 MB. No file is sent to a server.</span></label>
+        <label>Simulated extraction scenario<select id="upload-scenario"><option value="growth">Asset growth — potential coverage gap</option><option value="stable">Stable business — unchanged values</option></select></label>
+        <button type="button" id="sample-upload" class="secondary">Use sample financial update</button>
+        <p id="scan-feedback" class="feedback" role="status"></p>
+        <form id="financial-form" hidden>
+          <p id="document-name"></p>
+          <div class="form-grid" id="financial-fields"></div>
+          <button>Review detected changes</button>
+        </form>
+      </section>
+      <p id="change-feedback" class="feedback" role="status"></p>
+    </section>
+    <section class="panel" id="change-preview" hidden tabindex="-1" aria-labelledby="preview-title">
+      <h2 id="preview-title">Review and confirm changes</h2><p id="preview-source"></p>
+      <p>Changes of 20% or more are highlighted. A significant change does not automatically mean a coverage gap.</p>
+      <div id="comparison"></div>
+      <div class="actions"><button type="button" id="confirm-changes">Confirm &amp; reassess coverage</button><button type="button" id="edit-changes" class="secondary">Back to edit</button></div>
+    </section>
+    <section class="panel" id="reassessment" tabindex="-1" aria-labelledby="reassessment-title"><h2 id="reassessment-title">Coverage reassessment</h2><div id="assessment-results"></div></section>
+    <section class="panel" id="outstanding-alerts"><h2>Outstanding alerts &amp; actions</h2><div id="active-notifications" class="stack"></div></section>
+    <div class="two-columns">
+      <section class="panel">
+        <h2>Review preferences</h2>
+        <form id="reminder-form">
+          <label>Review frequency<select name="cadence"><option>Monthly</option><option>Quarterly</option><option>Custom</option></select></label>
+          <label id="custom-period" hidden>Every (months)<input type="number" name="customMonths" min="1" max="120" step="1" value="6" disabled><span>Choose a whole number from 1 to 120 months.</span></label>
+          <label>Registered notification email address<input type="email" name="email" required maxlength="254" placeholder="owner@example.test"></label>
+          <p id="email-context">Use a fictional email for this sample workspace. No email is actually sent.</p>
+          <p id="preference-dates"></p>
+          <button>Save preferences</button><p class="feedback" id="reminder-feedback" role="status"></p>
+        </form>
+        <details class="demo-controls"><summary>Prototype: simulate a scheduled review</summary><p>Generate the reminder for the next scheduled date now. This does not change the real calendar or policy expiry dates. Repeated clicks do not create duplicates.</p><button type="button" id="simulate-due" class="secondary">Simulate review becoming due</button><p id="simulation-feedback" class="feedback" role="status"></p></details>
+      </section>
+      <section class="panel"><h2>Renewals due for review</h2><p>Policies due within 45 days or already past their renewal date.</p><div id="renewals"></div><a href="../policies-gaps/policies.html">Manage policy records</a></section>
+    </div>
+    <section class="panel"><h2>Business change history</h2><div id="change-history" class="stack"></div></section>
+    <section class="panel" id="notification-history"><h2>Notification history &amp; email previews</h2><p>Email previews are local simulations. Marking an alert read does not resolve its coverage shortfall.</p><div id="notifications" class="stack"></div></section>
+  </main>
+</body>
+</html>
