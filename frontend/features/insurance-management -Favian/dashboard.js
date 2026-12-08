@@ -8,7 +8,7 @@
     const assessmentPath = root + 'features/risk-assessment/index.html';
     const policiesPath = root + 'features/policies-gaps/policies.html';
     const claimsPath = './claims.html';
-    const reviewsPath = root + 'features/reviews-alerts/index.html';
+    const reviewsPath = root + 'features/review-renewal/index.html';
     const due = renewals();
     const openGaps = gaps.filter(gap => Shield.gapExposure(gap).uncovered > 0);
     const uncoveredTotal = Shield.totalUncovered(gaps);
