@@ -11,6 +11,7 @@
     'Other services': ['Can your team continue serving customers if the main office is unavailable?', 'Document a temporary workplace or remote service process.']
   };
   const ssicQuestions = {
+    '47109': industryQuestions['Retail & wholesale'],
     '64202': ['Can you access subsidiary records and reach key contacts if your holding company’s usual systems are unavailable?', 'Keep secure backup copies of subsidiary records and an up-to-date contact list.'],
     '85509': ['Can you continue scheduled training if your usual venue or trainer is unavailable?', 'Arrange a backup trainer, venue or online delivery option and prepare a way to notify learners.']
   };
@@ -52,7 +53,7 @@
       ${actions.length
         ? `<h3>Suggested actions</h3><ul class="plain-list">${actions.map(([, action]) => `<li>${action}</li>`).join('')}</ul>`
         : '<p>Schedule periodic exercises and update the plan after major business changes.</p>'}
-      <a href="../risk-xray/index.html">Continue to AI Risk X-Ray</a>
+      <a href="../reviews-alerts/index.html">Record what you did</a>
       ${history.length ? `<details>
         <summary>Previous assessments</summary>
         <ul class="plain-list">${history.map(record => `<li>

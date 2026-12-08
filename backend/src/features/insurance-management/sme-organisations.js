@@ -19,7 +19,7 @@ function validateProfile(body) {
   const address = body.address?.trim() ?? '';
   const website = body.website.trim();
   if (!name || name.length > 100 || !uen || uen.length > 30 || !industry ||
-      industry.length > 200 || address.length > 300 || website.length > 254) {
+      industry.length > 250 || address.length > 300 || website.length > 254) {
     return null;
   }
   if (website) {
