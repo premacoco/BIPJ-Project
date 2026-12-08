@@ -1,6 +1,12 @@
 (() => {
   const demoBusinesses = [
     {
+      uen: 'T26LL1234D',
+      name: 'Meridian Goods',
+      industry: 'Retail sale in non-specialised stores n.e.c. - 47109',
+      address: "18 Meridian Grove, #04-07, Singapore 528418"
+    },
+    {
       uen: 'T26LP0142K',
       name: 'AIP CROSSROAD LIMITED PARTNERSHIP',
       industry: 'Holding companies of firms engaged in non-financial and insurance activities - 64202',
