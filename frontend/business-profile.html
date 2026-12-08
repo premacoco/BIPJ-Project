@@ -13,6 +13,8 @@
   <script src="./features/review-renewal/renewal.js" defer></script>
   <script src="./shared/main.js" defer></script>
   <script src="./business-lookup.js" defer></script>
+  <script src="./ssic-catalogue.js" defer></script>
+  <script src="./ssic-picker.js" defer></script>
   <script src="./business-profile.js" defer></script>
   <script src="./shared/profile.js" defer></script>
 </head>
@@ -53,7 +55,7 @@
         <h2 id="sme-profile-heading">Business profile</h2>
         <form id="business-lookup-form">
           <label>Search by UEN or business name
-            <input type="search" name="query" maxlength="100" placeholder="e.g. T26LP0142K or AUREKA LLP" aria-describedby="business-lookup-feedback">
+            <input type="search" name="query" maxlength="100" aria-describedby="business-lookup-feedback">
           </label>
           <button type="submit" class="secondary">Search business</button>
           <p class="feedback" id="business-lookup-feedback" role="status"></p>
@@ -64,19 +66,26 @@
               <label>Company website<input type="url" name="website" autocomplete="url" maxlength="254" placeholder="https://bright-harbour.example"></label>
               <button type="button" class="secondary" id="use-company-name" hidden></button>
             </div>
-            <label>Business name<input name="name" required maxlength="100"></label>
+            <label>Business name<input name="name" required maxlength="100" placeholder="Meridian Goods"></label>
             <div class="stack">
               <label>UEN<input name="uen" required maxlength="30"></label>
               <a href="https://www.bizfile.gov.sg/" target="_blank" rel="noopener">Find your UEN on Bizfile</a>
             </div>
             <div class="stack">
-              <label>Industry (SSIC)<input name="industry" list="industry-options" required maxlength="200"></label>
-              <datalist id="industry-options">
-                <option value="Retail &amp; wholesale"></option>
-                <option value="Technology services"></option>
-                <option value="Manufacturing"></option>
-                <option value="Other services"></option>
-              </datalist>
+              <div class="ssic-picker">
+                <label for="profile-industry">Industry (SSIC)</label>
+                <div class="ssic-input-row">
+                  <input id="profile-industry" name="industry" required maxlength="250" autocomplete="off"
+                    role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ssic-options" aria-describedby="ssic-activity-name">
+                  <button type="button" class="secondary" id="ssic-toggle" aria-label="Browse SSIC codes"
+                    aria-expanded="false" aria-controls="ssic-options">&#9662;</button>
+                </div>
+                <p class="ssic-activity-name" id="ssic-activity-name" hidden></p>
+                <div class="ssic-popup" id="ssic-popup" hidden>
+                  <ul id="ssic-options" role="listbox" aria-label="SSIC codes"></ul>
+                  <p id="ssic-no-results" role="status" hidden>No matching SSIC codes.</p>
+                </div>
+              </div>
               <a href="https://www.acra.gov.sg/register/business/choosing-reserving-a-business-name/finding-the-right-ssic-code/" target="_blank" rel="noopener">Look up registered business activities</a>
             </div>
             <label>Registered address<textarea name="address" rows="3" maxlength="300"></textarea></label>

@@ -26,19 +26,25 @@
   const requestList = document.getElementById('sme-request-list');
   const accessPath = ShieldShell.accountPath('/api/auth/sme-access');
   const workspacePath = ShieldShell.accountPath('/account/sme');
-  for (const [field, value] of Object.entries(Shield.state.profile)) {
+  const savedProfile = Shield.state.profile;
+  let profileConfirmed = Boolean(savedProfile.name && savedProfile.uen && savedProfile.industry);
+  const isSampleProfile = (!workspace || workspace.sample) && savedProfile.name === 'Meridian Goods' &&
+    savedProfile.uen === 'SAMPLE-001' && savedProfile.industry === 'Retail & wholesale';
+  if (isSampleProfile) profileConfirmed = false;
+
+  for (const [field, value] of Object.entries(savedProfile)) {
+    if (isSampleProfile && ['uen', 'industry', 'address'].includes(field)) continue;
     const input = form.elements.namedItem(field);
-    if (input) input.value = value;
+    if (input) input.value = field === 'industry' ? ShieldSsicPicker.display(value) : value;
   }
 
+  const updateIndustryName = ShieldSsicPicker.bind(form.elements.namedItem('industry'));
   let confirmedValues = JSON.stringify(Shield.formValues(form));
 
   function updateAssessmentLink() {
-    const saved = Shield.state.profile;
-    const hasProfile = Boolean(saved.name && saved.uen && saved.industry);
     const hasEdits = !form.hidden && JSON.stringify(Shield.formValues(form)) !== confirmedValues;
     const assessment = workspace?.assessment;
-    assessmentLink.hidden = !hasProfile || hasEdits || Boolean(assessment && !assessment.isDue);
+    assessmentLink.hidden = !profileConfirmed || hasEdits || Boolean(assessment && !assessment.isDue);
     document.getElementById('sme-profile-actions').hidden = saveProfile.hidden && assessmentLink.hidden;
   }
 
@@ -70,9 +76,10 @@
         return;
       }
       for (const [field, value] of Object.entries(business)) {
-        form.elements.namedItem(field).value = value;
+        form.elements.namedItem(field).value = field === 'industry' ? ShieldSsicPicker.display(value) : value;
       }
       updateSuggestion();
+      updateIndustryName();
       updateAssessmentLink();
       lookupFeedback.textContent = 'Business found. Review or edit the details, then confirm the profile.';
     } catch {
@@ -197,7 +204,7 @@
       const summary = document.getElementById('sme-member-profile');
       summary.querySelectorAll('[data-profile-field]').forEach(field => {
         const value = workspace.businessProfile[field.dataset.profileField];
-        field.textContent = value;
+        field.textContent = field.dataset.profileField === 'industry' ? ShieldSsicPicker.display(value) : value;
         field.parentElement.hidden = !value;
       });
       summary.hidden = false;
@@ -268,7 +275,8 @@
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const profile = Shield.formValues(form);
+    const confirmed = Shield.formValues(form);
+    const profile = { ...confirmed, industry: ShieldSsicPicker.stored(confirmed.industry) };
     if (!profile.name || !profile.uen || !profile.industry) {
       Shield.notify('profile-feedback', 'Enter a business name, UEN and industry.');
       return;
@@ -299,7 +307,8 @@
           return;
         }
       }
-      confirmedValues = JSON.stringify(profile);
+      confirmedValues = JSON.stringify(confirmed);
+      profileConfirmed = true;
       if (workspace) showAssessmentStatus();
       else updateAssessmentLink();
       document.querySelector('[data-organisation]').textContent = Shield.state.profile.name;

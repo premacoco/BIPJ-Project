@@ -22,6 +22,8 @@
     const isOwner = access.canManageAccess;
     const isApproved = access.status === 'approved';
     inbox.hidden = !isApproved;
+    document.getElementById('insurer-overview-link').hidden = !isApproved;
+    document.getElementById('insurer-policies-link').hidden = !isApproved;
     panel.hidden = isApproved && !isOwner;
     heading.textContent = isOwner ? 'Team access requests' : 'Claims inbox access';
     requestButton.hidden = isApproved || access.status === 'pending';

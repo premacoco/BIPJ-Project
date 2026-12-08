@@ -175,3 +175,18 @@ test('stale renewal checkout fails without partial policy or history updates', (
   assert.throws(() => renewal.completeCart(state, 'PAY-DEMO'), /changed or expired/);
   assert.equal(JSON.stringify(state), before);
 });
+
+test('local renewal terms can be reapplied to issued policies without changing the insurer records', () => {
+  const state = fresh(200000);
+  const issued = JSON.parse(JSON.stringify(state.policies));
+  renewal.addToCart(state, renewal.quote(state, 'policy-1'), 'adjusted', false);
+  renewal.completeCart(state, 'PAY-DEMO');
+  const updated = renewal.applySimulatedTerms(issued, state.reviewMonitor.renewalHistory);
+  assert.equal(updated[0].renewal, state.policies[0].renewal);
+  assert.equal(updated[0].limit, 240000);
+  assert.equal(issued[0].limit, 150000);
+  assert.equal(updated[1], issued[1]);
+
+  const amended = { ...issued[0], limit: 170000 };
+  assert.equal(renewal.applySimulatedTerms([amended], state.reviewMonitor.renewalHistory)[0], amended);
+});

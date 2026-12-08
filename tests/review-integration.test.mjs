@@ -99,3 +99,17 @@ test('shared-state startup persists a due reminder and supplies it to the existi
   assert.ok(context.Shield.state.reviewMonitor.assessment);
   assert.equal(context.Shield.state.changes.at(-1).updated, 200000);
 });
+
+test('insurer pages can use shared workspace helpers without starting the SME review monitor', () => {
+  const context = {
+    document: { body: { dataset: {} }, getElementById: () => null },
+    localStorage: { getItem: () => null, setItem: () => assert.fail('Insurer startup should not save SME review data') },
+    ShieldShell: { render: () => undefined }
+  };
+  context.window = context;
+  for (const file of ['demo-data.js', 'main.js']) {
+    runInNewContext(readFileSync(root + '/frontend/shared/' + file, 'utf8'), context);
+  }
+  assert.equal(context.Shield.escape('<claim>'), '&lt;claim&gt;');
+  assert.equal(context.Shield.state.reviewMonitor, undefined);
+});
