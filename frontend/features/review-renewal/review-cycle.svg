@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220" viewBox="0 0 340 220" fill="none">
+  <circle cx="183" cy="110" r="96" fill="#e6f4f1"/>
+  <circle cx="183" cy="110" r="82" stroke="#9ac9bd" stroke-dasharray="4 7"/>
+  <path d="m253 53 11 3-3-11M106 166l-11-3 3 11" stroke="#0c6257" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="112" y="40" width="137" height="149" rx="14" fill="#fff" stroke="#b6cecb" stroke-width="2"/>
+  <path d="M112 77h137" stroke="#b6cecb" stroke-width="2"/>
+  <path d="M143 33v16m75-16v16" stroke="#0c6257" stroke-width="6" stroke-linecap="round"/>
+  <rect x="130" y="94" width="27" height="25" rx="5" fill="#e6f4f1"/><rect x="167" y="94" width="27" height="25" rx="5" fill="#e6f4f1"/><rect x="204" y="94" width="27" height="25" rx="5" fill="#e6f4f1"/>
+  <rect x="130" y="130" width="27" height="25" rx="5" fill="#e6f4f1"/><rect x="167" y="130" width="27" height="25" rx="5" fill="#0c6257"/>
+  <path d="m173 142 5 5 8-9" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m244 120 39 14v27c0 25-39 43-39 43s-39-18-39-43v-27z" fill="#0c6257" stroke="#fff" stroke-width="5"/>
+  <path d="m229 160 11 11 20-24" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="53" y="100" width="70" height="59" rx="10" fill="#fff" stroke="#b6cecb" stroke-width="2"/>
+  <path d="M66 144h44m-37-1v-15m15 15v-24m15 24v-33" stroke="#0c6257" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="280" cy="75" r="16" fill="#fff" stroke="#b6cecb" stroke-width="2"/><path d="m273 75 5 5 9-10" stroke="#0c6257" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

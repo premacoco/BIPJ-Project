@@ -1,4 +1,4 @@
-﻿/* Scoped to Review & Renewal; shared controls and tokens remain unchanged. */
+/* Scoped to Review & Renewal; shared controls and tokens remain unchanged. */
 .review-page .review-nav { display:flex; flex-wrap:wrap; gap:.15rem 1.3rem; border-bottom:1px solid var(--line); }
 .review-page .review-nav a { display:inline-flex; align-items:center; gap:.45rem; padding:.6rem 0; font-size:.9rem; text-decoration:none; border-bottom:2px solid transparent; }
 .review-page .review-nav a:hover { border-bottom-color:var(--accent); }
@@ -73,6 +73,11 @@
 .review-page #renewal-gap-ack { background:#fff8eb; padding:.8rem; border-radius:.55rem; }
 .review-page .feedback:not(:empty) { padding:.75rem 1rem; border-left:3px solid var(--accent); background:var(--tint); border-radius:.3rem; }
 .review-page #renewal-success:empty { display:none; }
+.review-page #renewal-success:not(:empty) { position:fixed; z-index:4; right:1.25rem; bottom:1.25rem; display:flex; align-items:flex-start; gap:.8rem; width:min(31rem, calc(100vw - 2.5rem)); margin:0; padding:1rem; border:1px solid #9ebfb8; border-left:4px solid var(--accent); background:var(--surface); box-shadow:var(--shadow); border-radius:.75rem; }
+.review-page .renewal-flash > .review-icon { margin-top:.15rem; width:1.5rem; height:1.5rem; }
+.review-page .renewal-flash > div { min-width:0; flex:1; }
+.review-page .renewal-flash p { font-size:.85rem; font-weight:400; margin:.3rem 0 .5rem; }
+.review-page .renewal-flash button { min-height:2rem; padding:.2rem; font-size:.8rem; }
 .review-page #activity-history > h3 { padding-top:1rem; border-top:1px solid var(--line); }
 .review-page .activity-entry { border-bottom:1px solid var(--line); padding:.85rem 0; margin:0; }
 .review-page .activity-entry summary { color:var(--ink); }
@@ -95,3 +100,47 @@
   .review-page .activity-detail { margin-left:0; padding-left:.65rem; }
 }
 @media (prefers-reduced-motion:reduce) { .review-page #assessment-progress::before { animation:none; } }
+
+/* Visual language for review, assessment and renewal. */
+.review-page .review-icon { width:1.15rem; height:1.15rem; display:inline-block; flex:none; vertical-align:-.2em; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.review-page button, .review-page .button { gap:.5rem; }
+.review-page .review-hero { display:flex; align-items:center; justify-content:space-between; gap:2rem; padding:1.6rem 2rem; border:1px solid #c6ded7; border-radius:var(--radius); background:linear-gradient(115deg, #fff 30%, #edf8f4); overflow:hidden; }
+.review-page .review-hero > div { max-width:39rem; }
+.review-page .review-hero h1 { margin:.45rem 0 .75rem; }
+.review-page .review-hero .button { margin-top:1.2rem; }
+.review-page .review-eyebrow { font-size:.72rem; letter-spacing:.14em; font-weight:750; color:var(--accent); }
+.review-page .review-hero-art { width:clamp(13rem, 26vw, 21.25rem); height:auto; flex:none; }
+.review-page .review-journey { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); list-style:none; padding:0; gap:1rem; margin:0; }
+.review-page .review-journey a { display:flex; align-items:center; gap:.85rem; height:100%; padding:1rem; border:1px solid var(--line); border-radius:.75rem; background:var(--surface); text-decoration:none; }
+.review-page .review-journey a:hover { background:var(--tint); border-color:#9ebfb8; }
+.review-page .review-journey .review-icon { width:2.4rem; height:2.4rem; padding:.5rem; border-radius:.7rem; background:var(--tint); }
+.review-page .review-journey small { display:block; font-size:.66rem; letter-spacing:.09em; color:var(--muted); margin-bottom:.15rem; }
+.review-page h2 .review-heading-icon { width:1.3rem; height:1.3rem; color:var(--accent); margin-right:.55rem; }
+.review-page .review-summary dt { display:flex; align-items:center; gap:.5rem; }
+.review-page .review-summary dt .review-icon { color:var(--accent); }
+.review-page .review-summary dd { padding-left:1.65rem; }
+.review-page .review-option-icon { width:3rem; height:3rem; padding:.7rem; background:var(--tint); border-radius:.8rem; color:var(--accent); }
+.review-page .update-options article:nth-child(2) .review-option-icon { background:#eaf0fa; color:#395d85; }
+.review-page .scan-drop-main { display:flex; align-items:center; gap:.65rem; color:var(--accent); }
+.review-page .scan-drop-main .review-icon { width:1.5rem; height:1.5rem; }
+.review-page .review-empty { display:flex; align-items:center; gap:.8rem; }
+.review-page .review-empty > .review-icon { width:2.25rem; height:2.25rem; padding:.45rem; border-radius:50%; color:var(--accent); background:var(--tint); }
+.review-page .assessment-status > .review-icon, .review-page .review-notification .badge > .review-icon { margin-right:.45rem; }
+.review-page .coverage-visual { padding:.9rem 1rem; background:var(--canvas); border:1px solid var(--line); border-radius:.6rem; margin-bottom:1rem; }
+.review-page .coverage-visual .section-row { font-size:.85rem; }
+.review-page .coverage-visual .section-row > span { display:flex; align-items:center; gap:.45rem; }
+.review-page .coverage-visual strong { color:var(--accent); }
+.review-page .coverage-visual meter { display:block; width:100%; height:.8rem; margin:.65rem 0; border:0; border-radius:1rem; background:#dce6e5; }
+.review-page .coverage-visual meter::-webkit-meter-bar { background:#dce6e5; border:0; border-radius:1rem; }
+.review-page .coverage-visual meter::-webkit-meter-optimum-value { background:var(--accent); border-radius:1rem; }
+.review-page .coverage-visual meter::-moz-meter-bar { background:var(--accent); border-radius:1rem; }
+.review-page .coverage-visual.has-shortfall meter, .review-page .coverage-visual.has-shortfall meter::-webkit-meter-bar { background:#f5dfbd; }
+.review-page .coverage-visual.has-shortfall strong { color:#73430e; }
+.review-page .renewal-steps li { display:flex; align-items:center; gap:.5rem; }
+
+@media (max-width:690px) {
+  .review-page .review-hero { padding:1.25rem; gap:.5rem; }
+  .review-page .review-hero-art { display:none; }
+  .review-page .review-journey { grid-template-columns:1fr; gap:.5rem; }
+  .review-page .review-journey a { padding:.75rem 1rem; }
+}

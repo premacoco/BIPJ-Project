@@ -13,7 +13,7 @@ function fixture() {
     innerHTML: '', textContent: '', value: '', hidden: false, checked: false,
     handlers: {}, classList: { toggle() {} }, dataset: {},
     addEventListener(type, fn) { this.handlers[type] = fn; },
-    setAttribute() {}, focus() {}, scrollIntoView() {},
+    setAttribute() {}, focus() { this.focused = true; }, scrollIntoView() { this.scrolled = true; },
     querySelector() { return this.option ??= element(); }
   });
   const ids = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], element()]));
@@ -48,7 +48,7 @@ function fixture() {
     formValues: form => Object.fromEntries(Object.entries(form.elements).filter(([key]) => !/^\d+$/.test(key)).map(([key, field]) => [key, field.value])),
     renewals: () => context.ShieldRenewal.recommend(state).policies.filter(p => p.due).map(p => p.policy) };
   runInNewContext(read('frontend/features/review-renewal/review-renewal.js'), context);
-  const fire = (id, type = 'click', target = {}) => get(id).handlers[type]({ preventDefault() {}, target });
+  const fire = (id, type = 'click', target = {}) => get(id).handlers[type]({ preventDefault() {}, stopPropagation() { target.propagationStopped = true; }, target });
   const action = attribute => documentHandlers.click({ target: { closest: selector => selector === attribute ? {} : null } });
   return { context, state, get, fire, methods, cart, action };
 }
@@ -118,6 +118,16 @@ test('renewal view retains cancellation, cart handoff and completed transaction 
   await f.fire('renewal-form', 'submit');
   assert.equal(f.state.renewalCart.length, 1);
   assert.equal(f.cart.open, true);
+  assert.match(f.get('renewal-success').innerHTML, /Renewal successfully added to cart/);
+  assert.match(f.get('renewal-success').innerHTML, /data-view-renewal-cart>View cart<\/a>/);
+  f.cart.open = false;
+  const viewCartLink = { closest: selector => selector === '[data-view-renewal-cart]' ? {} : null };
+  await f.fire('renewal-success', 'click', viewCartLink);
+  assert.equal(viewCartLink.propagationStopped, true, 'View cart must not trigger the shell outside-click close handler');
+  assert.equal(f.cart.open, true, 'View cart opens the cart even if it was closed');
+  assert.equal(f.cart.querySelector('summary').focused, true, 'View cart moves keyboard focus to the cart');
+  assert.equal(f.cart.scrolled, true, 'View cart brings the cart into view');
+  assert.equal(f.get('renewal-success').textContent, '');
   f.context.ShieldRenewal.completeCart(f.state, 'PAY-VIEW-TEST');
   const prefs = f.get('reminder-form').elements;
   prefs.email.value = 'demo@example.test';
