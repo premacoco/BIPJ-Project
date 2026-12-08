@@ -22,15 +22,7 @@ window.Shield = (() => {
 
   function mergeIssuedPolicies(policies) {
     smeWorkspace.issuedPolicies = policies;
-    const records = new Map(state.policies.map(policy => [policy.id, policy]));
-    const cancelledIds = new Set(state.cancelledIssuedPolicyIds ?? []);
-    for (const policy of policies) {
-      if (policy.cancelledOn) cancelledIds.add(policy.id);
-      if (cancelledIds.has(policy.id)) records.delete(policy.id);
-      else records.set(policy.id, policy);
-    }
-    state.cancelledIssuedPolicyIds = [...cancelledIds];
-    state.policies = [...records.values()];
+    state.policies = policies.filter(policy => !policy.cancelledOn);
   }
 
   async function updateIssuedPolicies(method, body) {
@@ -82,12 +74,12 @@ window.Shield = (() => {
       storageAvailable = false;
     }
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
-    if (smeWorkspace?.issuedPolicies) mergeIssuedPolicies(smeWorkspace.issuedPolicies);
+    if (smeWorkspace) mergeIssuedPolicies(smeWorkspace.issuedPolicies ?? []);
     if (!Array.isArray(state.bundle)) state.bundle = [];
   }
   refresh();
   const browserReset = document.getElementById('reset-demo');
-  if (smeWorkspace?.sample && browserReset) browserReset.hidden = true;
+  if (smeWorkspace && browserReset) browserReset.hidden = true;
 
   function save() {
     try {
@@ -114,7 +106,7 @@ window.Shield = (() => {
   function reset() {
     state = ShieldDemoData.create();
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
-    if (smeWorkspace?.issuedPolicies) mergeIssuedPolicies(smeWorkspace.issuedPolicies);
+    if (smeWorkspace) mergeIssuedPolicies(smeWorkspace.issuedPolicies ?? []);
     save();
     updateTicketNotifications?.(state.claims);
     updateBundleCart?.();

@@ -30,16 +30,18 @@
               <option value="">Select account type</option>
               <option value="sme">SME</option>
               <option value="insurer">Insurer</option>
+              <option value="sample-insurer" hidden disabled>Insurer (sample invite)</option>
             </select>
           </label>
           <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
           <label>Your name<input name="displayName" autocomplete="name" maxlength="80" required></label>
           <button type="button" class="secondary" data-suggest-name hidden></button>
           <label>Password (at least 6 characters)<input type="password" name="password" autocomplete="new-password" minlength="6" maxlength="128" required></label>
+          <label>Confirm password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="6" maxlength="128" required></label>
           <div class="stack" data-insurer-invite hidden>
             <button type="button" class="secondary" data-request-insurer-invite>Request invite code</button>
-            <label>Insurer invite code<input name="inviteCode" maxlength="256" aria-describedby="invite-help" disabled></label>
-            <p id="invite-help">Use your work email to request a single-use code. In this preview the code appears in the server terminal.</p>
+            <label>Insurer invite code<input name="inviteCode" autocomplete="one-time-code" maxlength="256" aria-describedby="invite-help" disabled></label>
+            <p id="invite-help">The invite code verifies your work email. For this preview, check the server terminal for the invitation addressed to you.</p>
             <p class="feedback" data-insurer-invite-feedback role="status"></p>
           </div>
           <p id="account-feedback" class="feedback" role="status"></p>

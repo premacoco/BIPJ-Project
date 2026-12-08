@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import demoData from '../../../../frontend/shared/demo-data.js';
 import { insurerKey } from './preview-delivery.js';
 
-const { dateFromToday, insuranceOptions } = demoData;
+const { dateFromToday, insuranceOptions, policyMatchesIncident } = demoData;
 
 export function createIssuedPolicies(listOptions = () => insuranceOptions) {
   const policies = new Map();
@@ -56,12 +56,9 @@ export function createIssuedPolicies(listOptions = () => insuranceOptions) {
     return { status: 200, policies: forSme(organisationId) };
   }
 
-  function forTicket(organisationId, organisation, ids) {
+  function forTicket(organisationId, organisation, incident) {
     const key = insurerKey(organisation);
-    return [...new Set(ids)].flatMap(id => {
-      const record = policies.get(id);
-      return record && record.organisationId === organisationId && insurerKey(record.policy.insurer) === key ? [record.policy] : [];
-    });
+    return forSme(organisationId).filter(policy => insurerKey(policy.insurer) === key && policyMatchesIncident(policy, incident));
   }
 
   return { add, forSme, forInsurer, checkout, cancel, forTicket };

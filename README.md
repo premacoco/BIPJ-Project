@@ -35,6 +35,15 @@ Choose **Get started** to create an SME account or request an insurer invite. SM
 
 To test two accounts in one browser, open the same preview's **Log in** page in a new tab and sign in to the second account there. Each tab keeps its own account URL, so refreshing or logging out in one tab leaves the other account in place.
 
+### Reset a password in the preview
+
+1. Create an SME or insurer account and enter the same password in both password fields.
+2. Open **Log in → Forgot password?** and enter that account's email. Click **Send reset code**.
+3. In the Node terminal, find **Password reset email** for your address and copy the six-digit **Reset code**. Enter it on **Enter your reset code** and click **Verify code**.
+4. On **Choose a new password**, enter and confirm the new password. Then log in with it. A successful reset signs that account out of its other tabs. Codes expire after 10 minutes and can be used once. Wait one minute before requesting a fresh code.
+
+The terminal acts as the test inbox. Sample one-click logins use a separate workspace and do not have passwords to reset.
+
 ### Set up an SME Business Profile
 
 The owner enters the business name, UEN, industry and optional website once per SME. Business Profile links to Bizfile for the UEN and ACRA’s guide to registered business activities. Annual revenue range is optional in the **Risk & BCP Assessment** questionnaire.
@@ -51,6 +60,8 @@ To test the suggestions, enter `mei.tan@example.test` at signup and choose **Use
 Both suggestions are generated in the browser by reading the text of the email or website address. They require no external lookup. The Node preview stores signed-in users' display names and SME business profiles in memory. The public sample workspace keeps its own browser records.
 
 ### Request an insurer invite
+
+For a walkthrough without a terminal invite, start `node preview.mjs --demo`. In **Get started**, choose **Insurer (sample invite)**, enter a fictional email, and type any non-empty code in the invite field. This creates a sign-in in the sample Harbour Assurance workspace for that browser. **Reset demo** clears the sample sign-in and its associated workspace data.
 
 Stop the previous preview with **Ctrl+C**. Start the preview with an approved insurer domain and its organisation name.
 
@@ -71,7 +82,7 @@ Open `http://127.0.0.1:8080` for the SME and both insurers. An insurer user requ
 3. In Mei's tab, open **Account → Team access requests**. Click **Refresh requests** if the page is already open, then **Approve** Daniel. The **Decline** button leaves the inbox locked and allows Daniel to request access again.
 4. In Daniel's tab, click **Check access** to open **Claims inbox**. Both accounts see their insurer's claims. Only the first account can approve or decline team requests.
 
-The server matches the exact approved domain, stores a hash of each code in memory, and ties it to its recipient. Codes expire after 10 minutes, work once, and are replaced when the same address requests a fresh code. A different staff member on the approved domain can request a new code while the preview stays running.
+The server matches the exact approved domain, stores a hash of each code in memory, and ties it to its recipient. Redeeming the invite verifies the insurer's email for this walkthrough, and **Account → Insurer details** shows the verification status. Codes expire after 10 minutes, work once, and are replaced when the same address requests a fresh code. A different staff member on the approved domain can request a new code while the preview stays running.
 
 The terminal stands in for email delivery during the walkthrough. A transactional email service can send the same code later. PostgreSQL can persist accounts and invite records across server restarts.
 
@@ -81,7 +92,9 @@ The insurer sidebar also has **Policies**. **Catalogue** shows that insurer's co
 
 In **Catalogue**, click **Sync catalogue** to review a sample new product and a changed limit. Click **Publish changes**, then open **Insurance Options → All available** as the SME in the same preview. The new product has a **New** badge for 48 hours from publication and stays available after the badge expires. Catalogue changes live in Node memory until the preview stops. **Reset demo** also clears changes made through the sample accounts.
 
-Use the same preview address and port for both tabs. For example, open the SME workspace and the insurer inbox on `http://127.0.0.1:8081`. Use `--organisation "Harbour Assurance"` in the invite command to match the insurer on the sample commercial property policy. Open **Explore workspace → Claims Centre**, save an **Assets** incident, and submit a ticket for Harbour Assurance. Log in as an insurer with inbox access, then open the new ticket using its number or the bell. Click **Start review** and request a document such as a repair quotation.
+Use the same preview address and port for both tabs. In **Claims Centre**, save an incident from a signed-in SME account. **Review & submit** shows insurers whose policies match the incident category and were active on the incident date. The SME chooses which of those insurers receive a ticket. If there is no match, the incident stays as a draft. The server checks the match again before creating each ticket. A policy cancelled after the incident can still match that earlier date.
+
+Use the two sample accounts to try an **Assets** claim with Harbour Assurance. For a separately registered test SME, first complete sample checkout to add cover for that business. **Explore workspace** supports practising the draft but shared tickets require a signed-in SME. In the insurer inbox, open the ticket using its number or the bell, click **Start review**, and request a document such as a repair quotation.
 
 In the SME's Claims Centre, record a sample document and share it on the ticket. In the insurer inbox, the **Evidence checklist** shows received, requested and missing items. Sign in as an SME to share a JPEG, PNG or WebP. The insurer can click the photo under **Shared evidence** to enlarge it. Other documents display their name and type. Click **Resume review** to approve or decline the claim and record a reason. The SME sees the decision on the same ticket. Claims Centre can resend a ticket from the SME's browser, and image previews and review history are held in Node memory until the server stops.
 

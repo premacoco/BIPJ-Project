@@ -12,9 +12,29 @@ window.ClaimRecords = (() => {
   }
   numberClaims();
 
+  function matchingPacks(claim) {
+    const { smeWorkspace, state } = Shield;
+    const policies = smeWorkspace?.issuedPolicies ?? state.policies;
+    return policies.filter(policy => ShieldDemoData.policyMatchesIncident(
+      !smeWorkspace && !policy.startsOn ? { ...policy, startsOn: '2000-01-01' } : policy, claim
+    )).map(policy => {
+      const previous = claim.packs?.find(pack => pack.policyId ? pack.policyId === policy.id :
+        pack.policy === policy.name && pack.insurer === policy.insurer);
+      return {
+        policy: policy.name, insurer: policy.insurer, policyId: policy.id, policyNumber: policy.number,
+        items: ShieldDemoData.claimDocumentTypes[policy.category].map(label => ({
+          label, done: previous?.items.some(item => item.label === label && item.done) ?? false
+        }))
+      };
+    });
+  }
+
   function refresh() {
     Shield.refresh();
     numberClaims();
+    for (const claim of Shield.state.claims) {
+      if (!claim.tickets?.length) claim.packs = matchingPacks(claim);
+    }
   }
 
   function group(claim) {
@@ -44,10 +64,10 @@ window.ClaimRecords = (() => {
       const insurer = pack.insurer.trim();
       if (!insurer) continue;
       const key = ShieldDemoData.insurerKey(insurer);
-      if (!byInsurer.has(key)) byInsurer.set(key, { insurer, policies: [], policyIds: [] });
-      const { policies, policyIds } = byInsurer.get(key);
-      if (!policies.includes(pack.policy)) policies.push(pack.policy);
-      if (pack.policyId && !policyIds.includes(pack.policyId)) policyIds.push(pack.policyId);
+      if (!byInsurer.has(key)) byInsurer.set(key, { key, insurer, policies: [] });
+      const { policies } = byInsurer.get(key);
+      const label = pack.policyNumber ? `${pack.policyNumber} · ${pack.policy}` : pack.policy;
+      if (!policies.includes(label)) policies.push(label);
     }
     return [...byInsurer.values()];
   }
@@ -81,5 +101,5 @@ window.ClaimRecords = (() => {
     return { label, target: anchor(claim), link: 'Review claim' };
   }
 
-  return { statuses, group, statusLabel, reference, anchor, recipients, nextAction, refresh };
+  return { statuses, group, statusLabel, reference, anchor, recipients, matchingPacks, nextAction, refresh };
 })();

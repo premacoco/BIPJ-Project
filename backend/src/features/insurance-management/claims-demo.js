@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import demoData from '../../../../frontend/shared/demo-data.js';
 import { createClaimEvidence } from '../insurer-claims/claim-evidence.js';
 import { createInsuranceCatalogue } from '../insurer-claims/insurance-catalogue.js';
 import { createInsurerAccess } from '../insurer-claims/insurer-access.js';
@@ -19,7 +20,8 @@ export function createClaimsDemo() {
     insurerAccess: createInsurerAccess(),
     smeOrganisations: createSmeOrganisations(() => undefined),
     assessments: createAssessments(),
-    source: randomUUID()
+    source: randomUUID(),
+    signupAccounts: new Map()
   };
 
   const profile = {
@@ -42,12 +44,9 @@ export function createClaimsDemo() {
   sample.insurerAccess.addAccount(insurer);
   sample.accounts = { sme, insurer };
 
-  const date = new Date().toISOString().slice(0, 10);
-  const renewal = new Date(Date.now() + 24 * 86400000).toISOString().slice(0, 10);
-  const property = issuedPolicies.add(sme.smeOrganisationId, profile.name, {
-    id: 'policy-1', name: 'Commercial property', insurer: insurer.organisation, category: 'Assets',
-    limit: 150000, startsOn: date, renewal, source: 'Sample record', clauses: [], exclusions: ''
-  });
+  const date = demoData.dateFromToday();
+  const [property] = demoData.create().policies.map(policy =>
+    issuedPolicies.add(sme.smeOrganisationId, profile.name, { ...policy, clauses: [], exclusions: '' }));
   const photo = { name: 'stockroom-damage.jpg', type: 'Photographs of damage' };
   const quotation = { name: 'stockroom-door-repair.pdf', type: 'Repair or replacement quotations' };
   const inventory = { name: 'display-cabinet-inventory.pdf', type: 'Asset inventory or proof of ownership' };
@@ -80,7 +79,7 @@ export function createClaimsDemo() {
       ...record.tickets[0], id: ticketId(record), business: profile.name, category: record.category,
       incidentDate: record.incidentDate, description: record.description
     }))
-  }, sme.smeOrganisationId);
+  }, sme.smeOrganisationId, profile.name);
   const first = ticketId(sample.claims[0]);
   const third = ticketId(sample.claims[2]);
   for (const id of [first, third]) sample.delivery.recordReview(insurer.organisation, { id, status: 'In review' });

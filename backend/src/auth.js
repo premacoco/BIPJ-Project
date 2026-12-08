@@ -10,6 +10,7 @@ import { createSmeOrganisations } from './features/insurance-management/sme-orga
 import { createInsurerAccess } from './features/insurer-claims/insurer-access.js';
 import { createInsurerInvites, inviteMinutes } from './features/insurer-claims/insurer-invites.js';
 import { createAssessments } from './features/risk-assessment/assessments.js';
+import { createPasswordResets, resetMinutes } from './password-resets.js';
 
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'shield_session';
@@ -48,14 +49,18 @@ function cookie(value, maxAge = sessionSeconds) {
   return `${sessionCookie}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
 }
 
+function emailFrom(value) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return email.length <= 254 && emailPattern.test(email) ? email : null;
+}
+
+function validPassword(value) {
+  return typeof value === 'string' && value.length >= 6 && value.length <= 128;
+}
+
 function credentials(body) {
-  if (typeof body?.email !== 'string' || typeof body.password !== 'string') return null;
-  const email = body.email.trim().toLowerCase();
-  const { password } = body;
-  if (!emailPattern.test(email) || email.length > 254 || password.length < 6 || password.length > 128) {
-    return null;
-  }
-  return { email, password };
+  const email = emailFrom(body?.email);
+  return email && validPassword(body.password) ? { email, password: body.password } : null;
 }
 
 async function readBody(request, limit = 4096) {
@@ -79,6 +84,7 @@ async function readBody(request, limit = 4096) {
 export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) {
   const accounts = new Map();
   const sessions = new Map();
+  const passwordResets = createPasswordResets();
   const catalogue = createInsuranceCatalogue();
   const issuedPolicies = createIssuedPolicies(catalogue.list);
   const evidence = createClaimEvidence();
@@ -172,7 +178,9 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     if (path === '/api/auth/demo/reset') {
       const session = browserSession(request);
       if (session?.sample) {
-        for (const account of Object.values(session.sample.accounts)) session.accountsById.delete(account.id);
+        for (const [id, account] of session.accountsById) {
+          if (account.sample === session.sample) session.accountsById.delete(id);
+        }
         delete session.sample;
       }
       response.writeHead(303, { Location: '/login.html?sampleReset=1#sample-accounts', 'Cache-Control': 'no-store' }).end();
@@ -189,9 +197,37 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     response.writeHead(303, { ...headers, Location: destination, 'Cache-Control': 'no-store' }).end();
   }
 
+  function registeredAccount(request, email) {
+    return accounts.get(email) ?? browserSession(request)?.sample?.signupAccounts.get(email);
+  }
+
+  function openSampleSignup(request, response, account) {
+    const { session, headers } = beginSession(request);
+    const sample = session.sample ??= createClaimsDemo();
+    const { organisation, organisationDomain } = sample.accounts.insurer;
+    Object.assign(account, { organisation, organisationDomain, sample });
+    sample.signupAccounts.set(account.email, account);
+    sample.insurerAccess.addAccount(account, { approved: true });
+    respond(response, 201, { destination: openAccount(session, account) }, headers);
+  }
+
   async function register(request, response, body, login) {
     const { email, password } = login;
-    const { accountType, inviteCode } = body;
+    if (body.confirmPassword !== password) {
+      respond(response, 400, { error: 'Passwords must match.' });
+      return;
+    }
+    const { inviteCode } = body;
+    const sampleSignup = body.accountType === 'sample-insurer';
+    const accountType = sampleSignup ? 'insurer' : body.accountType;
+    if (sampleSignup && !demoEnabled) {
+      respond(response, 403, { error: 'Start the preview in demo mode to use a sample invitation.' });
+      return;
+    }
+    if (sampleSignup && (typeof inviteCode !== 'string' || !inviteCode.trim())) {
+      respond(response, 400, { error: 'Enter a sample invite code.' });
+      return;
+    }
     const insurer = insurerInvites.organisationFor(email);
     const displayName = body.displayName === undefined ? '' : displayNameFrom(body.displayName);
     if (displayName === null) {
@@ -202,12 +238,12 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       respond(response, 400, { error: 'Choose SME or Insurer.' });
       return;
     }
-    if (accounts.has(email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
+    if (registeredAccount(request, email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
       respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
       return;
     }
 
-    if (accountType === 'insurer' && (!insurer || !insurerInvites.matches(email, inviteCode))) {
+    if (accountType === 'insurer' && !sampleSignup && (!insurer || !insurerInvites.matches(email, inviteCode))) {
       respond(response, 403, { error: 'The invite code is invalid, expired, or issued for a different email. Request a fresh code.' });
       return;
     }
@@ -215,18 +251,23 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     const key = await deriveKey(password, salt, 64);
 
     // Recheck after hashing so simultaneous requests cannot use the same email or invite twice.
-    if (accounts.has(email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
+    if (registeredAccount(request, email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
       respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
       return;
     }
-    if (accountType === 'insurer' && !insurerInvites.matches(email, inviteCode)) {
+    if (accountType === 'insurer' && !sampleSignup && !insurerInvites.matches(email, inviteCode)) {
       respond(response, 403, { error: 'The invite changed or expired. Request a fresh code.' });
       return;
     }
     const account = { id: randomUUID(), email, role: accountType, displayName, salt, key };
+    if (sampleSignup) {
+      openSampleSignup(request, response, account);
+      return;
+    }
     if (accountType === 'insurer') {
       account.organisation = insurer.organisation;
       account.organisationDomain = insurer.domain;
+      account.emailVerified = true;
       insurerInvites.consume(email);
       regular.insurerAccess.addAccount(account);
     } else {
@@ -241,15 +282,77 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
   }
 
   async function logIn(request, response, { email, password }) {
-    const account = accounts.get(email);
-    if (!account || !timingSafeEqual(account.key, await deriveKey(password, account.salt, 64))) {
+    const account = registeredAccount(request, email);
+    const salt = account?.salt;
+    const key = salt ? await deriveKey(password, salt, 64) : null;
+    if (!account || registeredAccount(request, email) !== account || account.salt !== salt || !timingSafeEqual(account.key, key)) {
       respond(response, 401, { error: 'Email or password is incorrect.' });
       return;
     }
     signIn(request, response, account, 200);
   }
 
+  async function handlePasswordReset(request, response, path, origin) {
+    if (request.method !== 'POST') {
+      respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+      return;
+    }
+    if (request.headers.origin !== origin) {
+      respond(response, 403, { error: 'Open Forgot password from the preview login page.' });
+      return;
+    }
+    const body = await readBody(request);
+    const email = emailFrom(body?.email);
+    if (!email) {
+      respond(response, 400, { error: 'Enter a valid email address.' });
+      return;
+    }
+    const account = registeredAccount(request, email);
+    const accountKey = account?.id ?? email;
+    if (path.endsWith('/request')) {
+      const { id, code } = passwordResets.issue(accountKey);
+      if (account && code) {
+        console.log(`Password reset email for ${email} (${resetMinutes} minutes)`);
+        console.log(`Reset code: ${code}`);
+      }
+      respond(response, 202, { requestId: id });
+      return;
+    }
+
+    const { code, requestId, resetToken, password, confirmPassword } = body;
+    if (path.endsWith('/verify')) {
+      const token = account && typeof code === 'string' && /^\d{6}$/.test(code) &&
+        passwordResets.verify(accountKey, requestId, code);
+      if (token) respond(response, 200, { resetToken: token });
+      else respond(response, 400, { error: 'The code is incorrect or expired. Request a new code if needed.' });
+      return;
+    }
+    if (!validPassword(password) || password !== confirmPassword) {
+      respond(response, 400, { error: 'Enter matching passwords between 6 and 128 characters.' });
+      return;
+    }
+    const challenge = account && passwordResets.authorise(accountKey, requestId, resetToken);
+    if (!challenge) {
+      respond(response, 400, { error: 'Your reset session has expired. Request a new code.' });
+      return;
+    }
+    const salt = randomBytes(16);
+    const key = await deriveKey(password, salt, 64);
+    if (registeredAccount(request, email) !== account || !passwordResets.consume(accountKey, challenge)) {
+      respond(response, 409, { error: 'Your reset session has expired or already been used. Request a new code.' });
+      return;
+    }
+    account.salt = salt;
+    account.key = key;
+    for (const session of sessions.values()) session.accountsById.delete(account.id);
+    respond(response, 200, { destination: '/login.html?reset=1' });
+  }
+
   async function handleAuth(request, response, path, origin, accountId) {
+    if (['/api/auth/password-reset/request', '/api/auth/password-reset/verify', '/api/auth/password-reset/complete'].includes(path)) {
+      await handlePasswordReset(request, response, path, origin);
+      return;
+    }
     if (path === '/api/auth/demo' || path.startsWith('/api/auth/demo/')) {
       openDemo(request, response, path, origin);
       return;
@@ -338,17 +441,21 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     }
 
     if (path === '/api/auth/issued-policies') {
-      if (!['POST', 'PATCH'].includes(request.method)) {
-        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST, PATCH' });
+      if (!['GET', 'POST', 'PATCH'].includes(request.method)) {
+        respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET, POST, PATCH' });
       } else if (!account) {
         respond(response, 401, { error: 'Log in to manage your issued policies.' });
-      } else if (request.headers.origin !== origin) {
+      } else if (request.method !== 'GET' && request.headers.origin !== origin) {
         respond(response, 403, { error: 'Open your policies from this preview.' });
       } else {
-        const body = await readBody(request);
+        const body = request.method === 'GET' ? null : await readBody(request);
         const workspace = smeOrganisations.context(accountFor(request, accountId));
         if (!workspace?.businessProfile) {
           respond(response, 403, { error: 'Set up or join an SME to manage issued policies.' });
+          return;
+        }
+        if (request.method === 'GET') {
+          respond(response, 200, { policies: issuedPolicies.forSme(workspace.id) });
           return;
         }
         const { status, ...result } = request.method === 'POST'
@@ -382,7 +489,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     if (path === '/api/preview/claim-tickets') {
       if (!['PUT', 'POST', 'PATCH'].includes(request.method)) {
         respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'PUT, POST, PATCH' });
-      } else if (accountId && (account?.role !== 'sme' || !smeOrganisations.context(account)?.businessProfile)) {
+      } else if (!accountId || !smeOrganisations.context(account)?.businessProfile) {
         respond(response, 403, { error: 'Open this claim from your SME account.' });
       } else if (request.headers.origin !== origin) {
         respond(response, 403, { error: 'Open Claims Centre from this preview to share tickets.' });
@@ -390,16 +497,19 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         respond(response, 415, { error: 'Expected a JSON request.' });
       } else {
         const body = await readBody(request, request.method === 'PUT' ? 1024 * 1024 : 4096);
-        const organisationId = accountId ? account.smeOrganisationId : undefined;
-        const tickets = accountId ? delivery : regular.delivery;
+        const workspace = smeOrganisations.context(accountFor(request, accountId));
+        if (!workspace?.businessProfile) {
+          respond(response, 403, { error: 'Open this claim from your SME account.' });
+          return;
+        }
         if (request.method === 'PUT') {
-          const updates = tickets.publish(body, organisationId);
+          const updates = delivery.publish(body, workspace.id, workspace.businessProfile.name);
           if (updates) respond(response, 200, { saved: true, updates });
           else respond(response, 400, { error: 'Unable to save this set of tickets.' });
         } else if (request.method === 'POST') {
-          respond(response, 200, { updates: tickets.updates(body?.source, organisationId) });
+          respond(response, 200, { updates: delivery.updates(body?.source, workspace.id) });
         } else {
-          const { status, ...reply } = tickets.recordResponse(body, organisationId);
+          const { status, ...reply } = delivery.recordResponse(body, workspace.id);
           respond(response, status, reply);
         }
       }
@@ -441,6 +551,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
           displayName: account.displayName,
           organisation: account.organisation,
           organisationDomain: account.organisationDomain,
+          emailVerificationLabel: account.emailVerified ? 'Verified through invite' : 'Sample account',
           sampleHidden: sample ? '' : 'hidden',
           inboxHidden: insurerAccess.context(account)?.status === 'approved' ? '' : 'hidden'
         });
@@ -605,9 +716,9 @@ window.ShieldInsuranceOptions = ${JSON.stringify(smeCatalogue.list())};`);
         return;
       }
       const body = await readBody(request);
-      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const insurer = insurerInvites.organisationFor(email);
-      if (!emailPattern.test(email) || email.length > 254) {
+      const email = emailFrom(body?.email);
+      const insurer = email ? insurerInvites.organisationFor(email) : null;
+      if (!email) {
         respond(response, 400, { error: 'Enter a valid work email address.' });
       } else if (!insurerInvites.organisations.length) {
         respond(response, 503, { error: 'Start the preview with an approved insurer domain and organisation.' });

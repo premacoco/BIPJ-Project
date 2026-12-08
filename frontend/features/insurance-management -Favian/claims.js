@@ -8,18 +8,18 @@
   const search = document.getElementById('claim-search');
   const retryDelivery = document.getElementById('retry-ticket-delivery');
   const today = ShieldDemoData.dateFromToday;
-  const { statuses, group, statusLabel, reference, anchor, recipients, nextAction, refresh } = ClaimRecords;
+  const { statuses, group, statusLabel, reference, anchor, recipients, matchingPacks, nextAction, refresh } = ClaimRecords;
   const sourceKey = Shield.storageKey + '-ticket-source';
   const sampleSource = Shield.smeWorkspace?.sample?.source;
   const deliveryUrl = ShieldShell.accountPath('/api/preview/claim-tickets');
   let deliveryQueue = Promise.resolve();
   let polling = false;
+  const submitting = new Set();
 
   intake.elements.namedItem('incidentDate').value = today();
   intake.elements.namedItem('incidentDate').max = today();
   const requestedFilter = new URLSearchParams(window.location.search).get('status');
   let activeFilter = ['draft', 'open', 'resolved'].includes(requestedFilter) ? requestedFilter : 'all';
-  const checklists = ShieldDemoData.claimDocumentTypes;
   const previewFormats = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
   function ticketId(claim, number) {
@@ -70,14 +70,21 @@
     return result.updates;
   }
 
-  function deliveryTickets() {
-    const { claims, profile } = Shield.state;
+  function deliveryTickets(claims) {
     return claims.flatMap(claim => (claim.tickets ?? []).map(ticket => ({
       number: ticket.number, insurer: ticket.insurer, date: ticket.date,
-      policies: ticket.policies, policyIds: ticket.policyIds, documents: ticket.documents,
-      id: ticketId(claim, ticket.number), business: profile.name,
+      documents: ticket.documents, id: ticketId(claim, ticket.number),
       category: claim.category, incidentDate: claim.incidentDate, description: claim.description
     })));
+  }
+
+  function ticketSource() {
+    if (sampleSource) return sampleSource;
+    const saved = localStorage.getItem(sourceKey);
+    if (saved) return saved;
+    const source = Shield.uid();
+    localStorage.setItem(sourceKey, source);
+    return source;
   }
 
   function deliveryFeedback(message) {
@@ -87,16 +94,17 @@
   }
 
   async function publishTickets(announce = false) {
+    if (!Shield.smeWorkspace) return;
     try {
       refresh();
-      const tickets = deliveryTickets();
-      let source = sampleSource ?? localStorage.getItem(sourceKey);
-      if (!source && !tickets.length) return;
-      if (!source) {
-        source = Shield.uid();
-        localStorage.setItem(sourceKey, source);
+      const tickets = deliveryTickets(Shield.state.claims);
+      if (!tickets.length && !sampleSource && !localStorage.getItem(sourceKey)) return;
+      const updates = await deliveryRequest('PUT', { source: ticketSource(), tickets });
+      if (updates.length < tickets.length) {
+        deliveryFeedback('Some older tickets could not be synced. An eligible policy is required for the incident date.');
+        retryDelivery.hidden = true;
+        return;
       }
-      await deliveryRequest('PUT', { source, tickets });
       if (announce || !retryDelivery.hidden) {
         deliveryFeedback(tickets.length ? 'Tickets delivered to the selected insurers.' : '');
       }
@@ -112,17 +120,15 @@
   }
 
   function pollReviews() {
-    if (polling) return;
+    if (polling || !Shield.smeWorkspace) return;
     polling = true;
     deliveryQueue = deliveryQueue.then(async () => {
       try {
         refresh();
-        const tickets = deliveryTickets();
+        const tickets = deliveryTickets(Shield.state.claims);
         if (!tickets.length) return;
         const source = sampleSource ?? localStorage.getItem(sourceKey);
-        const updates = source ? await deliveryRequest('POST', { source }) : [];
-        const deliveredIds = new Set(updates.map(update => update.id));
-        if (tickets.some(ticket => !deliveredIds.has(ticket.id))) await publishTickets();
+        if (source) await deliveryRequest('POST', { source });
       } catch {
         // Keep the last known statuses visible until the preview reconnects.
       } finally {
@@ -239,20 +245,21 @@
     const documents = claim.documents ?? [];
     return `<details class="claim-submission claim-section claim-disclosure" id="${escape(anchor(claim))}-submission" tabindex="-1">
       <summary>Review &amp; submit</summary>
-      <p>Select the insurers and documents to include with this incident.</p>
-      ${insurers.length ? `<form data-submission-form>
-        <div class="stack">${insurers.map((recipient, index) => `
+      ${!Shield.smeWorkspace ? '<p class="empty-state"><a href="../../login.html">Log in as an SME</a> to send a claim to an insurer.</p>'
+      : insurers.length ? `<p>Choose from insurers with a matching policy in effect on ${date(claim.incidentDate)}.</p>
+      <form data-submission-form>
+        <div class="stack">${insurers.map(recipient => `
           <fieldset class="claim-pack">
             <legend>${escape(recipient.insurer)}</legend>
-            <label class="checkbox"><input type="checkbox" name="recipient" value="${index}"> Include ${escape(recipient.insurer)}</label>
+            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"> Include ${escape(recipient.insurer)}</label>
             <p>Policies · ${recipient.policies.map(escape).join(', ')}</p>
             ${documents.length ? `<p>Documents to include</p>${documents.map((document, documentIndex) => `
-              <label class="checkbox"><input type="checkbox" name="documents-${index}" value="${documentIndex}"> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
+              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
               : '<p>No supporting documents recorded.</p>'}
           </fieldset>`).join('')}</div>
         <button>Confirm &amp; submit</button>
         <p class="feedback" data-submission-feedback role="status"></p>
-      </form>` : '<p class="empty-state">No policies matched this incident. Check your <a href="../policies-gaps/policies.html">policy records</a> first.</p>'}
+      </form>` : '<p class="empty-state">No policies match this category and incident date. You can keep the incident as a draft and <a href="../policies-gaps/policies.html">check your policy records</a>.</p>'}
     </details>`;
   }
 
@@ -260,15 +267,65 @@
     const selected = new Set(form.getAll('recipient'));
     const documents = claim.documents ?? [];
     return recipients(claim).flatMap((recipient, index) => {
-      if (!selected.has(String(index))) return [];
-      const included = new Set(form.getAll(`documents-${index}`));
+      if (!selected.has(recipient.key)) return [];
+      const included = new Set(form.getAll(`documents-${recipient.key}`));
       return [{
-        ...recipient,
+        insurer: recipient.insurer,
         number: `TKT-${String(claim.number).padStart(3, '0')}-${String(index + 1).padStart(2, '0')}`,
         date: today(),
         documents: documents.filter((document, position) => included.has(String(position)))
       }];
     });
+  }
+
+  async function submitClaim(id, form, selected) {
+    const feedback = form.querySelector('[data-submission-feedback]');
+    const button = form.querySelector('button');
+    const selectedCount = selected.getAll('recipient').length;
+    feedback.textContent = 'Checking the policies for your incident date…';
+    try {
+      await Shield.updateIssuedPolicies('GET');
+      refresh();
+      const claim = Shield.state.claims.find(record => record.id === id);
+      if (!claim || claim.tickets?.length) return;
+      const tickets = createTickets(claim, selected);
+      if (tickets.length !== selectedCount) {
+        render();
+        revealClaimTarget(`${anchor(claim)}-submission`);
+        notify('claim-list-feedback', 'The policy matches changed. Review the draft before submitting.');
+        return;
+      }
+      if (!Shield.save()) throw new Error('The browser could not save your claim draft. Try again when storage is available.');
+
+      const staged = Shield.state.claims.map(record => record.id === id ? { ...record, tickets } : record);
+      const updates = await deliveryRequest('PUT', { source: ticketSource(), tickets: deliveryTickets(staged) });
+      const confirmed = new Map(updates.map(ticket => [ticket.id, ticket]));
+      const delivered = tickets.flatMap(ticket => {
+        const result = confirmed.get(ticketId(claim, ticket.number));
+        return result ? [{ ...ticket, insurer: result.insurer, policies: result.policies, review: result.review }] : [];
+      });
+      if (!delivered.length) throw new Error('The insurer could not be matched to a policy in effect on the incident date. Your draft is saved.');
+
+      refresh();
+      const current = Shield.state.claims.find(record => record.id === id) ?? claim;
+      if (!Shield.state.claims.includes(current)) Shield.state.claims.push(current);
+      current.tickets = delivered;
+      current.status = 'Submitted';
+      current.history.push({ date: today(), status: 'Submission tickets created' });
+      const saved = Shield.save();
+      if (activeFilter !== 'all') activeFilter = 'open';
+      render();
+      revealClaimTarget(`${anchor(current)}-tickets`);
+      notify('claim-list-feedback', `Ticket references · ${delivered.map(ticket => ticket.number).join(', ')}.`);
+      deliveryFeedback(saved ? (delivered.length === tickets.length ? 'Tickets delivered to the selected insurers.'
+        : 'Tickets delivered to the insurers with matching policies. Check the ticket list for recipients.')
+        : 'The insurers received the tickets. This browser could not save the ticket references.');
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      button.disabled = false;
+      submitting.delete(id);
+    }
   }
 
   function updateSubmission(record, claim) {
@@ -292,12 +349,12 @@
       <h3>Policy checklists</h3>
       ${claim.packs.length ? claim.packs.map((pack, packIndex) => `
           <section class="claim-pack" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
-            <div><h4>${escape(pack.policy)}</h4><p class="claim-row-meta">${escape(pack.insurer)}</p></div>
+            <div><h4>${escape(pack.policy)}</h4><p class="claim-row-meta">${pack.policyNumber ? `${escape(pack.policyNumber)} · ` : ''}${escape(pack.insurer)}</p></div>
             ${pack.items.map((item, itemIndex) => `<label class="checkbox">
               <input type="checkbox" data-pack="${packIndex}" data-item="${itemIndex}"${item.done ? ' checked' : ''}> ${escape(item.label)}
             </label>`).join('')}
           </section>`).join('')
-        : '<p>No policies matched this incident category. <a href="../policies-gaps/policies.html">Review your policies</a>.</p>'}
+        : '<p>No policies matched the category and incident date. <a href="../policies-gaps/policies.html">Review your policies</a>.</p>'}
     </section>`;
   }
 
@@ -441,7 +498,7 @@
     if (window.location.hash) revealClaimTarget(window.location.hash.slice(1));
   }
 
-  intake.addEventListener('submit', event => {
+  intake.addEventListener('submit', async event => {
     event.preventDefault();
     const incident = Shield.formValues(intake);
     if (!incident.description) {
@@ -449,14 +506,20 @@
       return;
     }
 
+    const submit = intake.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      if (Shield.smeWorkspace) await Shield.updateIssuedPolicies('GET');
+    } catch (error) {
+      notify('incident-feedback', error.message);
+      return;
+    } finally {
+      submit.disabled = false;
+    }
     refresh();
     const { state } = Shield;
-    const packs = state.policies.filter(policy => policy.category === incident.category).map(policy => ({
-      policy: policy.name, insurer: policy.insurer, policyId: policy.number ? policy.id : undefined,
-      items: checklists[incident.category].map(label => ({ label, done: false }))
-    }));
     const claim = {
-      ...incident, id: Shield.uid(), number: state.nextClaimNumber, packs, status: 'Draft',
+      ...incident, id: Shield.uid(), number: state.nextClaimNumber, packs: matchingPacks(incident), status: 'Draft',
       history: [{ date: today(), status: 'Draft created' }]
     };
     state.claims.push(claim);
@@ -478,6 +541,7 @@
     if (!button) return;
 
     const { claim: id } = button.closest('[data-claim]').dataset;
+    if (submitting.has(id)) return;
     refresh();
     const { state } = Shield;
     const index = state.claims.findIndex(claim => claim.id === id);
@@ -515,32 +579,17 @@
     if (!claim) { render(); return; }
     const feedback = article.querySelector('[data-claim-feedback]');
     if (event.target.matches('[data-submission-form]')) {
-      if (claim.tickets?.length) return;
-      const tickets = createTickets(claim, new FormData(event.target));
-      if (!tickets.length) {
-        event.target.querySelector('[data-submission-feedback]').textContent = 'Select at least one insurer to create a submission ticket.';
-        event.target.querySelector('[name="recipient"]').focus();
+      if (!Shield.smeWorkspace || claim.tickets?.length || submitting.has(claim.id)) return;
+      const form = event.target;
+      const selected = new FormData(form);
+      if (!selected.has('recipient')) {
+        form.querySelector('[data-submission-feedback]').textContent = 'Select at least one insurer to create a submission ticket.';
+        form.querySelector('[name="recipient"]').focus();
         return;
       }
-      const previousStatus = claim.status;
-      claim.tickets = tickets;
-      claim.status = 'Submitted';
-      claim.history.push({ date: today(), status: 'Submission tickets created' });
-      if (!Shield.save()) {
-        delete claim.tickets;
-        claim.status = previousStatus;
-        claim.history.pop();
-        event.target.querySelector('[data-submission-feedback]').textContent =
-          'The browser could not save the ticket. Try again after browser storage is available.';
-        return;
-      }
-      if (activeFilter !== 'all') activeFilter = 'open';
-      render();
-      revealClaimTarget(`${anchor(claim)}-tickets`);
-      const ticketNumbers = tickets.map(ticket => ticket.number).join(', ');
-      notify('claim-list-feedback', `${tickets.length === 1 ? 'Ticket' : 'Tickets'} created successfully · ${ticketNumbers}.`);
-      deliveryFeedback('Sending tickets to the insurer inbox…');
-      syncTickets(true);
+      form.querySelector('button').disabled = true;
+      submitting.add(claim.id);
+      deliveryQueue = deliveryQueue.then(() => submitClaim(claim.id, form, selected));
       return;
     }
 
@@ -623,6 +672,7 @@
   });
 
   retryDelivery.addEventListener('click', () => syncTickets(true));
+  refresh();
   render();
   syncTickets();
   window.addEventListener('focus', pollReviews);

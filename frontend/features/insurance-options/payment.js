@@ -155,7 +155,7 @@
         for (const [risk, cover, limit, insurer] of option.covers) {
           Shield.state.policies.push({
             id: Shield.uid(), optionId: option.id, name: `${option.name} — ${cover}`,
-            insurer, category: risk, limit, renewal: renewalDate, source: 'Sample bundle checkout',
+            insurer, category: risk, limit, startsOn: ShieldDemoData.dateFromToday(), renewal: renewalDate, source: 'Sample bundle checkout',
             clauses: [...option.clauses], exclusions: option.exclusions
           });
         }
