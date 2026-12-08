@@ -72,10 +72,15 @@
       const matchedGaps = openGaps.filter(gap => combo.some(plan => optionMatchesGap(plan, gap)));
       let directCovered = 0;
       let totalCovered = 0;
+      let overinsuredAmount = 0;
       for (const [risk, needed] of needByCategory) {
-        directCovered += Math.min(needed, directLimits.get(risk) ?? 0);
-        totalCovered += Math.min(needed, allLimits.get(risk) ?? 0);
+        const directLimit = directLimits.get(risk) ?? 0;
+        const totalLimit = allLimits.get(risk) ?? 0;
+        directCovered += Math.min(needed, directLimit);
+        totalCovered += Math.min(needed, totalLimit);
+        overinsuredAmount += Math.max(0, totalLimit - needed);
       }
+      const shortfall = Math.max(0, totalNeed - totalCovered);
 
       const gapCoverage = openGaps.map(gap => {
         const { uncovered } = Shield.gapExposure(gap);
@@ -92,8 +97,10 @@
         directCovered,
         totalCovered,
         totalNeed,
+        shortfall,
+        overinsuredAmount,
         fullyCoversDirect: matchedGaps.length === openGaps.length && directCovered >= totalNeed,
-        fullyCoversAmount: totalCovered >= totalNeed,
+        fullyCoversAmount: shortfall === 0,
         totalPremium,
         gapCoverage
       };
@@ -102,12 +109,13 @@
     function isBetter(candidate, best) {
       if (!best) return true;
       return (
+        Number(candidate.fullyCoversAmount) - Number(best.fullyCoversAmount) ||
         Number(candidate.fullyCoversDirect) - Number(best.fullyCoversDirect) ||
+        best.shortfall - candidate.shortfall ||
         candidate.directCovered - best.directCovered ||
         candidate.matchedGapCount - best.matchedGapCount ||
-        Number(candidate.fullyCoversAmount) - Number(best.fullyCoversAmount) ||
-        candidate.totalCovered - best.totalCovered ||
         best.totalPremium - candidate.totalPremium ||
+        best.overinsuredAmount - candidate.overinsuredAmount ||
         best.options.length - candidate.options.length
       ) > 0;
     }
@@ -120,7 +128,9 @@
         const scored = scoreCombo(current);
         const redundant = current.length > 1 && current.some((_, idx) => {
           const smaller = scoreCombo(current.filter((__, otherIdx) => otherIdx !== idx));
-          return smaller.directCovered === scored.directCovered &&
+          return smaller.fullyCoversAmount === scored.fullyCoversAmount &&
+            smaller.shortfall === scored.shortfall &&
+            smaller.directCovered === scored.directCovered &&
             smaller.matchedGapCount === scored.matchedGapCount &&
             smaller.totalCovered === scored.totalCovered;
         });
@@ -195,7 +205,9 @@
       recommendedIds.every(id => currentIds.includes(id));
     const summary = Shield.summarizeBundle(recommendation.options);
     const coverageBadge = recommendation.fullyCoversAmount
-      ? `Covers 100% of ${Shield.money(recommendation.totalNeed)} gaps`
+      ? (recommendation.overinsuredAmount > 0
+        ? `Covers 100% (+${Shield.money(recommendation.overinsuredAmount)} over-insured buffer)`
+        : `Covers 100% of ${Shield.money(recommendation.totalNeed)} gaps`)
       : `Covers ${Shield.money(recommendation.totalCovered)} of ${Shield.money(recommendation.totalNeed)} gaps`;
 
     customBundlePanel.innerHTML = `
@@ -249,10 +261,14 @@
 
     let coveredGapAmount = 0;
     let totalMatchedNeed = 0;
+    let overinsuredAmount = 0;
     for (const [risk, needed] of needByCategory) {
+      const limit = limitsByCategory.get(risk) ?? 0;
       totalMatchedNeed += needed;
-      coveredGapAmount += Math.min(needed, limitsByCategory.get(risk) ?? 0);
+      coveredGapAmount += Math.min(needed, limit);
+      overinsuredAmount += Math.max(0, limit - needed);
     }
+    const shortfall = Math.max(0, totalMatchedNeed - coveredGapAmount);
 
     const highPriorityMatches = matchedGaps.filter(gap => gap.severity === 'High').length;
     const categoryOverlap = openGaps.filter(gap => (limitsByCategory.get(gap.category) ?? 0) > 0).length;
@@ -262,7 +278,9 @@
       matchedGaps,
       coveredGapAmount,
       totalMatchedNeed,
-      fullyCoversMatched: matchedGaps.length > 0 && coveredGapAmount >= totalMatchedNeed,
+      shortfall,
+      overinsuredAmount,
+      fullyCoversMatched: matchedGaps.length > 0 && shortfall === 0,
       highPriorityMatches,
       categoryOverlap
     };
@@ -272,10 +290,12 @@
     return (
       Number(second.fit.isRecommended) - Number(first.fit.isRecommended) ||
       second.fit.matchedGaps.length - first.fit.matchedGaps.length ||
+      Number(second.fit.fullyCoversMatched) - Number(first.fit.fullyCoversMatched) ||
       second.fit.coveredGapAmount - first.fit.coveredGapAmount ||
       second.fit.highPriorityMatches - first.fit.highPriorityMatches ||
       second.fit.categoryOverlap - first.fit.categoryOverlap ||
-      first.option.premium - second.option.premium
+      first.option.premium - second.option.premium ||
+      first.fit.overinsuredAmount - second.fit.overinsuredAmount
     );
   }
 
@@ -389,6 +409,7 @@
       const badgeLabel = fit.matchedGaps.length > 1 ? 'Top gap match' : 'Recommended';
       return `
       <article class="panel option${fit.isRecommended ? ' option-recommended' : ''}">
+        ${option.image ? `<img class="option-image" src="${Shield.escape(Shield.root + option.image)}" alt="" loading="lazy">` : ''}
         <div class="option-header">
           <h2>${Shield.escape(option.name)}</h2>
           <div class="option-badges">
@@ -400,8 +421,12 @@
         <p><strong>${Shield.money(option.premium)}</strong> / year (illustrative)</p>
         ${fit.isRecommended ? `
           <p class="option-gap-fit">
-            <strong>Addresses ${fit.matchedGaps.length === 1 ? 'gap' : `${fit.matchedGaps.length} gaps`}:</strong> ${gapTitles}<br>
-            Covers up to <strong>${Shield.money(fit.coveredGapAmount)}</strong> of your uncovered exposure
+            <strong>Addresses:</strong> ${gapTitles}<br>
+            ${fit.fullyCoversMatched
+              ? (fit.overinsuredAmount > 0
+                ? `Covers 100% (<strong>+${Shield.money(fit.overinsuredAmount)}</strong> over-insured buffer above ${Shield.money(fit.totalMatchedNeed)})`
+                : `Covers 100% of ${Shield.money(fit.totalMatchedNeed)}`)
+              : `Covers <strong>${Shield.money(fit.coveredGapAmount)}</strong> of ${Shield.money(fit.totalMatchedNeed)} (${Shield.money(fit.shortfall)} under-insured)`}
           </p>` : ''}
         <ul class="plain-list">${option.covers.map(([risk, cover, limit]) =>
           `<li><strong>${Shield.escape(risk)}</strong><p>${Shield.escape(cover)} · ${Shield.money(limit)}</p></li>`).join('')}</ul>

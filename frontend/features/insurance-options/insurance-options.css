@@ -1,4 +1,8 @@
 .option { display: flex; flex-direction: column; }
+.option-image {
+  width: 100%; aspect-ratio: 16 / 7; object-fit: cover; display: block;
+  border-radius: 0.55rem; border: 1px solid var(--line);
+}
 .option-recommended { border-top: 3px solid var(--accent); }
 .option-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.6rem; }
 .option-header h2 { overflow-wrap: anywhere; }
