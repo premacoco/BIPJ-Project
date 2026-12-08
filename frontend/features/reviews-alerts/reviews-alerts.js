@@ -6,24 +6,7 @@
   changeForm.elements.namedItem('date').value = today;
   changeForm.elements.namedItem('date').max = today;
 
-  function renderFinancialSummary() {
-    const target = document.getElementById('financial-data-summary');
-    try {
-      const records = ShieldFinancial.getHistory();
-      const latest = ShieldFinancial.getLatest();
-      const updated = records.reduce((last, record) => record.updatedAt > last ? record.updatedAt : last, '');
-      target.innerHTML = latest
-        ? `<p><span class="badge">Financial data available</span> ${records.length} saved reporting period(s)</p>
-           <p><strong>Latest reporting period:</strong> ${date(latest.periodStart)} – ${date(latest.periodEnd)}</p>
-           <p><strong>Last financial update:</strong> ${escape(new Date(updated).toLocaleString('en-SG'))}</p>`
-        : '<p class="empty-state"><strong>No financial data available.</strong> Submit financial information manually or review a simulated document extraction to create your first reporting snapshot.</p>';
-    } catch (error) { target.textContent = error.message; }
-  }
-  window.addEventListener('storage', event => { if (event.key === ShieldFinancial.storageKey) renderFinancialSummary(); });
-  window.addEventListener('pageshow', renderFinancialSummary);
-
   function render() {
-    renderFinancialSummary();
     const { reminder, changes, xray } = Shield.state;
     reminderForm.elements.namedItem('cadence').value = reminder.cadence;
     reminderForm.elements.namedItem('date').value = reminder.date;

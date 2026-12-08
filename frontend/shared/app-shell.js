@@ -2,7 +2,6 @@ window.ShieldShell = (() => {
   const navigation = [
     ['dashboard', 'Overview', 'features/insurance-management%20-Favian/dashboard.html'],
     ['profile', 'Business profile', 'business-profile.html'],
-    ['business-financial', 'Business & financial data', 'features/business-financial/index.html'],
     ['risk-assessment', 'Risk & BCP assessment', 'features/risk-assessment/index.html'],
     ['risk-xray', 'AI Risk X-Ray', 'features/risk-xray/index.html'],
     ['insurance-options', 'Insurance options', 'features/insurance-options/index.html'],

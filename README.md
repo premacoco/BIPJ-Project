@@ -83,30 +83,7 @@ In the SME's Claims Centre, record a sample document and share it on the ticket.
 
 After submission, the SME notification bell confirms each ticket and links directly to its details. The inbox also recognises the earlier sample organisation label `Harbour Assurance Demo`.
 
-## Business & Financial Data prototype
-
-Open **Business & financial data** in the SME sidebar. Business name, UEN and industry are read from the existing Business Profile; use **Edit business profile** to change them. Save employee count, location count and main activities in this section.
-
-Choose **Add financial record** for manual entry, or select/drop one PDF, CSV or XLSX (non-empty, up to 10 MB). Extraction is simulated: file contents are never read or uploaded, and every document fills the same fictional 2025 values. Review and correct the dates and amounts, tick the review confirmation, and save. Only document metadata is persisted. In the sample workspace, edit the existing 2025 record to demonstrate extraction, or change the period to add a new snapshot.
-
-The latest record is selected by reporting end date. History supports view, edit and confirmed deletion. Editing amounts for the same period preserves its submission date; changing either period date creates a new snapshot. Duplicate periods are rejected. Compare any two records to see SGD and percentage changes; a zero baseline displays N/A. Asset components must not exceed total assets.
-
-Sample workspaces start with fictional 2024 and 2025 snapshots. New signed-in SME workspaces start empty. Records use a separate, versioned localStorage entry scoped to `Shield.storageKey`, so they cannot overwrite policies, claims, review schedules or business change history. They persist across refreshes in the same browser. Existing **Restore sample data / Reset demo** controls do not reset this separate store; delete financial records through their history actions. No backend persistence or financial AI analysis is implemented.
-
-The reusable repository is `frontend/shared/business-financial-data.js`. Load it after `shared/main.js` and use `ShieldFinancial.getBusiness()`, `getLatest()` and `getHistory()`. Records include reporting start/end, SGD amounts, source, optional document metadata, submission and update timestamps. Writes use `saveBusiness()`, `saveRecord()` and `deleteRecord()` and emit `shield-financial-change`. Reviews & Alerts shows availability, latest period and the last update across all financial records. Risk X-Ray is unchanged.
-
-### Manual verification walkthrough
-
-1. Run `node preview.mjs`, choose **Explore workspace**, then **Business & financial data**. Confirm two sample snapshots and the default 2024-to-2025 comparison.
-2. Save employee/location counts and activities, refresh, and confirm persistence. Edit the existing Business Profile and confirm its name/UEN/industry appear here without re-entry.
-3. Add a new reporting period manually; confirm its values, history entry and comparison options survive refresh. Try blank, negative and inconsistent asset amounts and an end date before the start date.
-4. Edit a record's amounts and confirm its submission date stays the same. Change its reporting period and confirm the original snapshot remains. Try a duplicate reporting period and confirm a helpful error.
-5. Edit the 2025 sample record, select or drop a PDF/CSV/XLSX, watch processing, correct a value, tick the review checkbox and save. Try an unsupported, empty or oversized file. Cancel during processing and confirm no record is created.
-6. Open **Reviews & alerts** and confirm its summary links back to the new section. Confirm review scheduling, renewal alerts and business change history still work.
-7. Delete records with confirmation. Once all are deleted, refresh both pages and confirm the empty states persist. A newly registered SME should also start empty.
-8. Compare a record with a zero revenue value against another period; confirm the percentage change displays N/A. Check the page at a narrow viewport and navigate controls by keyboard.
-
-## Feature ownership (existing modules)
+## Feature ownership
 
 | Owner | Frontend | Backend folder for later |
 | --- | --- | --- |
