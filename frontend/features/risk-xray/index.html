@@ -44,15 +44,27 @@
           <p class="feedback" id="scan-feedback" role="status"></p>
         </div>
         <form id="xray-form">
-          <div class="xray-field">
-            <label for="xray-revenue">Annual business revenue</label>
-            <select id="xray-revenue" name="revenue">
-              <option value="micro">Under $250k</option>
-              <option value="small">$250k to $1M</option>
-              <option value="mid" selected>$1M to $5M</option>
-              <option value="large">Over $5M</option>
-            </select>
-            <p class="xray-field-hint">We use this only to size the illustrative figures. It stays in this browser.</p>
+          <div class="xray-field-row">
+            <div class="xray-field">
+              <label for="xray-revenue">Annual business revenue</label>
+              <select id="xray-revenue" name="revenue">
+                <option value="micro">Under $250k</option>
+                <option value="small">$250k to $1M</option>
+                <option value="mid" selected>$1M to $5M</option>
+                <option value="large">Over $5M</option>
+              </select>
+              <p class="xray-field-hint">We use this only to size the illustrative figures. It stays in this browser.</p>
+            </div>
+            <div class="xray-field">
+              <label for="xray-buffer">Room for growth</label>
+              <select id="xray-buffer" name="growthBuffer">
+                <option value="0" selected>None, size for today</option>
+                <option value="10">Add 10%</option>
+                <option value="25">Add 25%</option>
+                <option value="50">Add 50%</option>
+              </select>
+              <p class="xray-field-hint">Expecting to grow this year? Headroom keeps your cover big enough at renewal.</p>
+            </div>
           </div>
           <fieldset class="xray-traits">
             <legend>How your business runs</legend>
