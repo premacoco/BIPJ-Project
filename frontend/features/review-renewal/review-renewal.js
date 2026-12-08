@@ -14,6 +14,65 @@
   }
   preferences.elements.cadence.addEventListener('change', toggleCustomPeriod);
   let pending = null;
+  let renewalOffer = null;
+  const renewalForm = $('renewal-form');
+  function closeRenewal() { renewalOffer = null; $('renewal-review').hidden = true; }
+  function renderRenewalOutcome() {
+    if (!renewalOffer) return;
+    const adjusted = renewalForm.elements.coverage.value === 'adjusted';
+    const outcome = adjusted ? renewalOffer.adjusted : renewalOffer.existing;
+    const limit = adjusted ? renewalOffer.recommendedLimit : renewalOffer.limit;
+    const premium = adjusted ? renewalOffer.adjustedPremium : renewalOffer.existingPremium;
+    $('renewal-outcome').innerHTML = '<p>Proposed coverage: <strong>' + money(limit) + '</strong> · Mock annual premium: <strong>' + money(premium) + '</strong></p>' +
+      (outcome.gaps.length ? '<p class="badge warning">' + (adjusted ? 'Remaining potential coverage gaps' : 'Retaining existing coverage leaves potential coverage gaps') + '</p>' + outcome.gaps.map(coverage).join('') : '<p class="review-success">No quantified asset shortfall in this renewal scenario.</p>') +
+      (!renewalOffer.scope.length ? '<p>This policy does not have a quantified exposure model in this prototype. Review its terms separately; no automatic limit adjustment is proposed.</p>' : '');
+    $('renewal-gap-ack').hidden = !outcome.gaps.length;
+    renewalForm.elements.acknowledge.required = Boolean(outcome.gaps.length);
+    renewalForm.elements.acknowledge.checked = false;
+  }
+  function openRenewal(policyId) {
+    if (processing) return;
+    try {
+      Shield.refresh();
+      renewalOffer = ShieldRenewal.quote(Shield.state, policyId);
+      const q = renewalOffer;
+      renewalForm.reset();
+      renewalForm.elements.coverage.querySelector('[value="adjusted"]').disabled = q.recommendedLimit === q.limit;
+      $('renewal-summary').innerHTML = '<h3>' + esc(q.policyName) + '</h3><p>Insurer: <strong>' + esc(q.insurer) + '</strong></p>' +
+        '<p>Existing coverage: ' + money(q.limit) + ' · Current expiry: ' + date(q.expiry) + '</p><p>Proposed renewal expiry: <strong>' + date(q.renewal) + '</strong> · One-year term from ' + date(q.start) + '</p>' +
+        (q.expiry < ShieldDemoData.dateFromToday() ? '<p class="badge warning">Expired policy: the simulated new term starts today. This does not cover a previous lapse.</p>' : '') +
+        '<p>Latest completed business / coverage review: <strong>' + (monitor().lastReview ? date(monitor().lastReview) : 'Not completed yet — sample business data used') + '</strong></p>' +
+        '<p>Update your information through the existing tracker, then reopen this renewal to refresh the offer.</p><a href="#business-tracker" id="renewal-update-business">Update business information</a>' +
+        '<p>Recommended limit: ' + money(q.recommendedLimit) + '. Mock premiums use 0.8% of the chosen limit, minimum ' + money(300) + ' per year. Recommendations address recorded asset values; other policies and exclusions may need separate review.</p>';
+      message('renewal-feedback', '');
+      $('renewal-review').hidden = false;
+      renderRenewalOutcome();
+      focus('renewal-review');
+    } catch (error) { message('renewal-success', error.message); }
+  }
+  $('renewals').addEventListener('click', event => {
+    const button = event.target.closest('[data-renew-policy]');
+    if (button) openRenewal(button.dataset.renewPolicy);
+  });
+  $('renewal-summary').addEventListener('click', event => {
+    if (event.target.closest('#renewal-update-business')) closeRenewal();
+  });
+  renewalForm.elements.coverage.addEventListener('change', renderRenewalOutcome);
+  $('cancel-renewal').addEventListener('click', closeRenewal);
+  renewalForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!renewalOffer || processing) return;
+    try {
+      Shield.refresh();
+      ShieldRenewal.addToCart(Shield.state, renewalOffer, renewalForm.elements.coverage.value, renewalForm.elements.acknowledge.checked);
+      const notice = save();
+      closeRenewal();
+      render();
+      message('renewal-success', 'Renewal added to your cart. Open Cart → Proceed to checkout to record the simulated payment and complete renewal.' + notice);
+      document.querySelector('[data-bundle-cart]').open = true;
+      focus('renewal-success');
+    } catch (error) { message('renewal-feedback', error.message); }
+  });
   let selectedMethod = null;
   let documentName = '';
   let processing = false;
@@ -108,7 +167,8 @@
     preferences.elements.email.value = registeredEmail || m.email;
     message('preference-dates', 'Last completed review: ' + (m.lastReview ? date(m.lastReview) : 'Not completed yet') + ' · Next scheduled review: ' + date(m.nextReview));
     const renewals = Shield.renewals();
-    $('renewals').innerHTML = renewals.length ? '<ul class="plain-list">' + renewals.map(p => '<li><strong>' + esc(p.name) + '</strong><p>' + esc(p.insurer) + ' · ' + (p.renewal < ShieldDemoData.dateFromToday() ? 'Overdue · ' : '') + date(p.renewal) + '</p></li>').join('') + '</ul>' : '<p class="empty-state">No renewals due within 45 days.</p>';
+    $('renewals').innerHTML = renewals.length ? '<ul class="plain-list">' + renewals.map(p => '<li><strong>' + esc(p.name) + '</strong><p>' + esc(p.insurer) + ' · ' + (p.renewal < ShieldDemoData.dateFromToday() ? 'Overdue · ' : '') + date(p.renewal) + '</p><button type="button" class="secondary" data-renew-policy="' + esc(p.id) + '">Review Renewal</button></li>').join('') + '</ul>' : '<p class="empty-state">No renewals due within 45 days.</p>';
+    $('renewal-history').innerHTML = (m.renewalHistory ?? []).map(r => '<article class="managed-record"><h3>' + esc(r.policyName) + '</h3><p>' + esc(r.insurer) + ' · ' + esc(timestamp(r.completedAt)) + ' · Simulated renewal</p><p>Expiry: ' + date(r.previousExpiry) + ' → ' + date(r.renewal) + '</p><p>Coverage: ' + money(r.previousLimit) + ' → ' + money(r.limit) + ' · Mock annual premium: ' + money(r.premium) + '</p>' + (r.paymentReference ? '<p>Sample payment reference: ' + esc(r.paymentReference) + '</p>' : '') + '<p>' + (r.choice === 'adjusted' ? 'Recommended coverage adjustment selected.' : 'Existing coverage retained.') + ' Remaining asset gaps at confirmation: ' + r.remainingGaps.length + '.</p></article>').join('') || '<p class="empty-state">No simulated renewals confirmed yet.</p>';
     $('change-history').innerHTML = [...Shield.state.changes].reverse().map(c => '<article class="change-entry"><h3>' + esc(c.type) + '</h3><p>' + date(c.date) + ' · ' + esc(c.source || 'Manual check-in (legacy record)') + (c.detectedAt ? ' · Detected ' + esc(timestamp(c.detectedAt)) : '') + '</p>' +
       (c.key ? comparison([c]) : '') + (c.details ? '<p>' + esc(c.details) + '</p>' : '') + (c.documentName ? '<p>Document: ' + esc(c.documentName) + ' · Simulated extraction</p>' : '') +
       '<span class="badge">' + (c.reassessed ? 'Reassessment completed' : 'Previous business change record') + '</span></article>').join('') || '<p class="empty-state">No confirmed business changes yet.</p>';
@@ -135,6 +195,7 @@
       const result = R.confirm(Shield.state, draft.updated, draft.source, draft.details, draft.documentName);
       const notice = save();
       invalidate();
+      closeRenewal();
       financial.hidden = true;
       $('manual-panel').hidden = true;
       $('upload-panel').hidden = true;
@@ -229,7 +290,7 @@
   document.addEventListener('shield-review-updated', () => { renderNotifications(); });
   window.addEventListener('storage', event => {
     if (event.key !== Shield.storageKey) return;
-    Shield.refresh(); invalidate(); render();
+    Shield.refresh(); invalidate(); closeRenewal(); render();
     message('change-feedback', 'Workspace records changed in another tab. Open an update method to use the latest values.');
   });
   window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });

@@ -11,6 +11,7 @@
   <script src="../../shared/app-shell.js" defer></script>
   <script src="../../api/auth/workspace-context.js" defer></script>
   <script src="../../shared/review-monitor.js" defer></script>
+  <script src="../../features/review-renewal/renewal.js" defer></script>
   <script src="../../shared/main.js" defer></script>
   <script src="../risk-xray/pdf-reader.js" defer></script>
   <script src="./review-renewal.js" defer></script>
@@ -77,6 +78,19 @@
       </section>
       <section class="panel"><h2>Renewals due for review</h2><p>Policies due within 45 days or already past their renewal date.</p><div id="renewals"></div><a href="../policies-gaps/policies.html">Manage policy records</a></section>
     </div>
+    <section class="panel" id="renewal-review" hidden tabindex="-1">
+      <h2>Review Renewal</h2>
+      <p><strong>Simulated renewal.</strong> Premiums are mock estimates. Add the renewal to your cart and complete sample checkout to update the policy. No real payment or insurer transaction occurs.</p>
+      <div id="renewal-summary" class="stack"></div>
+      <form id="renewal-form">
+        <label>Renewal coverage<select name="coverage"><option value="existing">Renew existing coverage</option><option value="adjusted">Renew with recommended coverage adjustments</option></select></label>
+        <div id="renewal-outcome" class="stack" aria-live="polite"></div>
+        <label class="checkbox" id="renewal-gap-ack"><input type="checkbox" name="acknowledge">I understand the remaining potential coverage gaps and want to proceed.</label>
+        <div class="actions"><button>Add renewal to cart</button><button type="button" class="secondary" id="cancel-renewal">Cancel</button></div>
+      </form>
+      <p id="renewal-feedback" class="feedback" role="status"></p>
+    </section>
+    <section class="panel"><h2>Renewal history</h2><div id="renewal-history" class="stack"></div><p id="renewal-success" class="feedback" role="status" tabindex="-1"></p></section>
     <section class="panel"><h2>Business change history</h2><div id="change-history" class="stack"></div></section>
     <section class="panel" id="notification-history"><h2>Notification history &amp; email previews</h2><p>Email previews are local simulations. Marking an alert read does not resolve its coverage shortfall.</p><div id="notifications" class="stack"></div></section>
   </main>

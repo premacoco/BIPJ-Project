@@ -366,11 +366,12 @@ window.Shield = (() => {
   const shellControls = ShieldShell.render(root, page, state.profile.name || 'SME workspace', {
     claims: state.claims, reviews: state.reviewMonitor.notifications, storageKey: key, date, escape, money,
     getCart: () => {
-      const selected = ShieldDemoData.insuranceOptions.filter(option => state.bundle.includes(option.id) && !isOptionPurchased(option));
+      const selected = [...ShieldDemoData.insuranceOptions.filter(option => state.bundle.includes(option.id) && !isOptionPurchased(option)), ...(window.ShieldRenewal?.cartItems(state) ?? [])];
       return { selected, summary: summarizeBundle(selected) };
     },
     removeCartItem: id => {
       state.bundle = state.bundle.filter(item => item !== id);
+      state.renewalCart = (state.renewalCart ?? []).filter(item => item.id !== id);
       save();
     }
   });

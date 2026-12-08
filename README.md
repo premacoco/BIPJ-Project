@@ -110,6 +110,18 @@ Favian's **Unified Insurance Management** feature contains **Overview** and **Cl
 
 ## Review & Renewal — Business Change Tracker
 
+### Simulated policy renewal
+
+In **Renewals due for review**, select **Review Renewal**. The summary shows the last completed business review, insurer, current limit and expiry, proposed annual renewal expiry, mock premium, and potential asset gaps. Use **Update business information** to return to the existing two-method tracker; reopen the renewal after confirming your update.
+
+Choose **Renew existing coverage** or **Renew with recommended coverage adjustments**, then **Add renewal to cart**. Open **Cart → Proceed to checkout**, enter fictional billing/payment details and select **Record sample payment**. Adjustment is available when the selected policy's modelled equipment/stock exposure exceeds its limit. Other cover types retain their existing limit and require a separate terms review. Any remaining asset gaps are displayed and require acknowledgement before adding the renewal.
+
+Adding to cart stores a pending selection in `renewalCart`; policy records change only after sample payment. The existing shared cart supports renewals alongside Insurance Options selections, including removal and a combined premium total. Payment updates the selected policy's `limit` and `renewal` in place. Confirmation history is stored in `reviewMonitor.renewalHistory` with a payment reference; alerts and coverage results refresh through shared reassessment logic. Teammate Risk X-Ray findings remain intact. Renewal alone does not complete a business check-in or reset its reminder schedule. Checkout rejects stale offers before changing policies. Leaving checkout or removing an item does not renew it; re-adding a policy replaces its pending selection.
+
+The mock annual premium is 0.8% of the chosen coverage limit, with a SGD 300 minimum. The new expiry is 12 calendar months after current expiry, or today for an expired policy; a prior lapse is not backdated. No payment, insurer communication or actual renewal occurs.
+
+To demonstrate: create an equipment value of 200000 with inventory 40000 against the default 150000 property limit, confirm the check-in, and open Review Renewal. Keeping coverage leaves a 90000 shortfall and requires acknowledgement; choosing the recommended 240000 limit clears that quantified asset gap. Confirm, then check Renewal history and the policy details page. Run `node --test tests/renewal.test.mjs` for renewal checks.
+
 Open **Review & Renewal** in the sidebar, or `/features/review-renewal/index.html`. There are exactly two update methods: **Report Business Changes** (the enhanced existing check-in) and **Update Financial Data**. Both show a comparison before confirmation and use the same coverage reassessment. A check-in can be completed at any time, including with unchanged values.
 
 ### Files and reused components
