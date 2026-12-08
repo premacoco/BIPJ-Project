@@ -12,6 +12,11 @@
 
   if (step === 'request') {
     if (pending?.email) form.elements.email.value = pending.email;
+    fetch('/api/auth/demo').then(response => response.ok ? response.json() : null).then(demo => {
+      if (!demo?.enabled) return;
+      document.getElementById('issued-reset-option').hidden = false;
+      form.elements.issuedCode.disabled = false;
+    }).catch(() => { /* The reset form remains available. */ });
   } else if (!pending?.requestId || !pending.email) {
     feedback.textContent = 'Request a reset code to continue.';
     return;
@@ -24,8 +29,20 @@
       return;
     }
     const emailNote = document.getElementById('reset-email-note');
-    emailNote.textContent = `If ${pending.email} is registered, its code is in the preview terminal. It expires after 10 minutes.`;
+    emailNote.textContent = pending.sample
+      ? 'Enter any code or leave the boxes empty to try the reset.'
+      : `If ${pending.email} is registered, its six-digit code is in the preview terminal. It expires after 10 minutes.`;
     emailNote.hidden = false;
+    const code = form.elements.code;
+    if (pending.sample) {
+      code.required = false;
+      code.inputMode = 'text';
+      code.removeAttribute('pattern');
+    }
+    const slots = [...form.querySelectorAll('.otp-slots span')];
+    const showCode = () => slots.forEach((slot, index) => { slot.textContent = code.value[index] ?? ''; });
+    code.addEventListener('input', showCode);
+    showCode();
   }
   form.hidden = false;
 
@@ -53,8 +70,9 @@
         return;
       }
       if (step === 'request') {
-        const sameRequest = fields.email === pending?.email && result.requestId === pending.requestId;
-        const request = sameRequest ? pending : { email: fields.email, requestId: result.requestId };
+        const sample = result.sample === true;
+        const sameRequest = pending?.email === fields.email && pending.requestId === result.requestId && pending.sample === sample;
+        const request = sameRequest ? pending : { email: fields.email, requestId: result.requestId, sample };
         sessionStorage.setItem(key, JSON.stringify(request));
         window.location.assign(request.resetToken ? './reset-password.html' : './verify-reset-code.html');
       } else if (step === 'verify') {

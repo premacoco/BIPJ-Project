@@ -183,6 +183,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
         }
         delete session.sample;
       }
+      if (session) delete session.samplePasswordResets;
       response.writeHead(303, { Location: '/login.html?sampleReset=1#sample-accounts', 'Cache-Control': 'no-store' }).end();
       return;
     }
@@ -204,10 +205,15 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
   function openSampleSignup(request, response, account) {
     const { session, headers } = beginSession(request);
     const sample = session.sample ??= createClaimsDemo();
-    const { organisation, organisationDomain } = sample.accounts.insurer;
-    Object.assign(account, { organisation, organisationDomain, sample });
+    account.sample = sample;
+    if (account.role === 'sme') {
+      account.smeOrganisationId = sample.accounts.sme.smeOrganisationId;
+    } else {
+      const { organisation, organisationDomain } = sample.accounts.insurer;
+      Object.assign(account, { organisation, organisationDomain });
+      sample.insurerAccess.addAccount(account, { approved: true });
+    }
     sample.signupAccounts.set(account.email, account);
-    sample.insurerAccess.addAccount(account, { approved: true });
     respond(response, 201, { destination: openAccount(session, account) }, headers);
   }
 
@@ -218,14 +224,10 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       return;
     }
     const { inviteCode } = body;
-    const sampleSignup = body.accountType === 'sample-insurer';
-    const accountType = sampleSignup ? 'insurer' : body.accountType;
+    const sampleSignup = ['sample-sme', 'sample-insurer'].includes(body.accountType);
+    const accountType = sampleSignup ? body.accountType.slice('sample-'.length) : body.accountType;
     if (sampleSignup && !demoEnabled) {
-      respond(response, 403, { error: 'Start the preview in demo mode to use a sample invitation.' });
-      return;
-    }
-    if (sampleSignup && (typeof inviteCode !== 'string' || !inviteCode.trim())) {
-      respond(response, 400, { error: 'Enter a sample invite code.' });
+      respond(response, 403, { error: 'Start the preview in demo mode to create a sample account.' });
       return;
     }
     const insurer = insurerInvites.organisationFor(email);
@@ -238,7 +240,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       respond(response, 400, { error: 'Choose SME or Insurer.' });
       return;
     }
-    if (registeredAccount(request, email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
+    if (registeredAccount(request, email) || (!sampleSignup && accountType === 'sme' && insurerInvites.activeInvite(email))) {
       respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
       return;
     }
@@ -251,7 +253,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     const key = await deriveKey(password, salt, 64);
 
     // Recheck after hashing so simultaneous requests cannot use the same email or invite twice.
-    if (registeredAccount(request, email) || (accountType === 'sme' && insurerInvites.activeInvite(email))) {
+    if (registeredAccount(request, email) || (!sampleSignup && accountType === 'sme' && insurerInvites.activeInvite(email))) {
       respond(response, 409, { error: 'This email is already registered or reserved for an insurer invitation.' });
       return;
     }
@@ -292,6 +294,53 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     signIn(request, response, account, 200);
   }
 
+  function replaceAccountPassword(account, salt, key) {
+    account.salt = salt;
+    account.key = key;
+    for (const session of sessions.values()) session.accountsById.delete(account.id);
+  }
+
+  async function handleSamplePasswordReset(request, response, path, body, email) {
+    // Keep simulated codes in the current browser session and separate from issued codes.
+    if (path.endsWith('/request')) {
+      const { session, headers } = beginSession(request);
+      session.samplePasswordResets ??= createPasswordResets({ sample: true });
+      const { id } = session.samplePasswordResets.issue(email);
+      respond(response, 202, { requestId: id, sample: true }, headers);
+      return;
+    }
+
+    const session = browserSession(request);
+    const resets = session?.samplePasswordResets;
+    if (path.endsWith('/verify')) {
+      const token = resets?.verify(email, body.requestId);
+      if (token) respond(response, 200, { resetToken: token });
+      else respond(response, 400, { error: 'Request a new sample reset to continue.' });
+      return;
+    }
+
+    const challenge = resets?.authorise(email, body.requestId, body.resetToken);
+    if (!challenge) {
+      respond(response, 400, { error: 'Request a new sample reset to continue.' });
+      return;
+    }
+    const account = session.sample?.signupAccounts.get(email);
+    const salt = account ? randomBytes(16) : null;
+    const key = salt ? await deriveKey(body.password, salt, 64) : null;
+    if (browserSession(request) !== session || session.samplePasswordResets !== resets ||
+        session.sample?.signupAccounts.get(email) !== account ||
+        !resets.consume(email, challenge)) {
+      respond(response, 400, { error: 'Request a new sample reset to continue.' });
+      return;
+    }
+    if (account) {
+      replaceAccountPassword(account, salt, key);
+      signIn(request, response, account, 200);
+      return;
+    }
+    respond(response, 200, { destination: '/login.html?samplePasswordReset=1' });
+  }
+
   async function handlePasswordReset(request, response, path, origin) {
     if (request.method !== 'POST') {
       respond(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
@@ -307,7 +356,17 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       respond(response, 400, { error: 'Enter a valid email address.' });
       return;
     }
+    const { code, requestId, resetToken, password, confirmPassword } = body;
+    if (path.endsWith('/complete') && (!validPassword(password) || password !== confirmPassword)) {
+      respond(response, 400, { error: 'Enter matching passwords between 6 and 128 characters.' });
+      return;
+    }
     const account = registeredAccount(request, email);
+    const sampleRequest = body.issuedCode !== 'on' && (!account || Boolean(account.sample));
+    if (demoEnabled && (path.endsWith('/request') ? sampleRequest : body.sample === true)) {
+      await handleSamplePasswordReset(request, response, path, body, email);
+      return;
+    }
     const accountKey = account?.id ?? email;
     if (path.endsWith('/request')) {
       const { id, code } = passwordResets.issue(accountKey);
@@ -319,16 +378,11 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       return;
     }
 
-    const { code, requestId, resetToken, password, confirmPassword } = body;
     if (path.endsWith('/verify')) {
       const token = account && typeof code === 'string' && /^\d{6}$/.test(code) &&
         passwordResets.verify(accountKey, requestId, code);
       if (token) respond(response, 200, { resetToken: token });
       else respond(response, 400, { error: 'The code is incorrect or expired. Request a new code if needed.' });
-      return;
-    }
-    if (!validPassword(password) || password !== confirmPassword) {
-      respond(response, 400, { error: 'Enter matching passwords between 6 and 128 characters.' });
       return;
     }
     const challenge = account && passwordResets.authorise(accountKey, requestId, resetToken);
@@ -342,9 +396,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       respond(response, 409, { error: 'Your reset session has expired or already been used. Request a new code.' });
       return;
     }
-    account.salt = salt;
-    account.key = key;
-    for (const session of sessions.values()) session.accountsById.delete(account.id);
+    replaceAccountPassword(account, salt, key);
     respond(response, 200, { destination: '/login.html?reset=1' });
   }
 

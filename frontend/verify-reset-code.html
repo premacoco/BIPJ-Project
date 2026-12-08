@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Verify reset code | SME Shield AI</title>
   <link rel="stylesheet" href="./shared/styles.css">
+  <link rel="stylesheet" href="./shared/password-reset.css">
   <script src="./shared/password-reset.js" defer></script>
 </head>
 <body class="public-page">
@@ -19,8 +20,12 @@
         <h1>Enter your reset code</h1>
         <p id="reset-email-note" hidden></p>
         <form id="verify-password-reset" data-password-reset="verify" method="post" action="/api/auth/password-reset/verify" hidden>
-          <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
-          <button type="submit">Verify code</button>
+          <label for="reset-code">Verification code</label>
+          <div class="otp-entry">
+            <div class="otp-slots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <input id="reset-code" name="code" aria-describedby="reset-email-note" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+          </div>
+          <button type="submit">Verify OTP</button>
         </form>
         <p id="reset-feedback" class="feedback" role="status"></p>
         <div class="actions">

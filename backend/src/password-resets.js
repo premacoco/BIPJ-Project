@@ -5,7 +5,7 @@ const lifetime = resetMinutes * 60 * 1000;
 const resendDelay = 60 * 1000;
 const maxAttempts = 5;
 
-export function createPasswordResets() {
+export function createPasswordResets({ sample = false } = {}) {
   const requests = new Map();
   const secret = randomBytes(32);
   const digest = (id, code) => createHmac('sha256', secret).update(`${id}:${code}`).digest();
@@ -19,9 +19,10 @@ export function createPasswordResets() {
     if (previous?.resendAfter > now) return { id: previous.id };
     if (requests.size >= 1024 && !previous) return { id: randomUUID() };
     const id = randomUUID();
-    const code = String(randomInt(1000000)).padStart(6, '0');
+    const code = sample ? null : String(randomInt(1000000)).padStart(6, '0');
     requests.set(accountKey, {
-      id, hash: digest(id, code), expiresAt: now + lifetime, resendAfter: now + resendDelay, attempts: 0
+      id, hash: sample ? null : digest(id, code), expiresAt: now + lifetime,
+      resendAfter: sample ? now : now + resendDelay, attempts: 0
     });
     return { id, code };
   }
@@ -30,7 +31,7 @@ export function createPasswordResets() {
     const request = requests.get(accountKey);
     if (!request || request.tokenHash || request.id !== id || request.expiresAt <= Date.now() || request.attempts >= maxAttempts) return null;
     request.attempts++;
-    if (!timingSafeEqual(request.hash, digest(id, code))) return null;
+    if (!sample && !timingSafeEqual(request.hash, digest(id, code))) return null;
     const token = randomBytes(32).toString('base64url');
     request.tokenHash = digest(id, token);
     return token;

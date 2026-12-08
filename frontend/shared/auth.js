@@ -15,10 +15,10 @@
       const insurer = sample || accountType.value === 'insurer';
       invite.hidden = !insurer;
       code.disabled = !insurer;
-      code.required = insurer;
+      code.required = insurer && !sample;
       requestInvite.hidden = sample;
       inviteHelp.textContent = sample
-        ? 'Use a fictional email address and type any non-empty code to open the sample insurer workspace.'
+        ? 'Use a fictional email. You can enter any invite code or leave it blank.'
         : standardHelp;
     }
     accountType.addEventListener('change', () => {
@@ -29,9 +29,14 @@
     updateInvite();
     fetch('/api/auth/demo').then(response => response.ok ? response.json() : null).then(demo => {
       if (!demo?.enabled) return;
-      const option = form.querySelector('option[value="sample-insurer"]');
-      option.hidden = false;
-      option.disabled = false;
+      for (const [role, label] of [['sme', 'SME (business setup)'], ['insurer', 'Insurer (issued invite)']]) {
+        const sample = accountType.querySelector(`option[value="sample-${role}"]`);
+        const standard = accountType.querySelector(`option[value="${role}"]`);
+        standard.textContent = label;
+        standard.before(sample);
+        sample.hidden = false;
+        sample.disabled = false;
+      }
     }).catch(() => { /* Standard signup remains available. */ });
 
     const email = form.elements.namedItem('email');
@@ -92,6 +97,7 @@
   if (form.getAttribute('action') === '/api/auth/login') {
     if (search.get('registered') === '1') feedback.textContent = 'Account created. Log in to continue.';
     if (search.get('reset') === '1') feedback.textContent = 'Password updated. Log in with your new password.';
+    if (search.get('samplePasswordReset') === '1') feedback.textContent = 'Reset walkthrough complete. Create a sample account to try saving a new password.';
   }
   const submit = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async event => {

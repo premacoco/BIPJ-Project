@@ -33,16 +33,22 @@ Each browser session has its own sample data. The standard login and signup form
 
 Choose **Get started** to create an SME account or request an insurer invite. SME accounts register with their name, email and password. On first login, the preview checks the email domain. If it matches exactly one existing SME, it opens the access request screen. Otherwise, it opens business profile setup. Returning SME users with a business profile and insurer accounts with access go straight to their workspace's **Overview**. Account and organisation records last until the local preview stops. **Explore workspace** opens the sample SME pages without signing in.
 
+With `--demo`, choose **SME (sample)** or **Insurer (sample invite)** to create a password-based sample account. Signup opens the role's workspace immediately, with Meridian Goods' business profile for SMEs and Harbour Assurance's Overview for insurers. Use the same browser and a fictional email to log in again or reset the sample password.
+
 To test two accounts in one browser, open the same preview's **Log in** page in a new tab and sign in to the second account there. Each tab keeps its own account URL, so refreshing or logging out in one tab leaves the other account in place.
 
 ### Reset a password in the preview
+
+With `node preview.mjs --demo`, enter the email of a sample account you created in the same browser. Type any OTP or leave all six boxes empty, then choose a new password. The preview saves the new password and opens that account's workspace. An unregistered fictional email can walk through the screens. Regular registered accounts use an issued reset code even in demo mode.
+
+To test an issued reset code:
 
 1. Create an SME or insurer account and enter the same password in both password fields.
 2. Open **Log in → Forgot password?** and enter that account's email. Click **Send reset code**.
 3. In the Node terminal, find **Password reset email** for your address and copy the six-digit **Reset code**. Enter it on **Enter your reset code** and click **Verify code**.
 4. On **Choose a new password**, enter and confirm the new password. Then log in with it. A successful reset signs that account out of its other tabs. Codes expire after 10 minutes and can be used once. Wait one minute before requesting a fresh code.
 
-The terminal acts as the test inbox. Sample one-click logins use a separate workspace and do not have passwords to reset.
+The terminal acts as the test inbox for issued codes. One-click sample logins open the shared sample workspace directly. To test saving a password, create a sample account with an email and password first.
 
 ### Set up an SME Business Profile
 
@@ -61,7 +67,7 @@ Both suggestions are generated in the browser by reading the text of the email o
 
 ### Request an insurer invite
 
-For a walkthrough without a terminal invite, start `node preview.mjs --demo`. In **Get started**, choose **Insurer (sample invite)**, enter a fictional email, and type any non-empty code in the invite field. This creates a sign-in in the sample Harbour Assurance workspace for that browser. **Reset demo** clears the sample sign-in and its associated workspace data.
+For a walkthrough without a terminal invite, start `node preview.mjs --demo`. In **Get started**, choose **Insurer (sample invite)** and enter a fictional email. You can leave the invite field empty or type any code. This creates a sign-in in the sample Harbour Assurance workspace for that browser. **Reset demo** clears the sample sign-in and its associated workspace data.
 
 Stop the previous preview with **Ctrl+C**. Start the preview with an approved insurer domain and its organisation name.
 
