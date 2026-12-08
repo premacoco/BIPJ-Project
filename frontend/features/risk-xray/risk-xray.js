@@ -190,6 +190,9 @@
   const feedback = document.getElementById('xray-feedback');
   const results = document.getElementById('xray-results');
   const revenueSelect = document.getElementById('xray-revenue');
+  const bufferToggle = document.getElementById('xray-buffer-toggle');
+  const bufferControls = document.getElementById('xray-buffer-controls');
+  const bufferInput = document.getElementById('xray-buffer');
   const scanDrop = document.getElementById('scan-drop');
   const scanFile = document.getElementById('scan-file');
   const scanSamples = document.getElementById('scan-samples');
@@ -207,11 +210,18 @@
   const boxes = () => [...form.querySelectorAll('input[name="trait"]')];
   const selectedIds = () => boxes().filter(box => box.checked).map(box => box.value);
   const bandKey = () => revenueBands[revenueSelect.value] ? revenueSelect.value : 'mid';
+  function bufferPercent() {
+    if (!bufferToggle?.checked) return 0;
+    const raw = Number(bufferInput?.value ?? 0);
+    if (!Number.isFinite(raw) || raw < 0) return 0;
+    return Math.min(200, Math.round(raw));
+  }
 
-  // Scale a finding's baseline estimate to the chosen revenue band, rounded to a clean figure.
+  // Scale a finding's baseline estimate to the chosen revenue band and growth buffer, rounded cleanly.
   function estimate(finding) {
     const base = ShieldDemoData.gapEstimates[finding.id] ?? localEstimates[finding.id] ?? 0;
-    return Math.round((base * revenueBands[bandKey()].factor) / 500) * 500;
+    const factor = revenueBands[bandKey()].factor * (1 + bufferPercent() / 100);
+    return Math.round((base * factor) / 500) * 500;
   }
 
   const ownsGap = gap => gap.source === 'AI Risk X-Ray';
@@ -258,13 +268,14 @@
     const detail = statutory
       ? '<p class="finding-statutory">Mandatory in Singapore if you employ staff. This is a legal requirement, not an optional cover.</p>'
       : renderScore(graded);
+    const activeBuffer = Number(finding.growthBuffer ?? Shield.state.xray?.growthBuffer ?? 0);
     return `
       <article class="finding">
         <div class="section-row"><h3>${Shield.escape(finding.title)}</h3>${badge}</div>
         <p class="finding-meta">${Shield.escape(finding.category)}</p>
         ${detail}
         <p>${Shield.escape(finding.evidence)}</p>
-        <p class="gap-exposure">Estimated amount not covered: <a class="gap-amount-link" href="../policies-gaps/policies.html?area=${encodeURIComponent(finding.category)}#gap-summary"><strong>${Shield.money(amount)}</strong></a> <span>(illustrative range ${Shield.money(span.low)} to ${Shield.money(span.high)})</span></p>
+        <p class="gap-exposure">Estimated amount not covered: <a class="gap-amount-link" href="../policies-gaps/policies.html?area=${encodeURIComponent(finding.category)}#gap-summary"><strong>${Shield.money(amount)}</strong></a> <span>(illustrative range ${Shield.money(span.low)} to ${Shield.money(span.high)}${activeBuffer > 0 ? ` · includes +${activeBuffer}% growth buffer` : ''})</span></p>
         ${info ? `<p class="finding-basis">${Shield.escape(info.basis)}${source ? ` <a href="${Shield.escape(source.url)}" target="_blank" rel="noopener">${Shield.escape(source.text)}</a>` : ''}</p>` : ''}
       </article>`;
   }
@@ -294,6 +305,7 @@
   function buildReportSheet(findings) {
     const profile = Shield.state.profile;
     const band = revenueBands[Shield.state.xray?.revenue] ?? revenueBands[bandKey()];
+    const growthPct = Number(Shield.state.xray?.growthBuffer ?? bufferPercent());
     const when = Shield.date(Shield.state.xray?.date ?? ShieldDemoData.dateFromToday());
     const total = findings.reduce((sum, finding) => sum + Shield.gapExposure(finding).uncovered, 0);
     const areas = new Set(findings.map(finding => finding.category));
@@ -327,7 +339,7 @@
         <div>
           <p class="report-kicker">AI Risk X-Ray summary</p>
           <p class="report-name">${Shield.escape(profile.name)}</p>
-          <p class="report-sub">Revenue band ${Shield.escape(band.label)} &middot; Prepared ${when}</p>
+          <p class="report-sub">Revenue band ${Shield.escape(band.label)}${growthPct > 0 ? ` &middot; +${growthPct}% growth buffer` : ''} &middot; Prepared ${when}</p>
         </div>
         <p class="report-brand">SME Shield AI</p>
       </div>
@@ -420,10 +432,11 @@
     }
 
     const band = revenueBands[Shield.state.xray?.revenue] ?? revenueBands[bandKey()];
+    const growthPct = Number(Shield.state.xray?.growthBuffer ?? bufferPercent());
     const when = Shield.date(Shield.state.xray?.date ?? ShieldDemoData.dateFromToday());
     const areas = new Set(findings.map(finding => finding.category));
     results.innerHTML = `<h2>Your risk picture</h2>
-      <p class="risk-meta">Based on what you told us · revenue ${Shield.escape(band.label)} · ${when}</p>
+      <p class="risk-meta">Based on what you told us · revenue ${Shield.escape(band.label)}${growthPct > 0 ? ` · +${growthPct}% growth buffer` : ''} · ${when}</p>
       <div class="report-actions">
         <button type="button" class="secondary" data-action="report">Download one-page summary</button>
         <span class="report-actions-hint">Opens your print dialog. Save as PDF to send a broker or insurer.</span>
@@ -438,7 +451,8 @@
   function runXray(ids) {
     const date = ShieldDemoData.dateFromToday();
     const band = bandKey();
-    Shield.state.xray = { date, traits: ids, revenue: band };
+    const growthPct = bufferPercent();
+    Shield.state.xray = { date, traits: ids, revenue: band, growthBuffer: growthPct };
 
     const xrayIds = new Set(traits.map(trait => trait.finding.id));
     const selectedFindingIds = new Set(
@@ -465,6 +479,7 @@
       if (existing) {
         if (ownsGap(existing) && untouched(existing)) {
           existing.uncoveredAmount = amount;
+          existing.growthBuffer = growthPct;
           existing.evidence = trait.evidence;
           existing.severity = severity;
         }
@@ -472,7 +487,7 @@
       }
       Shield.state.gaps.push({
         id: trait.finding.id, category: trait.finding.category, title: trait.finding.title,
-        severity, evidence: trait.evidence, uncoveredAmount: amount,
+        severity, evidence: trait.evidence, uncoveredAmount: amount, growthBuffer: growthPct,
         source: 'AI Risk X-Ray', status: 'Open', policyId: '',
         history: [{ date, message: 'Flagged by AI Risk X-Ray' }]
       });
@@ -480,7 +495,7 @@
 
     Shield.save();
     feedback.textContent = ids.length
-      ? `Risk picture updated from ${ids.length} ${ids.length === 1 ? 'answer' : 'answers'} at revenue ${revenueBands[band].label}.`
+      ? `Risk picture updated from ${ids.length} ${ids.length === 1 ? 'answer' : 'answers'} at revenue ${revenueBands[band].label}${growthPct > 0 ? ` (+${growthPct}% growth buffer)` : ''}.`
       : 'No business traits selected, so there are no new risks to flag.';
     renderResults(ids);
   }
@@ -604,14 +619,38 @@
     });
   }
 
-  // Re-size the figures live when the owner states a different revenue, if a picture is showing.
+  // Re-size the figures live when the owner states a different revenue or growth buffer, if a picture is showing.
   revenueSelect.addEventListener('change', () => {
     if (selectedIds().length) form.requestSubmit();
   });
 
+  if (bufferToggle && bufferControls && bufferInput) {
+    bufferToggle.addEventListener('change', () => {
+      bufferControls.hidden = !bufferToggle.checked;
+      if (selectedIds().length) form.requestSubmit();
+    });
+    bufferInput.addEventListener('input', () => {
+      if (bufferToggle.checked && selectedIds().length) form.requestSubmit();
+    });
+    for (const presetBtn of document.querySelectorAll('[data-buffer-preset]')) {
+      presetBtn.addEventListener('click', () => {
+        bufferToggle.checked = true;
+        bufferControls.hidden = false;
+        bufferInput.value = presetBtn.dataset.bufferPreset;
+        if (selectedIds().length) form.requestSubmit();
+      });
+    }
+  }
+
   // Restore the last run, including older saved state that used a single scenario.
   const savedBand = Shield.state.xray?.revenue;
   if (savedBand && revenueBands[savedBand]) revenueSelect.value = savedBand;
+  const savedBuffer = Number(Shield.state.xray?.growthBuffer ?? 0);
+  if (savedBuffer > 0 && bufferToggle && bufferControls && bufferInput) {
+    bufferToggle.checked = true;
+    bufferControls.hidden = false;
+    bufferInput.value = String(savedBuffer);
+  }
 
   let saved = Shield.state.xray?.traits;
   const legacy = Shield.state.xray?.scenario;

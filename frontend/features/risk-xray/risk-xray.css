@@ -231,6 +231,40 @@ body[data-page="risk-xray"] .two-columns > .panel {
   font-size: 0.85rem;
   color: var(--muted);
 }
+.xray-buffer-box {
+  padding: 0.75rem 0.85rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.xray-buffer-controls {
+  display: grid;
+  gap: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--line);
+}
+.xray-buffer-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.xray-buffer-percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+.xray-buffer-percent input {
+  width: 5.5rem;
+  min-height: 2.3rem;
+}
+.xray-buffer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
 
 .score-note {
   font-size: 0.85rem;

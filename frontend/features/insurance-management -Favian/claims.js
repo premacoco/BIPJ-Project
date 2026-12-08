@@ -22,7 +22,8 @@
   const checklists = {
     Cyber: ['Incident timeline and affected systems', 'Incident response report', 'Recovery invoices or cost estimates'],
     'Supply chain': ['Commercial invoice', 'Bill of lading or delivery record', 'Photos or records of the affected goods'],
-    Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations']
+    Assets: ['Photographs of damage', 'Asset inventory or proof of ownership', 'Repair or replacement quotations'],
+    Liability: ['Medical or injury report', 'Incident witness statement', 'MOM work injury or third-party notice']
   };
 
   function ticketId(claim, number) {

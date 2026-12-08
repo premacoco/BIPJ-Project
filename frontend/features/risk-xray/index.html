@@ -61,6 +61,27 @@
             </select>
             <p class="xray-field-hint">We use this only to size the illustrative figures. It stays in this browser.</p>
           </div>
+          <div class="xray-field xray-buffer-box">
+            <label class="checkbox">
+              <input type="checkbox" id="xray-buffer-toggle" name="bufferEnabled">
+              <span>Add coverage buffer for business growth</span>
+            </label>
+            <div class="xray-buffer-controls" id="xray-buffer-controls" hidden>
+              <div class="xray-buffer-input-row">
+                <label for="xray-buffer">Growth buffer (%)</label>
+                <div class="xray-buffer-percent">
+                  <input id="xray-buffer" name="buffer" type="number" min="0" max="200" step="5" value="20">
+                  <span>%</span>
+                </div>
+              </div>
+              <div class="xray-buffer-presets" role="group" aria-label="Quick growth buffer presets">
+                <button type="button" class="scan-sample" data-buffer-preset="10">+10%</button>
+                <button type="button" class="scan-sample" data-buffer-preset="25">+25%</button>
+                <button type="button" class="scan-sample" data-buffer-preset="50">+50%</button>
+              </div>
+              <p class="xray-field-hint">Increases estimated coverage needs so future business growth stays protected.</p>
+            </div>
+          </div>
           <fieldset class="xray-traits">
             <legend>How your business runs</legend>
             <div id="trait-list"></div>

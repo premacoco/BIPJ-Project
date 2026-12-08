@@ -197,7 +197,8 @@ window.Shield = (() => {
   const areaColors = {
     Cyber: '#0c6257',
     'Supply chain': '#b85412',
-    Assets: '#1f5a7a'
+    Assets: '#1f5a7a',
+    Liability: '#6a4c93'
   };
 
   function gapBreakdown(gaps = state.gaps) {

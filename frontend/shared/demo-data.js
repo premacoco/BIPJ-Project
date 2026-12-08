@@ -7,14 +7,15 @@ window.ShieldDemoData = (() => {
     return `${date.getFullYear()}-${month}-${day}`;
   };
 
-  const categories = ['Cyber', 'Supply chain', 'Assets'];
+  const categories = ['Cyber', 'Supply chain', 'Assets', 'Liability'];
 
   const gapEstimates = {
     'cyber-recovery': 50000,
     'cargo-delay': 35000,
     'equipment-breakdown': 120000,
     'supplier-interruption': 75000,
-    'vendor-outage': 80000
+    'vendor-outage': 80000,
+    'wica-cover': 60000
   };
 
   const insuranceOptions = [
@@ -178,6 +179,60 @@ window.ShieldDemoData = (() => {
         'Single coordinated claims deductible of S$1,500 when one event triggers multiple sections.'
       ],
       exclusions: 'Intentional deferral of statutory safety inspections and unlisted overseas plants.'
+    },
+    {
+      id: 'wica-workforce-shield',
+      name: 'Workforce WICA & employer liability',
+      image: 'assets/options/wica-workforce-shield.svg',
+      providers: 'Harbour Assurance',
+      premium: 620,
+      targetGaps: ['wica-cover'],
+      covers: [
+        ['Liability', 'Work injury compensation (WICA statutory cover)', 100000, 'Harbour Assurance'],
+        ['Liability', 'Employer common-law liability extension', 50000, 'Harbour Assurance']
+      ],
+      clauses: [
+        'Covers statutory medical expenses, temporary incapacity wages and lump-sum compensation under Singapore MOM WICA limits.',
+        'Automatically extends to newly hired full-time, part-time and contract employees within declared payroll.',
+        'Includes legal defence costs for workplace injury claims.'
+      ],
+      exclusions: 'Self-inflicted injury, deliberate misconduct and injuries outside work scope.'
+    },
+    {
+      id: 'public-product-liability',
+      name: 'Public & product liability cover',
+      image: 'assets/options/public-product-liability.svg',
+      providers: 'Strait Mutual',
+      premium: 880,
+      targetGaps: [],
+      covers: [
+        ['Liability', 'Third-party bodily injury & property damage', 250000, 'Strait Mutual'],
+        ['Liability', 'Defective product & premises liability', 100000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Indemnifies legal liability for accidental third-party injury or property damage on business premises.',
+        'Covers defence costs and settlements arising from defective goods sold or supplied in Singapore.',
+        'Applies a S$1,000 excess per third-party property damage claim.'
+      ],
+      exclusions: 'Fines, punitive damages, professional advice errors and contractual penalties.'
+    },
+    {
+      id: 'sme-liability-bundle',
+      name: 'SME Liability & WICA comprehensive',
+      image: 'assets/options/sme-liability-bundle.svg',
+      providers: 'Harbour Assurance and Strait Mutual',
+      premium: 1280,
+      targetGaps: ['wica-cover'],
+      covers: [
+        ['Liability', 'WICA statutory work injury & medical cover', 150000, 'Harbour Assurance'],
+        ['Liability', 'Public & professional indemnity protection', 200000, 'Strait Mutual']
+      ],
+      clauses: [
+        'Combines mandatory MOM WICA employee injury protection with broad public and professional liability.',
+        'Includes crisis PR support and legal representation for regulatory inquiries.',
+        'Waives payroll adjustment surcharges up to 15% mid-term workforce growth.'
+      ],
+      exclusions: 'Intentional statutory non-compliance and cyber-only data breaches.'
     }
   ];
 
