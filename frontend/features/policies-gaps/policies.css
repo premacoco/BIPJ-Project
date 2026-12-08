@@ -1,0 +1,149 @@
+.gap-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.gap-filter-pill {
+  min-height: 2.05rem;
+  padding: 0.28rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.gap-filter-pill:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--ink);
+}
+.gap-filter-pill[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.gap-cards {
+  display: grid;
+  gap: 0.75rem;
+}
+.gap-card {
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  padding: 0.95rem 1.05rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.gap-card.is-resolved {
+  border-color: #c5dfd8;
+  background: #fafdfc;
+}
+.gap-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 1.25rem;
+  flex-wrap: wrap;
+}
+.gap-card-title {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.gap-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.gap-tag {
+  display: inline-block;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.gap-card-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.gap-card-figure {
+  text-align: right;
+  line-height: 1.15;
+}
+.gap-card-amount {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.gap-card-amount-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.gap-card-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.gap-card-note {
+  color: var(--muted);
+  margin: 0;
+}
+.gap-manage {
+  border-top: 1px dashed var(--line);
+  padding-top: 0.6rem;
+}
+.gap-manage > summary {
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.gap-manage-body {
+  margin-top: 0.75rem;
+  padding: 0.85rem;
+  background: var(--canvas);
+  border-radius: 0.55rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.gap-evidence {
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+.gap-history summary {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.gap-history ul {
+  margin-top: 0.45rem;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 690px) {
+  .gap-card-summary {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .gap-card-figure {
+    text-align: left;
+  }
+}
