@@ -136,8 +136,12 @@
       : '<div class="stack"><p class="' + (result.gaps.length ? 'badge warning' : 'review-success') + '">' +
         (result.gaps.length ? result.gaps.length + ' potential coverage shortfall(s) identified' : 'Reassessment successful — no potential coverage gaps identified in the assessed asset limits.') + '</p>' +
         '<p>Completed ' + date(result.date) + ' · ' + esc(result.source) + '. Based on policy records at that time.</p>' +
+        (result.aiAnalysis ? '<article class="managed-record"><h3>AI-assisted assessment summary</h3><span class="badge">Simulated AI insights</span><p>' + esc(result.aiAnalysis.summary) + '</p>' + result.aiAnalysis.insights.map(insight =>
+          '<details><summary>' + esc(insight.title) + '</summary><p>Previous: ' + esc(insight.previous) + '</p><p>Updated: ' + esc(insight.updated) + '</p><p>' + esc(insight.explanation) + '</p><p>' +
+          (insight.policies.length ? 'Policy candidates to review: ' + esc(insight.policies.join(', ')) + '.' : 'No specific policy match identified for this change; review the relevant schedules with your insurer.') +
+          '</p><p>Simulated guidance does not verify policy wording or establish an additional coverage gap.</p></details>').join('') + '</article>' : '') +
         result.checks.map(c => '<article class="managed-record" id="coverage-' + esc(c.key) + '">' + coverage(c) + '<a href="../policies-gaps/policies.html?policy=' + encodeURIComponent(c.policyId) + '#policy-details">Review affected coverage</a></article>').join('') +
-        (result.recommendations.length ? '<h3>Other recommended policy reviews</h3>' + result.recommendations.map(r => '<details class="managed-record"><summary>' + esc(r.title) + ' — review declaration</summary><p>' + esc(r.explanation) + '</p><p>No quantified coverage gap is inferred from this change.</p></details>').join('') : '') +
+        (!result.aiAnalysis && result.recommendations.length ? '<h3>Other recommended policy reviews</h3>' + result.recommendations.map(r => '<details class="managed-record"><summary>' + esc(r.title) + ' — review declaration</summary><p>' + esc(r.explanation) + '</p><p>No quantified coverage gap is inferred from this change.</p></details>').join('') : '') +
         '<p class="review-note">Prototype comparison uses policy names and categories to infer asset scope. Actual cover depends on schedules, exclusions and valuation. Revenue and staffing are not compared directly with property limits.</p></div>';
   }
   function notificationCard(n, history) {
@@ -187,12 +191,25 @@
     for (const form of [manual, financial]) for (const control of form.elements) control.disabled = true;
     $('edit-changes').disabled = true;
     $('confirm-changes').disabled = true;
-    message('change-feedback', 'Reassessing your confirmed information against existing policy limits…');
-    await new Promise(resolve => setTimeout(resolve, 450));
+    $('assessment-progress').hidden = false;
+    $('assessment-results').hidden = true;
+    $('reassessment').setAttribute('aria-busy', 'true');
+    focus('reassessment');
     try {
       Shield.refresh();
       if (JSON.stringify(monitor().business) !== draft.baseline) throw new Error('Business information changed in another tab. Open an update method and review the latest values again.');
+      const snapshot = () => JSON.stringify([monitor().business, Shield.state.policies, monitor().assessment]);
+      const before = snapshot();
+      const changes = R.diff(monitor().business, draft.updated);
+      const assessment = R.assess(Shield.state, draft.updated, changes);
+      const aiAnalysis = await ShieldReassessmentAI.analyse({ changes, policies: structuredClone(Shield.state.policies), assessment }, step => {
+        message('assessment-progress', step);
+        message('change-feedback', step);
+      });
+      Shield.refresh();
+      if (snapshot() !== before) throw new Error('Business or policy records changed during analysis. Open an update method and review the latest values again.');
       const result = R.confirm(Shield.state, draft.updated, draft.source, draft.details, draft.documentName);
+      monitor().assessment.aiAnalysis = aiAnalysis;
       const notice = save();
       invalidate();
       closeRenewal();
@@ -206,6 +223,9 @@
     } catch (error) { invalidate(); message('change-feedback', error.message); }
     finally {
       processing = false;
+      $('assessment-progress').hidden = true;
+      $('assessment-results').hidden = false;
+      $('reassessment').setAttribute('aria-busy', 'false');
       for (const form of [manual, financial]) for (const control of form.elements) control.disabled = false;
       $('edit-changes').disabled = false;
       $('confirm-changes').disabled = false;
