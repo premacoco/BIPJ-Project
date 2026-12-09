@@ -22,7 +22,7 @@ function fixture() {
     'business-change-form': ['employees', 'revenue', 'equipment', 'inventory', 'locations', 'activities', 'operations', 'details'],
     'financial-form': ['revenue', 'equipment', 'inventory'],
     'reminder-form': ['cadence', 'customMonths', 'email'],
-    'renewal-form': ['coverage', 'acknowledge']
+    'renewal-form': ['coverage', 'acknowledge', 'updateTiming']
   })) {
     const form = get(id);
     form.elements = Object.assign(names.map(() => element()), Object.fromEntries(names.map(name => [name, element()])));
@@ -183,4 +183,54 @@ test('renewal view retains cancellation, cart handoff and completed transaction 
   await f.fire('reminder-form', 'submit');
   assert.match(f.get('renewal-history').innerHTML, /PAY-VIEW-TEST/);
   assert.match(f.get('renewal-history').innerHTML, /<details class="activity-entry">/);
+});
+
+test('active gap review offers both timings, preserves selection in cart, and cancels without completion', async () => {
+  const f = fixture();
+  f.state.reviewMonitor.business.equipment = 200000;
+  const policy = f.state.policies[0];
+  const before = JSON.stringify(f.state.policies);
+  // The due-policy entry point also offers both options when there is an active gap.
+  await f.fire('renewals', 'click', { closest: () => ({ dataset: { renewPolicy: policy.id } }) });
+  assert.equal(f.get('coverage-update-timing').hidden, false);
+  assert.equal(f.get('renewal-form').elements.updateTiming.value, 'renewal');
+  f.get('renewal-form').elements.updateTiming.value = 'now';
+  f.get('renewal-form').elements.updateTiming.handlers.change();
+  await f.fire('cancel-renewal');
+  assert.equal(f.state.renewalCart, undefined);
+  assert.equal(f.state.reviewMonitor.renewalHistory, undefined);
+  assert.equal(JSON.stringify(f.state.policies), before);
+  await f.fire('renewals', 'click', { closest: () => ({ dataset: { renewPolicy: policy.id } }) });
+  f.get('renewal-form').elements.updateTiming.value = 'now';
+  f.get('renewal-form').elements.updateTiming.handlers.change();
+  f.get('renewal-form').elements.acknowledge.checked = true;
+  await f.fire('renewal-form', 'submit');
+  assert.equal(f.state.renewalCart[0].offer.updateTiming, 'now');
+  assert.match(f.get('renewal-success').innerHTML, /Complete sample checkout to submit your request/);
+  assert.equal(JSON.stringify(f.state.policies), before);
+  f.context.ShieldRenewal.completeCart(f.state, 'PAY-REQUEST');
+  f.get('reminder-form').elements.email.value = 'demo@example.test';
+  await f.fire('reminder-form', 'submit');
+  assert.match(f.get('renewal-history').innerHTML, /Endorsement request submitted/);
+  assert.doesNotMatch(f.get('renewal-history').innerHTML, /Simulated renewal completed/);
+});
+
+test('renewal coverage selector allows both choices and updates the quote and cart', async () => {
+  for (const choice of ['existing', 'adjusted']) {
+    const f = fixture();
+    f.state.reviewMonitor.business.equipment = 200000;
+    const policy = f.state.policies[0];
+    await f.fire('renewals', 'click', { closest: () => ({ dataset: { renewPolicy: policy.id } }) });
+    const fields = f.get('renewal-form').elements;
+    assert.equal(fields.coverage.disabled, false);
+    assert.equal(fields.coverage.querySelector('[value="adjusted"]').disabled, false);
+    fields.coverage.value = choice;
+    fields.coverage.handlers.change();
+    assert.ok(f.get('renewal-outcome').innerHTML.includes(choice === 'existing' ? '$150000' : '$240000'));
+    assert.equal(fields.acknowledge.required, choice === 'existing');
+    fields.acknowledge.checked = true;
+    await f.fire('renewal-form', 'submit');
+    assert.equal(f.state.renewalCart[0].choice, choice);
+    assert.equal(f.state.renewalCart[0].offer.updateTiming, 'renewal');
+  }
 });

@@ -103,13 +103,15 @@
     <section class="panel" id="renewal-review" hidden tabindex="-1">
       <h2><svg class="review-icon review-heading-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#refresh"></use></svg>Review Renewal</h2>
       <ol class="renewal-steps" aria-label="Renewal process"><li aria-current="step"><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#shield"></use></svg>1. Review coverage</li><li><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#cart"></use></svg>2. Add to cart</li><li><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#check"></use></svg>3. Sample checkout</li></ol>
-      <p><strong>Simulated renewal.</strong> Premiums are mock estimates. Add the renewal to your cart and complete sample checkout to update the policy. No real payment or insurer transaction occurs.</p>
+      <p id="renewal-checkout-notice"><strong>Simulated renewal.</strong> Premiums are mock estimates. Add the renewal to your cart and complete sample checkout to update the policy. No real payment or insurer transaction occurs.</p>
       <div id="renewal-summary" class="stack"></div>
       <form id="renewal-form">
+        <label id="coverage-update-timing" hidden>When should coverage change?<select name="updateTiming"><option value="renewal">Update at Renewal</option><option value="now">Update Coverage Now (Mid-Term Endorsement)</option></select></label>
+        <p id="coverage-update-notice" hidden>Renewal coverage starts when your current policy expires. Immediate updates are submitted for insurer review; checkout does not confirm cover.</p>
         <label>Renewal coverage<select name="coverage"><option value="existing">Renew existing coverage</option><option value="adjusted">Renew with recommended coverage adjustments</option></select></label>
         <div id="renewal-outcome" class="stack" aria-live="polite"></div>
         <label class="checkbox" id="renewal-gap-ack"><input type="checkbox" name="acknowledge">I understand the remaining potential coverage gaps and want to proceed.</label>
-        <div class="actions"><button><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#cart"></use></svg>Add renewal to cart</button><button type="button" class="secondary" id="cancel-renewal">Cancel</button></div>
+        <div class="actions"><button id="add-renewal-cart"><svg class="review-icon" aria-hidden="true" focusable="false"><use href="./review-icons.svg#cart"></use></svg><span id="renewal-cart-label">Add renewal to cart</span></button><button type="button" class="secondary" id="cancel-renewal">Cancel</button></div>
       </form>
       <p id="renewal-feedback" class="feedback" role="status"></p>
     </section>

@@ -47,7 +47,7 @@
                 <strong>${money(option.premium)} / year</strong>
               </div>
               <p>${escape(option.providers)}</p>
-              ${option.renewalItem ? `<p>Renewal coverage: ${money(option.covers[0][2])} · Proposed expiry: ${date(option.renewalItem.offer.renewal)} · ${option.renewalItem.choice === 'adjusted' ? 'Recommended adjustment' : 'Existing coverage'}</p>${(option.renewalItem.choice === 'adjusted' ? option.renewalItem.offer.adjusted : option.renewalItem.offer.existing).gaps.length ? '<p class="badge warning">Coverage gaps remain; acknowledged during renewal review.</p>' : ''}` : ''}
+              ${option.renewalItem ? `<p>${option.renewalItem.offer.updateTiming === 'now' ? 'Requested coverage (subject to insurer approval)' : 'Renewal coverage'}: ${money(option.covers[0][2])} · ${option.renewalItem.offer.updateTiming === 'now' ? 'Effective date: awaiting insurer confirmation' : 'Effective date: ' + date(option.renewalItem.offer.start) + ' · Proposed expiry: ' + date(option.renewalItem.offer.renewal)} · ${option.renewalItem.choice === 'adjusted' ? 'Recommended adjustment' : 'Existing coverage'}</p>${(option.renewalItem.choice === 'adjusted' ? option.renewalItem.offer.adjusted : option.renewalItem.offer.existing).gaps.length ? '<p class="badge warning">Coverage gaps remain; acknowledged during renewal review.</p>' : ''}` : ''}
             </li>`).join('')}
         </ul>
         ${Shield.renderBundleSummary(selected)}
@@ -214,18 +214,29 @@
     }
     const stored = Shield.save();
     paid = true;
+    const updateOutcomes = renewed.filter(record => record.updateTiming).map(record => ({
+      record,
+      title: record.updateTiming === 'renewal' ? 'Renewal Scheduled' : 'Endorsement Request Submitted',
+      message: record.updateTiming === 'renewal'
+        ? (record.choice === 'existing' ? 'Your policy will renew with your existing coverage when your current policy expires.' : 'Your policy will renew with the updated coverage when your current policy expires.')
+        : 'Your request has been submitted for insurer review. We’ll confirm when your updated coverage takes effect.'
+    }));
+    const singleUpdate = selected.length === 1 && updateOutcomes.length === 1;
+    const legacyRenewals = renewed.filter(record => !record.updateTiming);
 
     container.innerHTML = `
       <section class="panel" aria-live="polite">
         <div class="section-row">
-          <h2>Payment record created</h2>
+          <h2>${singleUpdate ? escape(updateOutcomes[0].title) : 'Payment record created'}</h2>
           <span class="badge">${escape(reference)}</span>
         </div>
         <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
         <p><strong>Billing address:</strong> ${escape(billingAddress)}</p>
         ${selectedOptions.length ? '<p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>' : ''}
         ${workspace && selectedOptions.length ? '<p>Each insurer can see the cover it issued in its policy records.</p>' : ''}
-        ${renewed.length ? `<p>${renewed.length} simulated renewal(s) completed. Existing policy records have been updated and renewal history saved with reference ${escape(reference)}.</p><a class="button" href="../review-renewal/index.html#renewal-history">View renewal history</a>` : ''}
+        ${updateOutcomes.map(({ record, title, message }) => `${singleUpdate ? '' : '<h3>' + escape(title) + ' — ' + escape(record.policyName) + '</h3>'}<p>${escape(message)}</p>${record.updateTiming === 'renewal' && record.effectiveDate ? '<p>Renewal effective date: <strong>' + date(record.effectiveDate) + '</strong></p>' : ''}`).join('')}
+        ${legacyRenewals.length ? `<p>${legacyRenewals.length} simulated renewal(s) completed. Existing policy records have been updated and renewal history saved with reference ${escape(reference)}.</p>` : ''}
+        ${renewed.length ? '<a class="button" href="../review-renewal/index.html#renewal-history">View renewal history</a>' : ''}
         ${stored ? '' : '<p class="badge warning">Browser storage is unavailable. This sample payment and policy updates may be lost when you leave.</p>'}
         <div class="actions">
           <a class="button" href="../policies-gaps/policies.html">Review policies &amp; gaps</a>

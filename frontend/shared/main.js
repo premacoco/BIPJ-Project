@@ -78,6 +78,7 @@ window.Shield = (() => {
     }
     if (smeWorkspace) state.profile = smeWorkspace.businessProfile ?? { ...emptyProfile };
     if (smeWorkspace) mergeIssuedPolicies(smeWorkspace.issuedPolicies ?? []);
+    if (!smeWorkspace && window.ShieldRenewal) state.policies = ShieldRenewal.applySimulatedTerms(state.policies, state.reviewMonitor?.renewalHistory);
     if (!Array.isArray(state.bundle)) state.bundle = [];
     reviewMonitor?.init(state);
     if (reviewMonitor && smeWorkspace?.accountEmail) {
