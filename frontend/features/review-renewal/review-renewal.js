@@ -1,5 +1,6 @@
 (() => {
   const R = ShieldReview;
+  const A = ShieldAccounting;
   const { escape: esc, money, date } = Shield;
   const $ = id => document.getElementById(id);
   const monitor = () => R.init(Shield.state);
@@ -109,6 +110,86 @@
   const message = (id, value) => { $(id).textContent = value; };
   const focus = id => { $(id).focus(); $(id).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   function save() { return Shield.save() ? '' : ' Browser storage is unavailable; changes are only held for this page.'; }
+  function renderAccounting() {
+    const c = A.init(Shield.state);
+    const changes = A.changes(Shield.state);
+    message('accounting-tracker-status', !c.connected ? 'No accounting software connected' :
+      !c.snapshot ? 'Sample Xero connected - ready to sync' : changes.length + ' financial change(s) awaiting review');
+    $('accounting-status').textContent = c.connected ? 'Connected to ' + c.organisation + ' - simulated' : 'Not connected';
+    $('connect-accounting').hidden = c.connected;
+    $('disconnect-accounting').hidden = !c.connected;
+    $('accounting-controls').hidden = !c.connected;
+    $('accounting-auto').checked = c.autoSync;
+    $('accounting-scenario').value = c.scenario;
+    $('review-accounting').disabled = !c.connected || !c.snapshot;
+    message('accounting-sync-dates', 'Last sample sync: ' + (c.lastSync ? timestamp(c.lastSync) : 'Not synced yet') +
+      (c.autoSync && c.nextSync ? ' | Next check: ' + timestamp(c.nextSync) : ' | Automatic checks off'));
+    $('accounting-snapshot').innerHTML = c.connected && c.snapshot ?
+      '<p class="badge ' + (changes.some(c => c.significant) ? 'warning' : 'neutral') + '">' + icon(changes.length ? 'alert' : 'check') +
+      ' ' + changes.length + ' financial change(s) awaiting review</p>' + facts([['Sample annual revenue', money(c.snapshot.revenue)], ['Sample equipment value', money(c.snapshot.equipment)], ['Sample inventory value', money(c.snapshot.inventory)]]) : '';
+  }
+  function syncAccounting(automatic = false) {
+    if (processing || pending) {
+      if (!automatic) message('accounting-feedback', 'Finish or go back from your current change review before syncing again.');
+      return;
+    }
+    try {
+      Shield.refresh();
+      if (automatic && !A.due(Shield.state)) return;
+      const changes = A.sync(Shield.state);
+      const notice = save();
+      renderAccounting();
+      message('accounting-feedback', (automatic ? 'Automatic sample sync completed. ' : 'Sample sync completed. ') +
+        changes.length + ' financial change(s) detected. Review synced figures to confirm the update.' + notice);
+    } catch (error) { message('accounting-feedback', error.message); }
+  }
+  $('connect-accounting').addEventListener('click', () => {
+    if (processing) return;
+    Shield.refresh();
+    A.connect(Shield.state);
+    const notice = save();
+    renderAccounting();
+    message('accounting-feedback', 'Sample Xero organisation connected. Choose Sync now to load fictional financial figures.' + notice);
+  });
+  $('disconnect-accounting').addEventListener('click', () => {
+    if (processing) return;
+    Shield.refresh();
+    A.disconnect(Shield.state);
+    if (pending?.source === 'Xero sample sync') invalidate();
+    const notice = save();
+    renderAccounting();
+    message('accounting-feedback', 'Sample Xero disconnected. Automatic checks stopped. Previously confirmed business records remain in your history.' + notice);
+    $('connect-accounting').focus();
+  });
+  $('accounting-scenario').addEventListener('change', () => {
+    if (processing) return;
+    const scenario = $('accounting-scenario').value;
+    Shield.refresh();
+    A.setScenario(Shield.state, scenario);
+    const notice = save();
+    renderAccounting();
+    message('accounting-feedback', 'Sample scenario saved. Sync now or wait for the next automatic check to detect it.' + notice);
+  });
+  $('accounting-auto').addEventListener('change', () => {
+    if (processing) return;
+    const enabled = $('accounting-auto').checked;
+    try {
+      Shield.refresh();
+      A.setAuto(Shield.state, enabled);
+      const notice = save();
+      renderAccounting();
+      message('accounting-feedback', (enabled ? 'Automatic sample checks enabled while this page stays open.' : 'Automatic sample checks turned off.') + notice);
+    } catch (error) { renderAccounting(); message('accounting-feedback', error.message); }
+  });
+  $('sync-accounting').addEventListener('click', () => syncAccounting());
+  $('review-accounting').addEventListener('click', () => {
+    if (processing) return;
+    try {
+      Shield.refresh();
+      selectedMethod = 'accounting';
+      previewUpdate(A.draft(Shield.state), 'Xero sample sync', 'Fictional Xero figures in SGD. Sample sync: ' + A.init(Shield.state).lastSync);
+    } catch (error) { message('accounting-feedback', error.message); }
+  });
   function fields(container, keys, values) {
     $(container).innerHTML = keys.map(key => {
       const f = R.fields[key];
@@ -128,6 +209,7 @@
     selectedMethod = method;
     $('manual-panel').hidden = method !== 'manual';
     $('upload-panel').hidden = method !== 'upload';
+    $('accounting-panel').hidden = method !== 'accounting';
     document.querySelectorAll('[data-method]').forEach(button => button.setAttribute('aria-expanded', String(button.dataset.method === method)));
     if (method === 'manual') fillManual();
     focus(method + '-title');
@@ -144,8 +226,11 @@
     const updated = { ...monitor().business };
     const values = Shield.formValues(form);
     for (const key of Object.keys(R.fields)) if (key in values) updated[key] = R.fields[key].numeric ? Number(values[key]) : values[key];
+    previewUpdate(updated, source, values.details || '');
+  }
+  function previewUpdate(updated, source, details) {
     try { R.validate(updated); } catch (error) { message('change-feedback', error.message); return; }
-    pending = { updated, source, details: values.details || '', documentName: source === 'Financial upload' ? documentName : '', baseline: JSON.stringify(monitor().business) };
+    pending = { updated, source, details, documentName: source === 'Financial upload' ? documentName : '', baseline: JSON.stringify(monitor().business) };
     message('preview-source', source + (pending.documentName ? ' · ' + pending.documentName + ' · Simulated extraction' : '') + ' · Detected ' + date(ShieldDemoData.dateFromToday()));
     $('comparison').innerHTML = comparison(R.diff(monitor().business, updated));
     $('change-preview').hidden = false;
@@ -161,7 +246,7 @@
   }
   function renderAssessment() {
     const result = monitor().assessment;
-    $('assessment-results').innerHTML = !result ? empty('shield', 'Complete either update method to reassess coverage against your existing policies.')
+    $('assessment-results').innerHTML = !result ? empty('shield', 'Complete an update method to reassess coverage against your existing policies.')
       : '<div class="stack"><p class="assessment-status ' + (result.gaps.length ? 'needs-attention' : 'review-success') + '">' +
         icon(result.gaps.length ? 'alert' : 'check') + (result.gaps.length ? result.gaps.length + ' potential coverage shortfall(s) identified' : 'Reassessment successful — no potential coverage gaps identified in the assessed asset limits.') + '</p>' +
         '<p>Completed ' + date(result.date) + ' · ' + esc(result.source) + '. Based on policy records at that time.</p>' +
@@ -179,7 +264,7 @@
     return '<article class="review-notification ' + n.type + (n.read ? ' is-read' : '') + '"' + (history ? ' id="notification-' + esc(n.id) + '"' : '') + '>' +
       '<div class="section-row"><span class="badge ' + (n.type === 'gap' ? 'warning' : '') + '">' + icon(n.type === 'gap' ? 'alert' : 'calendar') + (n.type === 'gap' ? 'Coverage gap alert' : 'Periodic review reminder') + '</span><span>' + status + ' · ' + (n.read ? 'Read' : 'Unread') + '</span></div>' +
       '<h3>' + esc(n.title) + '</h3><p>' + esc(timestamp(n.createdAt)) + (n.simulated ? ' · Scheduled-date simulation' : '') + '</p>' +
-      (n.type === 'gap' ? coverage(n.coverage) : '<p>' + esc(n.frequency) + ' review scheduled for ' + date(n.due) + '. Update your business information using either method above.</p>') +
+      (n.type === 'gap' ? coverage(n.coverage) : '<p>' + esc(n.frequency) + ' review scheduled for ' + date(n.due) + '. Update your business information using a tracker method above.</p>') +
       '<div class="actions">' + (n.type === 'gap' ? '<button type="button" class="secondary" data-review-recommendations>Review recommended coverage</button>' : '<a href="#business-tracker">Open Business Change Tracker</a>') +
       '<button type="button" class="secondary" data-read="' + esc(n.id) + '">' + (n.read ? 'Mark unread' : 'Mark read') + '</button></div>' +
       (history ? '<details><summary>Email preview · ' + esc(n.email.status) + '</summary><p><strong>Simulation only — no actual email delivery.</strong></p><p>To: ' + esc(n.email.to || 'Save a notification email in preferences') + '</p><p>Subject: ' + esc(n.email.subject) + '</p><pre class="email-preview">' + esc(n.email.body) + '</pre>' +
@@ -222,6 +307,7 @@
       '<p class="review-note">' + (c.reassessed ? 'Reassessment completed' : 'Previous business change record') + '</p></div></details>').join('') || '<p class="empty-state">No confirmed business changes yet. Changes appear after you confirm a business check-in.</p>';
     renderAssessment();
     renderNotifications();
+    renderAccounting();
     if (!$('coverage-recommendations').hidden) renderRecommendations();
   }
   document.querySelectorAll('[data-method]').forEach(button => button.addEventListener('click', () => choose(button.dataset.method)));
@@ -261,6 +347,7 @@
       financial.hidden = true;
       $('manual-panel').hidden = true;
       $('upload-panel').hidden = true;
+      $('accounting-panel').hidden = true;
       document.querySelectorAll('[data-method]').forEach(b => b.setAttribute('aria-expanded', 'false'));
       render();
       message('change-feedback', 'Reassessment completed. ' + (result.gaps.length ? 'Coverage gap alerts and simulated email previews are ready.' : 'No potential coverage gap identified in the assessed limits.') + ' Your next review date has been updated.' + notice);
@@ -373,6 +460,15 @@
   window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
   render();
   fillManual();
+  // Browser-only simulation: no background server jobs or third-party API requests.
+  function checkAccountingSync() {
+    if (processing || pending || !A.due(Shield.state)) return;
+    syncAccounting(true);
+  }
+  // A lightweight due-time check avoids delaying the first sync by an extra
+  // minute when automatic checks are enabled between timer ticks.
+  setInterval(checkAccountingSync, 1000);
+  checkAccountingSync();
   if (registeredEmail) {
     preferences.elements.email.readOnly = true;
     message('email-context', 'Using your registered account email. Delivery is simulated; no email is actually sent.');
