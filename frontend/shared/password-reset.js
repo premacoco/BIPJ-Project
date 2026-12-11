@@ -11,12 +11,9 @@
   }
 
   if (step === 'request') {
-    if (pending?.email) form.elements.email.value = pending.email;
-    fetch('/api/auth/demo').then(response => response.ok ? response.json() : null).then(demo => {
-      if (!demo?.enabled) return;
-      document.getElementById('issued-reset-option').hidden = false;
-      form.elements.issuedCode.disabled = false;
-    }).catch(() => { /* The reset form remains available. */ });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) form.reset();
+    });
   } else if (!pending?.requestId || !pending.email) {
     feedback.textContent = 'Request a reset code to continue.';
     return;

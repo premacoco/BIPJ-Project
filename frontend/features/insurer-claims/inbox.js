@@ -59,7 +59,7 @@
         <h3>${tickets.length ? 'No matching tickets' : 'No tickets yet'}</h3>
         <p>${tickets.length ? 'Choose another status to see more tickets.' :
           `Submit the ticket from the SME Claims Centre on ${escape(window.location.host)} for ${escape(document.getElementById('insurer-organisation').textContent)}.`}</p>
-        ${tickets.length ? '' : '<a href="/features/insurance-management%20-Favian/claims.html">Open SME Claims Centre</a>'}
+        ${tickets.length ? '' : '<a href="/features/insurance-management/claims.html">Open SME Claims Centre</a>'}
       </div>`;
   }
 
