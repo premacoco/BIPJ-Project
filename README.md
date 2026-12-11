@@ -39,7 +39,7 @@ To test two accounts in one browser, open the same preview's **Log in** page in 
 
 ### Reset a password in the preview
 
-With `node preview.mjs --demo`, enter the email of a sample account you created in the same browser. Type any OTP or leave all six boxes empty, then choose a new password. The preview saves the new password and opens that account's workspace. An unregistered fictional email can walk through the screens. Regular registered accounts use an issued reset code even in demo mode.
+With `node preview.mjs --demo`, enter the email of an account you created in the same browser during the current preview. This works for **SME (sample)**, **SME (business setup)** and **Insurer (sample invite)**. Type any OTP or leave all six boxes empty, then choose a new password. The preview saves the password and signs you in. An unregistered fictional email can walk through the screens. Accounts outside the demo browser session use an issued code.
 
 To test an issued reset code:
 
@@ -48,7 +48,7 @@ To test an issued reset code:
 3. In the Node terminal, find **Password reset email** for your address and copy the six-digit **Reset code**. Enter it on **Enter your reset code** and click **Verify code**.
 4. On **Choose a new password**, enter and confirm the new password. Then log in with it. A successful reset signs that account out of its other tabs. Codes expire after 10 minutes and can be used once. Wait one minute before requesting a fresh code.
 
-The terminal acts as the test inbox for issued codes. One-click sample logins open the shared sample workspace directly. To test saving a password, create a sample account with an email and password first.
+The terminal acts as the test inbox for issued codes. One-click sample logins open the shared sample workspace directly. To test saving a password, create an account with an email and password first.
 
 ### Set up an SME Business Profile
 
@@ -113,12 +113,12 @@ After submission, the SME notification bell confirms each ticket and links direc
 | Aiden · H5 | `frontend/features/risk-assessment/` | `backend/src/features/risk-assessment/` |
 | Joel · H2 | `frontend/features/risk-xray/` | `backend/src/features/risk-xray/` |
 | Pham · H4 | `frontend/features/insurance-options/` | `backend/src/features/insurance-options/` |
-| Favian · H3 | `frontend/features/insurance-management -Favian/` and `frontend/features/insurer-claims -Favian/` | `backend/src/features/insurance-management/` |
+| Favian · H3 | `frontend/features/insurance-management/` and `frontend/features/insurer-claims/` | `backend/src/features/insurance-management/` |
 | Chris · H1 | `frontend/features/review-renewal/` | `backend/src/features/review-renewal/` (future only) |
 
 Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder. The business profile uses a page-specific script in `frontend/`.
 
-Favian's **Unified Insurance Management** feature contains **Overview** and **Claims Centre**, each with its own sidebar link. Open Claims Centre for one-time incident intake and insurer-specific draft checklists. The SME frontend files live in `frontend/features/insurance-management -Favian/`. The insurer inbox, ticket details, and notifications use `frontend/features/insurer-claims -Favian/` and the protected template `backend/src/views/insurer/claims.html`.
+Favian's **Unified Insurance Management** feature contains **Overview** and **Claims Centre**, each with its own sidebar link. Open Claims Centre for one-time incident intake and insurer-specific draft checklists. The SME frontend files live in `frontend/features/insurance-management/`. The insurer inbox, ticket details, and notifications use `frontend/features/insurer-claims/` and the protected template `backend/src/views/insurer/claims.html`.
 
 **My Policies & Gaps** has its own frontend folder in `frontend/features/policies-gaps/`.
 

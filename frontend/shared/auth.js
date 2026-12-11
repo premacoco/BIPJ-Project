@@ -97,6 +97,9 @@
     }).catch(() => { /* The standard login form is usable without sample accounts. */ });
   }
   if (form.getAttribute('action') === '/api/auth/login') {
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) form.reset();
+    });
     if (search.get('registered') === '1') feedback.textContent = 'Account created. Log in to continue.';
     if (search.get('reset') === '1') feedback.textContent = 'Password updated. Log in with your new password.';
     if (search.get('samplePasswordReset') === '1') feedback.textContent = 'Reset walkthrough complete. Create a sample account to try saving a new password.';

@@ -15,7 +15,7 @@ import { createPasswordResets, resetMinutes } from './password-resets.js';
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'shield_session';
 const sessionSeconds = 8 * 60 * 60;
-const smeDashboard = '/features/insurance-management%20-Favian/dashboard.html';
+const smeDashboard = '/features/insurance-management/dashboard.html';
 const insurerView = new URL('./views/insurer/claims.html', import.meta.url);
 const insurerPoliciesView = new URL('./views/insurer/policies.html', import.meta.url);
 const insurerOverviewView = new URL('./views/insurer/overview.html', import.meta.url);
@@ -155,7 +155,7 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     const account = accountFor(request, accountId);
     if (account) session.accountsById.delete(account.id);
     const headers = {};
-    if (!session || (!session.sample && session.accountsById.size === 0)) {
+    if (!session || (!session.sample && !session.demoSmeAccounts?.size && session.accountsById.size === 0)) {
       sessions.delete(sessionToken(request));
       headers['Set-Cookie'] = cookie('', 0);
     }
@@ -277,7 +277,13 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     }
     accounts.set(email, account);
     if (account.role === 'sme') {
-      respond(response, 201, { destination: '/login.html?registered=1' });
+      if (demoEnabled) {
+        const { session, headers } = beginSession(request);
+        (session.demoSmeAccounts ??= new Set()).add(account.id);
+        respond(response, 201, { destination: '/login.html?registered=1' }, headers);
+      } else {
+        respond(response, 201, { destination: '/login.html?registered=1' });
+      }
     } else {
       signIn(request, response, account, 201);
     }
@@ -300,12 +306,21 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     for (const session of sessions.values()) session.accountsById.delete(account.id);
   }
 
-  async function handleSamplePasswordReset(request, response, path, body, email) {
+  function accountForSampleReset(request, email) {
+    const session = browserSession(request);
+    const account = registeredAccount(request, email);
+    if (account && (session?.sample?.signupAccounts.get(email) === account || session?.demoSmeAccounts?.has(account.id))) {
+      return account;
+    }
+  }
+
+  async function handleSamplePasswordReset(request, response, path, body, email, account) {
     // Keep simulated codes in the current browser session and separate from issued codes.
+    const accountKey = account?.id ?? email;
     if (path.endsWith('/request')) {
       const { session, headers } = beginSession(request);
       session.samplePasswordResets ??= createPasswordResets({ sample: true });
-      const { id } = session.samplePasswordResets.issue(email);
+      const { id } = session.samplePasswordResets.issue(accountKey);
       respond(response, 202, { requestId: id, sample: true }, headers);
       return;
     }
@@ -313,23 +328,22 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
     const session = browserSession(request);
     const resets = session?.samplePasswordResets;
     if (path.endsWith('/verify')) {
-      const token = resets?.verify(email, body.requestId);
+      const token = resets?.verify(accountKey, body.requestId);
       if (token) respond(response, 200, { resetToken: token });
       else respond(response, 400, { error: 'Request a new sample reset to continue.' });
       return;
     }
 
-    const challenge = resets?.authorise(email, body.requestId, body.resetToken);
+    const challenge = resets?.authorise(accountKey, body.requestId, body.resetToken);
     if (!challenge) {
       respond(response, 400, { error: 'Request a new sample reset to continue.' });
       return;
     }
-    const account = session.sample?.signupAccounts.get(email);
     const salt = account ? randomBytes(16) : null;
     const key = salt ? await deriveKey(body.password, salt, 64) : null;
     if (browserSession(request) !== session || session.samplePasswordResets !== resets ||
-        session.sample?.signupAccounts.get(email) !== account ||
-        !resets.consume(email, challenge)) {
+        accountForSampleReset(request, email) !== account ||
+        !resets.consume(accountKey, challenge)) {
       respond(response, 400, { error: 'Request a new sample reset to continue.' });
       return;
     }
@@ -362,10 +376,13 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       return;
     }
     const account = registeredAccount(request, email);
-    const sampleRequest = body.issuedCode !== 'on' && (!account || Boolean(account.sample));
-    if (demoEnabled && (path.endsWith('/request') ? sampleRequest : body.sample === true)) {
-      await handleSamplePasswordReset(request, response, path, body, email);
-      return;
+    if (demoEnabled) {
+      const sampleAccount = accountForSampleReset(request, email);
+      const sampleRequest = !account || Boolean(sampleAccount);
+      if (path.endsWith('/request') ? sampleRequest : body.sample === true) {
+        await handleSamplePasswordReset(request, response, path, body, email, sampleAccount);
+        return;
+      }
     }
     const accountKey = account?.id ?? email;
     if (path.endsWith('/request')) {
