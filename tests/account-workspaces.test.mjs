@@ -42,17 +42,20 @@ test('both sign-ins open workspace pages with loadable scripts and styles', { ti
         assert.match(asset.headers.get('content-type'), path.endsWith('.css') ? /css/ : /javascript/);
         await asset.arrayBuffer();
       }
-      return new URL(response.url);
+      return { url: new URL(response.url), html };
     }
 
     const sme = await openRole('sme');
     const dashboard = await checkPage(sme.destination, sme.cookie, /<h1>Overview<\/h1>/);
-    await checkPage(new URL('./claims.html', dashboard), sme.cookie, /<h1>Claims Centre<\/h1>/);
+    await checkPage(new URL('./claims.html', dashboard.url), sme.cookie, /<h1>Claims Centre<\/h1>/);
 
     const insurer = await openRole('insurer');
     const overview = await checkPage(insurer.destination, insurer.cookie, /<h1>Insurer overview<\/h1>/);
-    await checkPage(new URL('./insurer', overview), insurer.cookie, /Claims inbox/);
-    await checkPage(new URL('./policies', overview), insurer.cookie, /Issued policies/);
+    const inbox = overview.html.match(/href="([^"]+)">Claims inbox<\/a>/)?.[1];
+    const policies = overview.html.match(/href="([^"]+)">Policies<\/a>/)?.[1];
+    assert.ok(inbox && policies, 'Insurer navigation links');
+    await checkPage(new URL(inbox, overview.url), insurer.cookie, /Claims inbox/);
+    await checkPage(new URL(policies, overview.url), insurer.cookie, /Issued policies/);
   } finally {
     output.close();
     server.kill();
