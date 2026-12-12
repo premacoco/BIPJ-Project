@@ -457,6 +457,12 @@
     Shield.state.autoBundleApplied = false;
     Shield.save();
     Shield.notify('bundle-feedback', `${option.name} added to your bundle.`);
+    const cartCount = selectedOptions().length + (window.ShieldRenewal?.cartItems(Shield.state).length ?? 0);
+    Shield.toast?.({
+      title: 'Policy added to cart',
+      message: `${option.name} (${Shield.money(option.premium)} / yr) · ${cartCount} ${cartCount === 1 ? 'item' : 'items'} in cart`,
+      openCart: true
+    });
     render();
     renderBundle();
     renderCustomisedBundle();
@@ -472,6 +478,14 @@
     Shield.state.autoBundleApplied = false;
     Shield.save();
     Shield.notify('bundle-feedback', option ? `${option.name} removed from your bundle.` : 'Policy removed from your bundle.');
+    const remaining = selectedOptions().length + (window.ShieldRenewal?.cartItems(Shield.state).length ?? 0);
+    Shield.toast?.({
+      title: 'Removed from cart',
+      message: remaining
+        ? `${option?.name || 'Policy'} removed · ${remaining} ${remaining === 1 ? 'item' : 'items'} left in cart`
+        : `${option?.name || 'Policy'} removed · Cart is now empty`,
+      tone: 'neutral'
+    });
     render();
     renderBundle();
     renderCustomisedBundle();
@@ -486,6 +500,11 @@
     Shield.state.autoBundleApplied = true;
     Shield.save();
     Shield.notify('bundle-feedback', `Customised gap bundle selected (${recommendation.options.map(option => option.name).join(' + ')}).`);
+    Shield.toast?.({
+      title: 'Bundle added to cart',
+      message: `${recommendation.options.map(option => option.name).join(' + ')} (${recommendation.options.length} ${recommendation.options.length === 1 ? 'policy' : 'policies'})`,
+      openCart: true
+    });
     render();
     renderBundle();
     renderCustomisedBundle();
