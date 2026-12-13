@@ -63,6 +63,154 @@
   margin-top: 0.5rem;
 }
 
+/* Guided tour: a spotlight on one part of the page and a card that explains it. */
+.xray-tour-start {
+  display: inline-flex;
+  align-items: center;
+  min-height: auto;
+  padding: 0.2rem 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.xray-tour-start:hover {
+  background: none;
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.xray-tour-start:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.xray-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.xray-tour-spotlight {
+  position: fixed;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 200vmax rgb(12 30 38 / 55%);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  transition: top 280ms ease, left 280ms ease, width 280ms ease, height 280ms ease;
+}
+.xray-tour-card {
+  position: fixed;
+  width: min(23rem, calc(100vw - 1.5rem));
+  padding: 1rem 1.1rem 1.05rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  box-shadow: 0 18px 44px rgb(12 30 38 / 28%);
+  pointer-events: auto;
+  transition: opacity 160ms ease, top 280ms ease, left 280ms ease;
+}
+.xray-tour-card:focus {
+  outline: none;
+}
+.xray-tour.is-moving .xray-tour-card {
+  opacity: 0;
+}
+.xray-tour-card.is-docked {
+  top: auto;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  width: auto;
+}
+.xray-tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.xray-tour-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.xray-tour-close {
+  min-height: auto;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  margin: -0.35rem -0.45rem 0 0;
+  background: none;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.xray-tour-close:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+.xray-tour-card h3 {
+  margin: 0.35rem 0 0.3rem;
+  font-size: 1.08rem;
+}
+.xray-tour-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.xray-tour-dots {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.9rem;
+}
+.xray-tour-dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--line);
+  transition: background 160ms ease, width 160ms ease;
+}
+.xray-tour-dots span.is-on {
+  width: 1.1rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.xray-tour-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+.xray-tour-actions button {
+  min-height: 2.4rem;
+  padding: 0.45rem 0.95rem;
+}
+.xray-tour-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .xray-tour-spotlight,
+  .xray-tour-card,
+  .xray-tour-dots span {
+    transition: none;
+  }
+}
+@media print {
+  .xray-tour {
+    display: none;
+  }
+}
+
 /* Report header: title and provenance on the left, actions on the right. */
 .xray-report-head {
   display: flex;
