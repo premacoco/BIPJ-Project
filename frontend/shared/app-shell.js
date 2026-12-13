@@ -69,14 +69,17 @@ window.ShieldShell = (() => {
             <a href="${root}features/review-renewal/index.html">Review &amp; Renewal</a>
           </section>
         </details>
-      </header>`;
+      </header>
+      <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>`;
 
     shell.querySelector('[data-organisation]').textContent = organisation;
     bindNavigation(shell);
     bindSmeSession(shell);
+    const cartMenu = shell.querySelector('[data-bundle-cart]');
     return {
       updateTickets: bindTicketNotifications(shell.querySelector('[data-sme-notifications]'), root, notificationOptions),
-      updateCart: bindBundleCart(shell.querySelector('[data-bundle-cart]'), root, notificationOptions)
+      updateCart: bindBundleCart(cartMenu, root, notificationOptions),
+      showToast: bindToasts(shell, cartMenu)
     };
   }
 
@@ -252,6 +255,7 @@ window.ShieldShell = (() => {
     menu.addEventListener('click', event => {
       const removeButton = event.target.closest('[data-cart-remove]');
       if (removeButton) {
+        event.stopPropagation();
         removeCartItem?.(removeButton.dataset.cartRemove);
         update();
         return;
@@ -264,13 +268,82 @@ window.ShieldShell = (() => {
       }
     });
 
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        summaryTrigger.focus();
+      }
+    });
+
     window.addEventListener('storage', event => {
       if (event.key === storageKey) update();
     });
 
-    bindNotificationMenu(menu);
     update();
     return update;
+  }
+
+  function bindToasts(shell, cartMenu) {
+    const region = shell.querySelector('[data-toast-region]');
+    if (!region) return () => {};
+
+    return ({ title = 'Notification', message = '', openCart = false, tone = 'success', duration = 4500 } = {}) => {
+      const toast = document.createElement('div');
+      toast.className = tone === 'neutral' ? 'toast toast-neutral' : 'toast';
+      toast.setAttribute('role', 'status');
+
+      const icon = document.createElement('span');
+      icon.className = 'toast-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = tone === 'neutral' ? '−' : '✓';
+
+      const body = document.createElement('div');
+      body.className = 'toast-body';
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      body.appendChild(heading);
+      if (message) {
+        const text = document.createElement('p');
+        text.textContent = message;
+        body.appendChild(text);
+      }
+
+      const dismiss = () => {
+        clearTimeout(timer);
+        toast.remove();
+      };
+
+      if (openCart && cartMenu) {
+        const actions = document.createElement('div');
+        actions.className = 'toast-actions';
+        const viewButton = document.createElement('button');
+        viewButton.type = 'button';
+        viewButton.className = 'text-button';
+        viewButton.textContent = 'View cart';
+        viewButton.addEventListener('click', () => {
+          cartMenu.open = true;
+          cartMenu.querySelector('summary')?.focus();
+          dismiss();
+        });
+        actions.appendChild(viewButton);
+        body.appendChild(actions);
+      }
+
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.className = 'toast-dismiss';
+      closeButton.setAttribute('aria-label', 'Dismiss notification');
+      closeButton.textContent = '×';
+      closeButton.addEventListener('click', dismiss);
+
+      toast.append(icon, body, closeButton);
+      while (region.children.length >= 3) region.firstElementChild.remove();
+      region.appendChild(toast);
+
+      let timer = setTimeout(dismiss, duration);
+      toast.addEventListener('mouseenter', () => clearTimeout(timer));
+      toast.addEventListener('mouseleave', () => { timer = setTimeout(dismiss, 2000); });
+    };
   }
 
   function bindNavigation(shell) {

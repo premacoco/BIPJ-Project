@@ -29,8 +29,50 @@
   const workspace = Shield.smeWorkspace;
   const loginProfile = workspace?.businessProfile ?? Shield.state.profile ?? {};
   const defaultOrganisation = loginProfile.name || '';
+  const defaultUen = loginProfile.uen || '';
   const defaultAddress = loginProfile.address || loginProfile.location || '';
   const defaultEmail = workspace?.accountEmail || loginProfile.email || '';
+  const defaultQrReference = `SGQR-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+  function renderSampleQrSvg(seed) {
+    const size = 21;
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i += 1) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    const inFinder = (r, c, r0, c0) => r >= r0 && r < r0 + 7 && c >= c0 && c < c0 + 7;
+    const finderDark = (r, c, r0, c0) => {
+      const dr = r - r0;
+      const dc = c - c0;
+      return dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+    };
+    let path = '';
+    for (let r = 0; r < size; r += 1) {
+      for (let c = 0; c < size; c += 1) {
+        let dark = false;
+        if (inFinder(r, c, 0, 0)) dark = finderDark(r, c, 0, 0);
+        else if (inFinder(r, c, 0, 14)) dark = finderDark(r, c, 0, 14);
+        else if (inFinder(r, c, 14, 0)) dark = finderDark(r, c, 14, 0);
+        else if ((r === 7 && (c <= 7 || c >= 13)) || (c === 7 && (r <= 7 || r >= 13)) ||
+                 (r === 13 && c <= 7) || (c === 13 && r <= 7)) {
+          dark = false;
+        } else if (r === 6 || c === 6) {
+          dark = (r + c) % 2 === 0;
+        } else if (r === 13 && c === 8) {
+          dark = true;
+        } else {
+          const cellHash = Math.imul(hash ^ ((r * 31 + c) * 2654435761), 2246822519) >>> 0;
+          dark = ((cellHash >>> 3) & 1) === 1;
+        }
+        if (dark) path += `M${c + 2} ${r + 2}h1v1h-1z`;
+      }
+    }
+    return `<svg class="qr-code-svg" viewBox="0 0 25 25" role="img" aria-label="Sample QR payment code">` +
+      `<rect width="25" height="25" rx="1.2" fill="#ffffff"/>` +
+      `<path d="${path}" fill="#102e37"/>` +
+      `</svg>`;
+  }
 
   container.innerHTML = `
     <div class="two-columns">
@@ -60,23 +102,97 @@
         <form id="payment-form">
           <label>Payment method
             <select name="method" required>
-              <option>Corporate card</option>
-              <option>PayNow Corporate</option>
-              <option>GIRO</option>
+              <option value="Corporate card">Corporate card</option>
+              <option value="QR code payment">QR code payment</option>
+              <option value="GIRO">GIRO</option>
             </select>
           </label>
-          <label>Card number (fictional)
-            <input name="cardNumber" type="text" inputmode="numeric" autocomplete="off" required minlength="13" maxlength="23" placeholder="0000 0000 0000 0000">
-          </label>
-          <label>Billing organisation
-            <input name="organisation" required maxlength="100" value="${escape(defaultOrganisation)}">
-          </label>
-          <label>Billing address
-            <textarea name="billingAddress" rows="2" required maxlength="300" placeholder="Registered business or billing address">${escape(defaultAddress)}</textarea>
-          </label>
-          <label>Billing email (fictional)
-            <input name="email" type="email" required maxlength="120" value="${escape(defaultEmail)}" placeholder="finance@example.test">
-          </label>
+          <div class="method-fields" data-method-fields="Corporate card">
+            <label>Card number (fictional)
+              <input name="cardNumber" type="text" inputmode="numeric" autocomplete="off" required minlength="13" maxlength="23" placeholder="0000 0000 0000 0000">
+            </label>
+            <label>Billing organisation
+              <input name="organisation" required maxlength="100" value="${escape(defaultOrganisation)}">
+            </label>
+            <label>Billing address
+              <textarea name="billingAddress" rows="2" required maxlength="300" placeholder="Registered business or billing address">${escape(defaultAddress)}</textarea>
+            </label>
+            <label>Billing email (fictional)
+              <input name="email" type="email" required maxlength="120" value="${escape(defaultEmail)}" placeholder="finance@example.test">
+            </label>
+          </div>
+          <div class="method-fields" data-method-fields="QR code payment" hidden>
+            <div class="qr-payment-box">
+              <div class="qr-code-frame" data-qr-svg>
+                ${renderSampleQrSvg(`${defaultQrReference}:${totalPremium}`)}
+              </div>
+              <div class="qr-meta">
+                <span class="badge">Sample QR payment</span>
+                <strong>SME SHIELD AI PTE. LTD.</strong>
+                <p class="qr-amount">Amount due: <strong>${money(totalPremium)}</strong></p>
+                <p>Sample UEN: <strong>202601234K</strong> · Ref: <strong data-qr-ref-preview>${escape(defaultQrReference)}</strong></p>
+                <p class="qr-hint">Scan this sample QR code with your corporate banking app, then confirm the fictional transaction reference below.</p>
+              </div>
+            </div>
+            <label>QR transaction reference (fictional)
+              <input name="qrReference" required maxlength="40" value="${escape(defaultQrReference)}" placeholder="e.g. SGQR-8F4K2M" disabled>
+            </label>
+            <label>Billing organisation
+              <input name="organisation" required maxlength="100" value="${escape(defaultOrganisation)}" disabled>
+            </label>
+            <label>Billing address
+              <textarea name="billingAddress" rows="2" required maxlength="300" placeholder="Registered business or billing address" disabled>${escape(defaultAddress)}</textarea>
+            </label>
+            <label>Billing email (fictional)
+              <input name="email" type="email" required maxlength="120" value="${escape(defaultEmail)}" placeholder="finance@example.test" disabled>
+            </label>
+          </div>
+          <div class="method-fields" data-method-fields="GIRO" hidden>
+            <div class="giro-mandate-note">
+              <span class="badge">Sample GIRO Direct Debit</span>
+              <p>Set up a fictional Interbank GIRO arrangement with <strong>SME SHIELD AI PTE. LTD.</strong> for automatic premium deduction.</p>
+            </div>
+            <div class="form-grid">
+              <label>Bank name
+                <select name="giroBank" required disabled>
+                  <option value="">Select corporate bank</option>
+                  <option value="DBS / POSB">DBS / POSB</option>
+                  <option value="OCBC Bank">OCBC Bank</option>
+                  <option value="United Overseas Bank (UOB)">United Overseas Bank (UOB)</option>
+                  <option value="Standard Chartered Bank">Standard Chartered Bank</option>
+                  <option value="Maybank Singapore">Maybank Singapore</option>
+                  <option value="HSBC Singapore">HSBC Singapore</option>
+                </select>
+              </label>
+              <label>Bank account number (fictional)
+                <input name="giroAccountNumber" type="text" inputmode="numeric" autocomplete="off" required minlength="7" maxlength="20" placeholder="001-234567-8" disabled>
+              </label>
+            </div>
+            <div class="form-grid">
+              <label>Bank account holder name
+                <input name="giroAccountHolder" required maxlength="100" value="${escape(defaultOrganisation)}" placeholder="Registered company name" disabled>
+              </label>
+              <label>Business UEN / entity reference
+                <input name="giroUen" required maxlength="30" value="${escape(defaultUen)}" placeholder="e.g. 202412345K" disabled>
+              </label>
+            </div>
+            <label>Deduction frequency
+              <select name="giroFrequency" required disabled>
+                <option value="Annual deduction">Annual deduction (${money(totalPremium)} / year)</option>
+                <option value="Monthly instalments">Monthly instalments (12 × ${money(Math.ceil(totalPremium / 12))})</option>
+              </select>
+            </label>
+            <label>Account holder registered address
+              <textarea name="giroAddress" rows="2" required maxlength="300" placeholder="Registered business address on bank mandate" disabled>${escape(defaultAddress)}</textarea>
+            </label>
+            <label>GIRO deduction advice email (fictional)
+              <input name="giroEmail" type="email" required maxlength="120" value="${escape(defaultEmail)}" placeholder="finance@example.test" disabled>
+            </label>
+            <label class="checkbox">
+              <input type="checkbox" name="giroAuthorise" required disabled>
+              I authorise sample GIRO direct debit deductions from the nominated corporate bank account.
+            </label>
+          </div>
           <label class="checkbox">
             <input type="checkbox" name="confirm" required>
             I understand this checkout uses fictional payment information.
@@ -103,7 +219,43 @@
 
   const form = document.getElementById('payment-form');
   const submit = form.querySelector('[type="submit"]');
+  const queryAll = selector => (typeof form.querySelectorAll === 'function' ? [...form.querySelectorAll(selector)] : []);
+  const methodSelect = form.elements.namedItem('method');
   let paid = false;
+
+  function syncPaymentMethodFields(clearFeedback = false) {
+    const activeMethod = methodSelect?.value || 'Corporate card';
+    for (const section of queryAll('[data-method-fields]')) {
+      const isActive = section.dataset.methodFields === activeMethod;
+      section.hidden = !isActive;
+      const controls = typeof section.querySelectorAll === 'function'
+        ? section.querySelectorAll('input, select, textarea')
+        : [];
+      for (const control of controls) {
+        control.disabled = !isActive;
+      }
+    }
+    if ('textContent' in submit) {
+      submit.textContent = activeMethod === 'GIRO'
+        ? `Record sample GIRO arrangement (${money(totalPremium)})`
+        : `Record sample payment (${money(totalPremium)})`;
+    }
+    if (clearFeedback) {
+      const feedbackEl = document.getElementById('payment-feedback');
+      if (feedbackEl && 'textContent' in feedbackEl) feedbackEl.textContent = '';
+    }
+  }
+  syncPaymentMethodFields();
+  methodSelect?.addEventListener?.('change', () => syncPaymentMethodFields(true));
+
+  const qrRefInput = queryAll('input[name="qrReference"]')[0];
+  const qrRefPreview = queryAll('[data-qr-ref-preview]')[0];
+  const qrSvgWrap = queryAll('[data-qr-svg]')[0];
+  qrRefInput?.addEventListener?.('input', () => {
+    const nextRef = qrRefInput.value.trim() || defaultQrReference;
+    if (qrRefPreview) qrRefPreview.textContent = nextRef;
+    if (qrSvgWrap) qrSvgWrap.innerHTML = renderSampleQrSvg(`${nextRef}:${totalPremium}`);
+  });
 
   async function autofillFromSession() {
     if (typeof fetch !== 'function') return;
@@ -116,13 +268,13 @@
       const account = await response.json();
       if (account?.role !== 'sme') return;
 
-      const emailField = form.elements.namedItem('email');
-      const orgField = form.elements.namedItem('organisation');
-      if (emailField && !emailField.value && account.email) {
-        emailField.value = account.email;
+      const emailFields = queryAll('input[name="email"], input[name="giroEmail"]');
+      const orgFields = queryAll('input[name="organisation"], input[name="giroAccountHolder"]');
+      for (const field of emailFields) {
+        if (!field.value && account.email) field.value = account.email;
       }
-      if (orgField && !orgField.value && account.displayName) {
-        orgField.value = account.displayName;
+      for (const field of orgFields) {
+        if (!field.value && account.displayName) field.value = account.displayName;
       }
     } catch {
       // Static preview or offline session; synchronous profile defaults remain in place.
@@ -133,15 +285,50 @@
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (paid || submit.disabled) return;
-    const { method, cardNumber, organisation, billingAddress, email, confirm } = Shield.formValues(form);
-    const cardLength = cardNumber.replace(/\s+/g, '').length;
-    if (!organisation || !billingAddress || !email || confirm !== 'on') {
-      Shield.notify('payment-feedback', 'Complete the sample billing details and confirm the checkout notice.');
+    const values = Shield.formValues(form);
+    const method = values.method || 'Corporate card';
+    if (!['Corporate card', 'QR code payment', 'GIRO'].includes(method)) {
+      Shield.notify('payment-feedback', 'Select a valid sample payment method.');
       return;
     }
-    if (cardLength < 13 || cardLength > 19) {
-      Shield.notify('payment-feedback', 'Enter a card number between 13 and 19 characters.');
+    const isGiro = method === 'GIRO';
+    const isQr = method === 'QR code payment';
+    const payerOrganisation = isGiro ? (values.giroAccountHolder || '') : (values.organisation || '');
+    const payerAddress = isGiro ? (values.giroAddress || '') : (values.billingAddress || '');
+    const payerEmail = isGiro ? (values.giroEmail || '') : (values.email || '');
+
+    if (!payerOrganisation || !payerAddress || !payerEmail || values.confirm !== 'on') {
+      Shield.notify('payment-feedback', isGiro
+        ? 'Complete all sample GIRO account details and confirm the checkout notice.'
+        : 'Complete the sample billing details and confirm the checkout notice.');
       return;
+    }
+    if (method === 'Corporate card') {
+      const cardLength = (values.cardNumber || '').replace(/\s+/g, '').length;
+      if (cardLength < 13 || cardLength > 19) {
+        Shield.notify('payment-feedback', 'Enter a card number between 13 and 19 characters.');
+        return;
+      }
+    } else if (isQr) {
+      const qrReference = (values.qrReference || '').trim();
+      if (qrReference.length < 4) {
+        Shield.notify('payment-feedback', 'Enter a fictional QR transaction reference (at least 4 characters).');
+        return;
+      }
+    } else if (isGiro) {
+      const giroDigits = (values.giroAccountNumber || '').replace(/[\s-]+/g, '');
+      if (!values.giroBank || !values.giroUen || !values.giroFrequency) {
+        Shield.notify('payment-feedback', 'Select a GIRO bank, enter your business UEN and choose a deduction frequency.');
+        return;
+      }
+      if (!/^\d{7,16}$/.test(giroDigits)) {
+        Shield.notify('payment-feedback', 'Enter a fictional bank account number between 7 and 16 digits.');
+        return;
+      }
+      if (values.giroAuthorise !== 'on') {
+        Shield.notify('payment-feedback', 'Authorise the sample GIRO direct debit mandate to proceed.');
+        return;
+      }
     }
 
     const reference = `PAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -224,14 +411,20 @@
     const singleUpdate = selected.length === 1 && updateOutcomes.length === 1;
     const legacyRenewals = renewed.filter(record => !record.updateTiming);
 
+    const maskedGiroAccount = isGiro
+      ? `•••• ${(values.giroAccountNumber || '').replace(/[\s-]+/g, '').slice(-4)}`
+      : '';
+
     container.innerHTML = `
       <section class="panel" aria-live="polite">
         <div class="section-row">
           <h2>${singleUpdate ? escape(updateOutcomes[0].title) : 'Payment record created'}</h2>
           <span class="badge">${escape(reference)}</span>
         </div>
-        <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(organisation)}</strong> (${escape(email)}).</p>
-        <p><strong>Billing address:</strong> ${escape(billingAddress)}</p>
+        <p>Sample payment of <strong>${money(totalPremium)}</strong> via <strong>${escape(method)}</strong> on ${date(today)} for <strong>${escape(payerOrganisation)}</strong> (${escape(payerEmail)}).</p>
+        ${isQr ? `<p><strong>QR transaction reference:</strong> ${escape(values.qrReference.trim())}</p>` : ''}
+        ${isGiro ? `<p><strong>GIRO mandate:</strong> ${escape(values.giroBank)} (${escape(maskedGiroAccount)}) · UEN ${escape(values.giroUen)} · ${escape(values.giroFrequency)}</p>` : ''}
+        <p><strong>${isGiro ? 'Registered address' : 'Billing address'}:</strong> ${escape(payerAddress)}</p>
         ${selectedOptions.length ? '<p>The selected fictional cover items have been added to your policy records and applied against your coverage gaps.</p>' : ''}
         ${workspace && selectedOptions.length ? '<p>Each insurer can see the cover it issued in its policy records.</p>' : ''}
         ${updateOutcomes.map(({ record, title, message }) => `${singleUpdate ? '' : '<h3>' + escape(title) + ' — ' + escape(record.policyName) + '</h3>'}<p>${escape(message)}</p>${record.updateTiming === 'renewal' && record.effectiveDate ? '<p>Renewal effective date: <strong>' + date(record.effectiveDate) + '</strong></p>' : ''}`).join('')}

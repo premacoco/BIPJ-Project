@@ -9,6 +9,7 @@ window.Shield = (() => {
   let storageAvailable = true;
   let updateTicketNotifications;
   let updateBundleCart;
+  let showToast;
   let insuranceOptions = window.ShieldInsuranceOptions ?? ShieldDemoData.insuranceOptions;
   const newBadgeTimers = new WeakMap();
 
@@ -435,17 +436,32 @@ window.Shield = (() => {
       return { selected, summary: summarizeBundle(selected) };
     },
     removeCartItem(id) {
+      const removedOption = insuranceOptions.find(item => item.id === id);
+      const removedRenewal = (state.renewalCart ?? []).find(item => item.id === id);
       if (state.bundle.includes(id)) {
         state.bundle = state.bundle.filter(itemId => itemId !== id);
         state.autoBundleApplied = false;
       }
       state.renewalCart = (state.renewalCart ?? []).filter(item => item.id !== id);
       save();
+      const removedName = removedOption?.name || removedRenewal?.offer?.policyName || 'Policy';
+      const remaining = [...new Set(state.bundle)].filter(itemId => {
+        const opt = insuranceOptions.find(item => item.id === itemId);
+        return opt && !isOptionPurchased(opt);
+      }).length + (window.ShieldRenewal?.cartItems(state).length ?? 0);
+      showToast?.({
+        title: 'Removed from cart',
+        message: remaining
+          ? `${removedName} removed · ${remaining} ${remaining === 1 ? 'item' : 'items'} left in cart`
+          : `${removedName} removed · Cart is now empty`,
+        tone: 'neutral'
+      });
       window.dispatchEvent(new CustomEvent('shield:bundle-updated'));
     }
   });
   updateTicketNotifications = shellHooks?.updateTickets;
   updateBundleCart = shellHooks?.updateCart;
+  showToast = shellHooks?.showToast;
   if (reviewMonitor) {
     function checkReviewSchedule() {
       if (reviewMonitor.checkDue(state)) {
@@ -476,6 +492,7 @@ window.Shield = (() => {
     get insuranceOptions() { return insuranceOptions; },
     refreshInsuranceOptions, newOptionBadge, expireNewOptionBadges,
     root, save, reset, escape, money, date, uid, notify, formValues, renewals, updateIssuedPolicies,
+    toast: options => showToast?.(options),
     gapExposure, totalUncovered, gapBreakdown, renderGapChart,
     summarizeBundle, renderBundleSummary, isOptionPurchased, isPurchasedPolicy
   };

@@ -100,3 +100,188 @@ for (const timing of ['renewal', 'now']) {
     }
   });
 }
+
+function bundleCheckout() {
+  const content = { innerHTML: '' };
+  const feedbackEl = { textContent: '' };
+  const button = { disabled: false, textContent: '' };
+  const methodListeners = {};
+  const methodSelect = {
+    value: 'Corporate card',
+    addEventListener(type, handler) { methodListeners[type] = handler; }
+  };
+  const makeSection = (method, hidden) => {
+    const controls = [{ disabled: hidden }, { disabled: hidden }];
+    return {
+      dataset: { methodFields: method },
+      hidden,
+      controls,
+      querySelectorAll: () => controls
+    };
+  };
+  const sections = [
+    makeSection('Corporate card', false),
+    makeSection('QR code payment', true),
+    makeSection('GIRO', true)
+  ];
+  const form = {
+    elements: { namedItem: name => (name === 'method' ? methodSelect : null) },
+    querySelector: () => button,
+    querySelectorAll: selector => (selector === '[data-method-fields]' ? sections : []),
+    addEventListener(type, handler) { this[type] = handler; }
+  };
+  const feedback = [];
+  const context = {
+    Date, Intl, crypto: webcrypto,
+    document: {
+      getElementById: id => {
+        if (id === 'payment-content') return content;
+        if (id === 'payment-feedback') return feedbackEl;
+        return form;
+      }
+    },
+    addEventListener() {}, location: { replace() {}, reload() {} }
+  };
+  context.window = context;
+  const read = path => readFileSync(new URL('../frontend/' + path, import.meta.url), 'utf8');
+  for (const path of ['shared/demo-data.js', 'shared/review-monitor.js', 'features/review-renewal/renewal.js']) {
+    runInNewContext(read(path), context);
+  }
+  const state = context.ShieldDemoData.create();
+  context.ShieldReview.init(state);
+  const option = context.ShieldDemoData.insuranceOptions[0];
+  state.bundle = [option.id];
+  let values = {};
+  context.Shield = {
+    state,
+    insuranceOptions: context.ShieldDemoData.insuranceOptions,
+    smeWorkspace: null,
+    isOptionPurchased: () => false,
+    uid: () => webcrypto.randomUUID(),
+    escape: value => String(value ?? ''),
+    money: value => '$' + value,
+    date: value => value,
+    summarizeBundle: selected => ({ totalPremium: selected.reduce((sum, item) => sum + item.premium, 0) }),
+    renderBundleSummary: () => '',
+    formValues: () => values,
+    refresh() {},
+    save: () => true,
+    notify: (id, message) => {
+      feedbackEl.textContent = message;
+      feedback.push(message);
+    },
+    gapExposure: () => ({ uncovered: 0, applied: [] })
+  };
+  runInNewContext(read('features/insurance-options/payment.js'), context);
+  return {
+    state, content, button, sections, methodSelect, feedback, feedbackEl,
+    setValues(next) { values = next; },
+    changeMethod(next) {
+      methodSelect.value = next;
+      methodListeners.change?.();
+    },
+    submit: () => form.submit({ preventDefault() {} })
+  };
+}
+
+test('checkout markup replaces PayNow Corporate with QR code payment and renders GIRO fields', () => {
+  const f = bundleCheckout();
+  assert.doesNotMatch(f.content.innerHTML, /PayNow Corporate/);
+  assert.match(f.content.innerHTML, /<option value="QR code payment">QR code payment<\/option>/);
+  assert.match(f.content.innerHTML, /class="qr-code-svg"/);
+  assert.match(f.content.innerHTML, /name="qrReference"/);
+  assert.match(f.content.innerHTML, /name="giroBank"/);
+  assert.match(f.content.innerHTML, /name="giroAccountNumber"/);
+  assert.match(f.content.innerHTML, /name="giroAccountHolder"[^>]*value="Meridian Goods"/);
+  assert.match(f.content.innerHTML, /name="giroUen"[^>]*value="SAMPLE-001"/);
+  assert.match(f.content.innerHTML, /name="giroFrequency"/);
+  assert.match(f.content.innerHTML, /name="giroAuthorise"/);
+
+  assert.equal(f.sections[0].hidden, false);
+  assert.equal(f.sections[1].hidden, true);
+  assert.equal(f.sections[2].hidden, true);
+
+  f.changeMethod('QR code payment');
+  assert.equal(f.sections[0].hidden, true);
+  assert.equal(f.sections[0].controls.every(control => control.disabled), true);
+  assert.equal(f.sections[1].hidden, false);
+  assert.equal(f.sections[1].controls.every(control => !control.disabled), true);
+  assert.equal(f.sections[2].hidden, true);
+
+  f.changeMethod('GIRO');
+  assert.equal(f.sections[1].hidden, true);
+  assert.equal(f.sections[2].hidden, false);
+  assert.equal(f.sections[2].controls.every(control => !control.disabled), true);
+  assert.match(f.button.textContent, /Record sample GIRO arrangement/);
+});
+
+test('QR code payment validates transaction reference and completes checkout without card number', async () => {
+  const f = bundleCheckout();
+  const initialCount = f.state.policies.length;
+  f.changeMethod('QR code payment');
+
+  f.setValues({
+    method: 'QR code payment',
+    qrReference: 'AB',
+    organisation: 'Meridian Goods',
+    billingAddress: '10 Anson Road, Singapore 079903',
+    email: 'finance@meridian.test',
+    confirm: 'on'
+  });
+  await f.submit();
+  assert.equal(f.state.policies.length, initialCount);
+  assert.match(f.feedback.at(-1), /QR transaction reference/);
+
+  f.setValues({
+    method: 'QR code payment',
+    qrReference: 'SGQR-9X4K2P',
+    organisation: 'Meridian Goods',
+    billingAddress: '10 Anson Road, Singapore 079903',
+    email: 'finance@meridian.test',
+    confirm: 'on'
+  });
+  await f.submit();
+  assert.ok(f.state.policies.length > initialCount);
+  assert.equal(f.state.bundle.length, 0);
+  assert.match(f.content.innerHTML, /<h2>Payment record created<\/h2>/);
+  assert.match(f.content.innerHTML, /via <strong>QR code payment<\/strong>/);
+  assert.match(f.content.innerHTML, /<strong>QR transaction reference:<\/strong> SGQR-9X4K2P/);
+});
+
+test('GIRO validates direct debit fields and completes checkout with masked account mandate', async () => {
+  const f = bundleCheckout();
+  const initialCount = f.state.policies.length;
+  f.changeMethod('GIRO');
+
+  const validGiro = {
+    method: 'GIRO',
+    giroBank: 'DBS / POSB',
+    giroAccountNumber: '001-234567-8',
+    giroAccountHolder: 'Meridian Goods',
+    giroUen: 'SAMPLE-001',
+    giroFrequency: 'Annual deduction',
+    giroAddress: '10 Anson Road, Singapore 079903',
+    giroEmail: 'finance@meridian.test',
+    giroAuthorise: 'on',
+    confirm: 'on'
+  };
+
+  f.setValues({ ...validGiro, giroAccountNumber: '12345' });
+  await f.submit();
+  assert.equal(f.state.policies.length, initialCount);
+  assert.match(f.feedback.at(-1), /bank account number between 7 and 16 digits/);
+
+  f.setValues({ ...validGiro, giroAuthorise: '' });
+  await f.submit();
+  assert.equal(f.state.policies.length, initialCount);
+  assert.match(f.feedback.at(-1), /Authorise the sample GIRO direct debit mandate/);
+
+  f.setValues(validGiro);
+  await f.submit();
+  assert.ok(f.state.policies.length > initialCount);
+  assert.equal(f.state.bundle.length, 0);
+  assert.match(f.content.innerHTML, /<h2>Payment record created<\/h2>/);
+  assert.match(f.content.innerHTML, /via <strong>GIRO<\/strong>/);
+  assert.match(f.content.innerHTML, /DBS \/ POSB \(•••• 5678\) · UEN SAMPLE-001 · Annual deduction/);
+  assert.match(f.content.innerHTML, /<strong>Registered address:<\/strong> 10 Anson Road, Singapore 079903/);
+});

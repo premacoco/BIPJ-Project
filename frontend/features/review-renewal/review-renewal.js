@@ -105,6 +105,11 @@
       render();
       $('renewal-success').innerHTML = icon('check') + '<div><strong>' + (endorsement ? 'Endorsement request added to cart.' : 'Renewal successfully added to cart.') + '</strong><p>' + (endorsement ? 'Complete sample checkout to submit your request for insurer review.' : 'Complete sample checkout to finish your renewal.') + esc(notice) + '</p><a href="#sme-cart-heading" data-view-renewal-cart>View cart</a></div><button type="button" class="text-button" data-dismiss-renewal-flash aria-label="Dismiss renewal success message">Dismiss</button>';
       document.querySelector('[data-bundle-cart]').open = true;
+      Shield.toast?.({
+        title: endorsement ? 'Endorsement added to cart' : 'Renewal added to cart',
+        message: `${renewalOffer.policyName} added to your bundle cart.`,
+        openCart: true
+      });
       $('renewal-success').focus();
     } catch (error) { message('renewal-feedback', error.message); }
   });
