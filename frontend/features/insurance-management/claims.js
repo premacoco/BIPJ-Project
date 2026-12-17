@@ -13,6 +13,17 @@
   const sourceKey = Shield.storageKey + '-ticket-source';
   const sampleSource = Shield.smeWorkspace?.sample?.source;
   const deliveryUrl = ShieldShell.accountPath('/api/preview/claim-tickets');
+  const aiStatusUrl = ShieldShell.accountPath('/api/ai/status');
+  const aiAssistUrl = ShieldShell.accountPath('/api/ai/claim-assist');
+  const analyseAiButton = document.getElementById('analyse-incident-ai');
+  const aiStatusBadge = document.getElementById('ai-status-badge');
+  const aiRoutingPreview = document.getElementById('ai-routing-preview');
+  const intakeExpensesDisclosure = document.getElementById('intake-expenses-disclosure');
+  const intakeExpenseRows = document.getElementById('intake-expense-rows');
+  const intakeAddExpense = document.getElementById('intake-add-expense');
+  const intakeExpenseTotal = document.getElementById('intake-expense-total');
+  let pendingAiRouting = null;
+  let aiStatusChecked = false;
   let deliveryQueue = Promise.resolve();
   let polling = false;
   const submitting = new Set();
@@ -226,18 +237,27 @@
 
   function renderExpenses(claim) {
     const items = claim.expenses ?? [];
+    const suggested = !items.length && Array.isArray(claim.suggestedExpenses) ? claim.suggestedExpenses : [];
     const submitted = Boolean(claim.tickets?.length);
     const editable = !submitted || (!items.length && ClaimRecords.group(claim) !== 'resolved');
     const table = items.length ? `<ul class="plain-list claim-expense-list">${items.map(item =>
       `<li><span>${escape(item.description)}</span><strong>${ClaimAmounts.format(item.amount)}</strong></li>`).join('')}</ul>` : '';
     if (!editable) return table || '<p>No claim amount was recorded.</p>';
+    const seedRows = items.length
+      ? items.map((item, index) => expenseRow(item, index > 0)).join('')
+      : suggested.length
+        ? suggested.map((item, index) => `<div class="claim-expense-row" data-expense-row>
+            <label>Expense description<input name="description" maxlength="140" required value="${escape(item.description ?? '')}"></label>
+            <label>Amount (SGD)<input name="amount" type="number" inputmode="decimal" min="0.01" max="999999999.99" step="0.01" required value="${Number.isFinite(item.amount) && item.amount > 0 ? (item.amount / 100).toFixed(2) : ''}"></label>
+            ${index > 0 ? '<button type="button" class="secondary" data-remove-expense>Remove item</button>' : ''}
+          </div>`).join('')
+        : expenseRow(null, false);
     return `${table}<details class="record-disclosure"${items.length ? '' : ' open'}>
       <summary>${items.length ? 'Edit claimed expenses' : 'Enter claimed expenses'}</summary>
       <form data-expense-form>
-        <div class="stack" data-expense-rows>${items.length
-          ? items.map((item, index) => expenseRow(item, index > 0)).join('') : expenseRow(null, false)}</div>
+        <div class="stack" data-expense-rows>${seedRows}</div>
         <div class="actions">
-          <button type="button" class="secondary" data-add-expense${items.length === ClaimAmounts.maxItems ? ' disabled' : ''}>Add expense</button>
+          <button type="button" class="secondary" data-add-expense${(items.length || suggested.length) >= ClaimAmounts.maxItems ? ' disabled' : ''}>Add expense</button>
           <button type="submit">Save expenses</button>
         </div>
         <output data-expense-total>Total claimed · ${ClaimAmounts.format(ClaimAmounts.total(items))}</output>
@@ -292,7 +312,8 @@
 
     const insurers = recipients(claim);
     const documents = claim.documents ?? [];
-    return `<details class="claim-submission claim-section claim-disclosure" id="${escape(anchor(claim))}-submission" tabindex="-1">
+    const autoOpenSubmission = Boolean(Shield.smeWorkspace && insurers.length && claim.aiRouting && claim.expenses?.length);
+    return `<details class="claim-submission claim-section claim-disclosure" id="${escape(anchor(claim))}-submission" tabindex="-1"${autoOpenSubmission ? ' open' : ''}>
       <summary>Review &amp; submit</summary>
       ${!Shield.smeWorkspace ? '<p class="empty-state"><a href="../../login.html">Log in as an SME</a> to send a claim to an insurer.</p>'
       : insurers.length ? `<p>Choose from insurers with a matching policy in effect on ${date(claim.incidentDate)}.</p>
@@ -300,12 +321,12 @@
         <p>${claim.expenses?.length ? `Amount claimed · ${ClaimAmounts.format(ClaimAmounts.total(claim.expenses))}`
           : 'Save your claimed expenses before submitting.'}</p>
         <div class="stack">${insurers.map(recipient => `
-          <fieldset class="claim-pack">
-            <legend>${escape(recipient.insurer)}</legend>
-            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"> Include ${escape(recipient.insurer)}</label>
+          <fieldset class="claim-pack${recipient.aiRecommended ? ' claim-pack-recommended' : ''}">
+            <legend>${escape(recipient.insurer)}${recipient.aiRecommended ? ' <span class="badge">AI recommended</span>' : ''}</legend>
+            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"${recipient.aiRecommended ? ' checked' : ''}> Include ${escape(recipient.insurer)}</label>
             <p>Policies · ${recipient.policies.map(escape).join(', ')}</p>
             ${documents.length ? `<p>Documents to include</p>${documents.map((document, documentIndex) => `
-              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
+              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"${recipient.aiRecommended ? ' checked' : ''}> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
               : '<p>No supporting documents recorded.</p>'}
           </fieldset>`).join('')}</div>
         <button>Confirm &amp; submit</button>
@@ -401,14 +422,43 @@
     return `<section class="claim-section stack">
       <h3>Policy checklists</h3>
       ${claim.packs.length ? claim.packs.map((pack, packIndex) => `
-          <section class="claim-pack" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
-            <div><h4>${escape(pack.policy)}</h4><p class="claim-row-meta">${pack.policyNumber ? `${escape(pack.policyNumber)} · ` : ''}${escape(pack.insurer)}</p></div>
+          <section class="claim-pack${pack.aiPrimary ? ' claim-pack-recommended' : ''}" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
+            <div class="section-row">
+              <div><h4>${escape(pack.policy)}</h4><p class="claim-row-meta">${pack.policyNumber ? `${escape(pack.policyNumber)} · ` : ''}${escape(pack.insurer)}</p></div>
+              ${pack.aiPrimary ? '<span class="badge">Best match · AI routed</span>' : pack.aiRecommended ? '<span class="badge neutral">AI routed</span>' : ''}
+            </div>
             ${pack.items.map((item, itemIndex) => `<label class="checkbox">
               <input type="checkbox" data-pack="${packIndex}" data-item="${itemIndex}"${item.done ? ' checked' : ''}> ${escape(item.label)}
             </label>`).join('')}
           </section>`).join('')
         : '<p>No policies matched the category and incident date. <a href="../policies-gaps/policies.html">Review your policies</a>.</p>'}
     </section>`;
+  }
+
+  function renderClaimAiSummary(claim) {
+    const routing = claim.aiRouting;
+    if (!routing) return '';
+    const toneClass = routing.coverageStatus === 'unmatched'
+      ? 'ai-routing-unmatched'
+      : routing.coverageStatus === 'partial'
+        ? 'ai-routing-partial'
+        : '';
+    const badgeText = routing.coverageStatus === 'unmatched'
+      ? 'No active policy match'
+      : routing.coverageStatus === 'partial'
+        ? 'Partial / limit check'
+        : 'Best policy routed';
+    const badgeClass = routing.coverageStatus === 'covered' ? 'badge' : 'badge warning';
+    const primary = routing.primaryPolicy;
+    return `<div class="ai-routing-card ${toneClass}">
+      <div class="section-row">
+        <strong>${primary ? `AI routed to ${escape(primary.name)} (${escape(primary.insurer)})` : 'AI policy check: no matching active policy'}</strong>
+        <span class="${badgeClass}">${escape(badgeText)}</span>
+      </div>
+      <p>${escape(routing.routingReasoning)}</p>
+      ${primary ? `<p class="claim-row-meta">${primary.number ? `${escape(primary.number)} · ` : ''}Coverage limit ${Shield.money(primary.limit)} · Suggested evidence: ${escape(routing.suggestedDocumentType)}</p>`
+        : `<p class="claim-row-meta"><a href="../insurance-options/index.html?category=${encodeURIComponent(claim.category)}">Browse ${escape(claim.category.toLowerCase())} insurance options</a></p>`}
+    </div>`;
   }
 
   function renderClaim(claim) {
@@ -433,6 +483,7 @@
         <section class="claim-incident">
           <h3>Incident summary</h3>
           <p>${escape(claim.description)}</p>
+          ${renderClaimAiSummary(claim)}
         </section>
         <div class="claim-detail-grid">
           <div class="stack">
@@ -454,7 +505,7 @@
                   <label>Document type<select name="documentType">
                     <option>General supporting document</option>
                     ${[...new Set(claim.packs.flatMap(pack => pack.items.map(item => item.label)))].map(label =>
-                      `<option>${escape(label)}</option>`).join('')}
+                      `<option${claim.aiRouting?.suggestedDocumentType === label ? ' selected' : ''}>${escape(label)}</option>`).join('')}
                   </select></label>
                 </div>
                 <p class="claim-row-meta">${Shield.smeWorkspace
@@ -559,14 +610,285 @@
     render();
   });
 
+  function intakeExpenseRowHtml(item = null, removable = true) {
+    const amountVal = item?.amountSgd !== null && item?.amountSgd !== undefined && Number.isFinite(Number(item.amountSgd)) && Number(item.amountSgd) > 0
+      ? Number(item.amountSgd).toFixed(2)
+      : '';
+    return `<div class="claim-expense-row" data-intake-expense-row>
+      <label>Expense description<input name="intakeExpenseDescription" maxlength="140" placeholder="e.g. Emergency repair or recovery cost" value="${escape(item?.description ?? '')}"></label>
+      <label>Amount (SGD)<input name="intakeExpenseAmount" type="number" inputmode="decimal" min="0.01" max="999999999.99" step="0.01" placeholder="0.00" value="${amountVal}"></label>
+      ${removable ? '<button type="button" class="secondary" data-remove-intake-expense>Remove item</button>' : ''}
+    </div>`;
+  }
+
+  function refreshIntakeExpenseTotal() {
+    if (!intakeExpenseRows || !intakeExpenseTotal) return;
+    const rows = [...intakeExpenseRows.querySelectorAll('[data-intake-expense-row]')];
+    let total = 0;
+    for (const row of rows) {
+      const val = row.querySelector('[name="intakeExpenseAmount"]')?.value ?? '';
+      total += ClaimAmounts.parse(val) ?? 0;
+    }
+    intakeExpenseTotal.textContent = `Total claimed · ${ClaimAmounts.format(total)}`;
+    if (intakeAddExpense) intakeAddExpense.disabled = rows.length >= ClaimAmounts.maxItems;
+  }
+
+  function setIntakeExpenseItems(items = []) {
+    if (!intakeExpenseRows) return;
+    if (!items.length) {
+      intakeExpenseRows.innerHTML = '';
+      if (intakeExpensesDisclosure) intakeExpensesDisclosure.open = false;
+      refreshIntakeExpenseTotal();
+      return;
+    }
+    intakeExpenseRows.innerHTML = items.slice(0, ClaimAmounts.maxItems)
+      .map((item, index) => intakeExpenseRowHtml(item, items.length > 1 || index > 0))
+      .join('');
+    if (intakeExpensesDisclosure) intakeExpensesDisclosure.open = true;
+    refreshIntakeExpenseTotal();
+  }
+
+  function collectIntakeExpenses() {
+    if (!intakeExpenseRows) return { expenses: null, suggestedExpenses: null, invalid: false };
+    const rows = [...intakeExpenseRows.querySelectorAll('[data-intake-expense-row]')];
+    const complete = [];
+    const partial = [];
+    for (const row of rows) {
+      const description = (row.querySelector('[name="intakeExpenseDescription"]')?.value ?? '').trim();
+      const rawAmount = (row.querySelector('[name="intakeExpenseAmount"]')?.value ?? '').trim();
+      if (!description && !rawAmount) continue;
+      if (!description && rawAmount) return { invalid: true, message: 'Enter an expense description for each SGD amount.' };
+      if (rawAmount) {
+        const cents = ClaimAmounts.parse(rawAmount);
+        if (!cents || cents <= 0) return { invalid: true, message: 'Enter a valid positive SGD amount (up to 2 decimal places) for each claimed expense.' };
+        complete.push({ description, amount: cents });
+      } else {
+        partial.push({ description, amount: null });
+      }
+    }
+    const validated = complete.length ? ClaimAmounts.expensesFrom(complete) : null;
+    if (complete.length && !validated) {
+      return { invalid: true, message: 'Check your claimed expense descriptions and SGD amounts.' };
+    }
+    return {
+      expenses: validated,
+      suggestedExpenses: partial.length ? partial : null,
+      invalid: false
+    };
+  }
+
+  function clearAiIntakeState() {
+    pendingAiRouting = null;
+    if (aiRoutingPreview) {
+      aiRoutingPreview.hidden = true;
+      aiRoutingPreview.innerHTML = '';
+      aiRoutingPreview.className = 'ai-routing-card';
+    }
+    for (const el of intake.querySelectorAll('.ai-autofilled')) {
+      el.classList.remove('ai-autofilled');
+    }
+    setIntakeExpenseItems([]);
+  }
+
+  async function checkAiStatus() {
+    if (aiStatusChecked || !aiStatusBadge || typeof fetch !== 'function') return;
+    aiStatusChecked = true;
+    try {
+      const response = await fetch(aiStatusUrl);
+      if (!response.ok) return;
+      const result = await response.json();
+      if (result.configured) {
+        aiStatusBadge.textContent = `Groq AI ready · ${result.model}`;
+        aiStatusBadge.className = 'badge';
+      } else {
+        aiStatusBadge.textContent = 'Set GROQ_API_KEY in .env to enable AI';
+        aiStatusBadge.className = 'badge warning';
+      }
+    } catch {
+      // Offline or static file preview; keep default badge.
+    }
+  }
+
+  function policiesForAiAnalysis() {
+    const rawPolicies = Shield.smeWorkspace?.issuedPolicies ?? Shield.state.policies ?? [];
+    return rawPolicies.map(policy => {
+      const matchingOption = Shield.insuranceOptions.find(option =>
+        policy.optionId === option.id ||
+        policy.name === option.name ||
+        option.covers.some(([, cover]) => policy.name === `${option.name} — ${cover}`)
+      );
+      return {
+        id: policy.id,
+        number: policy.number ?? '',
+        name: policy.name,
+        insurer: policy.insurer,
+        category: policy.category,
+        limit: policy.limit,
+        startsOn: policy.startsOn ?? '2000-01-01',
+        renewal: policy.renewal,
+        cancelledOn: policy.cancelledOn ?? null,
+        clauses: policy.clauses ?? matchingOption?.clauses ?? [],
+        exclusions: policy.exclusions ?? matchingOption?.exclusions ?? ''
+      };
+    });
+  }
+
+  function renderIntakeAiPreview(result) {
+    if (!aiRoutingPreview) return;
+    const toneClass = result.coverageStatus === 'unmatched'
+      ? 'ai-routing-unmatched'
+      : result.coverageStatus === 'partial'
+        ? 'ai-routing-partial'
+        : '';
+    aiRoutingPreview.className = `ai-routing-card ${toneClass}`.trim();
+    const primary = result.primaryPolicy;
+    const secondary = (result.recommendedPolicies ?? []).slice(1);
+    const badgeClass = result.coverageStatus === 'covered' ? 'badge' : 'badge warning';
+    const badgeLabel = result.coverageStatus === 'unmatched'
+      ? 'No matching active policy'
+      : result.coverageStatus === 'partial'
+        ? 'Partial cover / check limit'
+        : 'Best policy match found';
+
+    aiRoutingPreview.innerHTML = `
+      <div class="section-row">
+        <strong>${primary
+          ? `Recommended policy: ${escape(primary.name)} (${escape(primary.insurer)})`
+          : `No active ${escape(result.category.toLowerCase())} policy found`}</strong>
+        <span class="${badgeClass}">${escape(badgeLabel)}</span>
+      </div>
+      <p>${escape(result.routingReasoning)}</p>
+      ${primary ? `<p class="claim-row-meta">${primary.number ? `${escape(primary.number)} · ` : ''}Limit ${Shield.money(primary.limit)} · Suggested evidence: <strong>${escape(result.suggestedDocumentType)}</strong></p>` : ''}
+      ${secondary.length ? `<p class="claim-row-meta">Additional eligible cover: ${secondary.map(policy => `${escape(policy.name)} (${escape(policy.insurer)}, ${Shield.money(policy.limit)})`).join(', ')}</p>` : ''}
+      ${!primary ? `<p class="claim-row-meta">You can still save this incident as a draft and <a href="../insurance-options/index.html?category=${encodeURIComponent(result.category)}">explore ${escape(result.category.toLowerCase())} coverage options</a>.</p>` : ''}`;
+    aiRoutingPreview.hidden = false;
+  }
+
+  async function runAiIncidentAnalysis() {
+    const descriptionField = intake.elements.namedItem('description');
+    const description = descriptionField.value.trim();
+    if (!description) {
+      notify('incident-feedback', 'Describe what was impacted first so Groq AI can analyse your policies.');
+      descriptionField.focus();
+      return;
+    }
+
+    analyseAiButton.disabled = true;
+    const originalLabel = analyseAiButton.textContent;
+    analyseAiButton.textContent = 'Analysing policies with Groq AI…';
+    notify('incident-feedback', 'Checking your active policies and extracting claim details…');
+
+    try {
+      if (Shield.smeWorkspace) await Shield.updateIssuedPolicies('GET');
+      refresh();
+      const response = await fetch(aiAssistUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description,
+          today: today(),
+          incidentDateHint: intake.elements.namedItem('incidentDate').value || today(),
+          policies: policiesForAiAnalysis()
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.error || 'Groq AI could not analyse this incident right now.');
+      }
+
+      pendingAiRouting = {
+        provider: result.provider,
+        model: result.model,
+        coverageStatus: result.coverageStatus,
+        primaryPolicyId: result.primaryPolicy?.id ?? null,
+        primaryPolicy: result.primaryPolicy ?? null,
+        recommendedPolicyIds: result.recommendedPolicyIds ?? [],
+        recommendedPolicies: result.recommendedPolicies ?? [],
+        recommendedInsurers: result.recommendedInsurers ?? [],
+        recommendedInsurerKeys: result.recommendedInsurerKeys ?? [],
+        routingReasoning: result.routingReasoning ?? '',
+        suggestedDocumentType: result.suggestedDocumentType ?? ''
+      };
+
+      const categoryField = intake.elements.namedItem('category');
+      const dateField = intake.elements.namedItem('incidentDate');
+      if (ShieldDemoData.categories.includes(result.category)) {
+        categoryField.value = result.category;
+        categoryField.classList.add('ai-autofilled');
+      }
+      if (result.incidentDate) {
+        dateField.value = result.incidentDate;
+        dateField.classList.add('ai-autofilled');
+      }
+
+      setIntakeExpenseItems(result.expenses ?? []);
+      renderIntakeAiPreview(result);
+
+      if (aiStatusBadge && result.model) {
+        aiStatusBadge.textContent = `Groq AI · ${result.model}`;
+        aiStatusBadge.className = 'badge';
+      }
+      notify('incident-feedback', result.primaryPolicy
+        ? `Fields auto-filled and routed to ${result.primaryPolicy.name} (${result.primaryPolicy.insurer}). Review and click Save draft.`
+        : `Category and date auto-filled (${result.category}). No active ${result.category.toLowerCase()} policy matched on ${date(result.incidentDate)}.`);
+      Shield.toast?.({
+        title: result.primaryPolicy ? 'Claim routed by Groq AI' : 'Coverage gap flagged by Groq AI',
+        message: result.primaryPolicy
+          ? `Best match: ${result.primaryPolicy.name} (${result.primaryPolicy.insurer})`
+          : `No active ${result.category.toLowerCase()} policy covers this incident date.`,
+        tone: result.primaryPolicy ? 'success' : 'neutral'
+      });
+    } catch (error) {
+      notify('incident-feedback', error.message);
+    } finally {
+      analyseAiButton.disabled = false;
+      analyseAiButton.textContent = originalLabel;
+    }
+  }
+
+  analyseAiButton?.addEventListener('click', runAiIncidentAnalysis);
+
+  intake.addEventListener('click', event => {
+    const sampleChip = event.target.closest('[data-ai-sample]');
+    if (sampleChip) {
+      const descriptionField = intake.elements.namedItem('description');
+      descriptionField.value = sampleChip.dataset.aiSample;
+      descriptionField.focus();
+      notify('incident-feedback', 'Sample incident loaded. Click “Analyse & route with AI” to route it against your policies.');
+      return;
+    }
+    const removeRow = event.target.closest('[data-remove-intake-expense]');
+    if (removeRow) {
+      removeRow.closest('[data-intake-expense-row]')?.remove();
+      refreshIntakeExpenseTotal();
+    }
+  });
+
+  intakeAddExpense?.addEventListener('click', () => {
+    if (!intakeExpenseRows) return;
+    if (intakeExpenseRows.children.length >= ClaimAmounts.maxItems) return;
+    intakeExpenseRows.insertAdjacentHTML('beforeend', intakeExpenseRowHtml(null, true));
+    intakeExpenseRows.lastElementChild?.querySelector('input')?.focus();
+    refreshIntakeExpenseTotal();
+  });
+
+  intakeExpenseRows?.addEventListener('input', event => {
+    if (event.target.name === 'intakeExpenseAmount') refreshIntakeExpenseTotal();
+  });
+
   function toggleIntake(open) {
     intakePanel.hidden = !open;
     report.setAttribute('aria-expanded', String(open));
-    if (open) intake.elements.namedItem('category').focus();
+    if (open) {
+      checkAiStatus();
+      intake.elements.namedItem('description').focus();
+    }
   }
 
   report.addEventListener('click', () => toggleIntake(intakePanel.hidden));
   document.getElementById('cancel-incident').addEventListener('click', () => {
+    clearAiIntakeState();
+    notify('incident-feedback', '');
     toggleIntake(false);
     report.focus();
   });
@@ -601,6 +923,11 @@
       notify('incident-feedback', 'Describe the fictional incident.');
       return;
     }
+    const collectedExpenses = collectIntakeExpenses();
+    if (collectedExpenses.invalid) {
+      notify('incident-feedback', collectedExpenses.message);
+      return;
+    }
 
     const submit = intake.querySelector('[type="submit"]');
     submit.disabled = true;
@@ -615,19 +942,36 @@
     refresh();
     const { state } = Shield;
     const claim = {
-      ...incident, id: Shield.uid(), number: state.nextClaimNumber, packs: matchingPacks(incident), status: 'Draft',
-      history: [{ date: today(), status: 'Draft created' }]
+      category: incident.category,
+      incidentDate: incident.incidentDate,
+      description: incident.description,
+      ...(pendingAiRouting ? { aiRouting: pendingAiRouting } : {}),
+      ...(collectedExpenses.expenses ? { expenses: collectedExpenses.expenses } : {}),
+      ...(collectedExpenses.suggestedExpenses ? { suggestedExpenses: collectedExpenses.suggestedExpenses } : {}),
+      id: Shield.uid(),
+      number: state.nextClaimNumber,
+      status: 'Draft',
+      history: [{
+        date: today(),
+        status: pendingAiRouting?.primaryPolicy
+          ? `Draft created · AI routed to ${pendingAiRouting.primaryPolicy.name}`
+          : 'Draft created'
+      }]
     };
+    claim.packs = matchingPacks(claim);
     state.claims.push(claim);
     state.nextClaimNumber += 1;
     Shield.save();
     intake.reset();
+    clearAiIntakeState();
     intake.elements.namedItem('incidentDate').value = today();
     if (activeFilter !== 'all') activeFilter = 'draft';
     if (!matchesInsurer(claim)) insurerFilter.value = '';
     search.value = '';
     notify('incident-feedback', '');
-    notify('claim-list-feedback', `${reference(claim)} draft saved.`);
+    notify('claim-list-feedback', claim.aiRouting?.primaryPolicy
+      ? `${reference(claim)} draft saved and routed to ${claim.aiRouting.primaryPolicy.name} (${claim.aiRouting.primaryPolicy.insurer}).`
+      : `${reference(claim)} draft saved.`);
     toggleIntake(false);
     render();
     revealClaimTarget(anchor(claim));
@@ -734,6 +1078,7 @@
         } else {
           const previous = claim.expenses;
           claim.expenses = expenses;
+          delete claim.suggestedExpenses;
           if (!Shield.save()) {
             claim.expenses = previous;
             throw new Error('Unable to save expenses in this browser.');

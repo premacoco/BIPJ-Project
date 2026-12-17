@@ -32,15 +32,41 @@
     </header>
     <p class="demo-banner" data-storage-notice hidden>Browser storage is unavailable. Changes may be lost when you navigate away.</p>
     <section class="panel claims-intake" id="incident-panel" aria-labelledby="incident-heading" hidden>
-      <h2 id="incident-heading">Incident details</h2>
+      <div class="section-row">
+        <h2 id="incident-heading">Incident details</h2>
+        <span class="badge neutral" id="ai-status-badge">Groq AI assistant</span>
+      </div>
       <form id="incident-form">
+        <label>What was impacted?
+          <textarea name="description" required rows="3" maxlength="1000" placeholder="Describe what happened, when it occurred, and any estimated repair, replacement or recovery costs…"></textarea>
+        </label>
+        <div class="ai-assist-bar">
+          <div class="ai-assist-actions">
+            <button type="button" class="secondary" id="analyse-incident-ai">Analyse &amp; route with AI</button>
+            <span class="ai-assist-hint">Analyses your existing policies to route the claim and auto-fill fields below.</span>
+          </div>
+          <div class="ai-sample-chips" aria-label="Sample incidents to test AI routing">
+            <span class="ai-chip-label">Try sample:</span>
+            <button type="button" class="text-button ai-chip" data-ai-sample="Yesterday a burst water pipe in our stockroom damaged $8,400 of warehouse shelving equipment and ruined $3,150 of boxed retail stock.">Warehouse water damage</button>
+            <button type="button" class="text-button ai-chip" data-ai-sample="Three days ago our inbound marine shipment from Shenzhen arrived with seawater damage to $9,600 of electronics cargo and $1,100 repackaging inspection fees.">Damaged cargo shipment</button>
+            <button type="button" class="text-button ai-chip" data-ai-sample="Today a ransomware attack encrypted our cloud point-of-sale server. Emergency forensic triage cost $4,200 and backup restoration cost $1,850.">POS cyber incident</button>
+          </div>
+        </div>
+        <div class="ai-routing-card" id="ai-routing-preview" aria-live="polite" hidden></div>
         <div class="form-grid">
           <label>Incident category<select name="category" required><option>Cyber</option><option>Supply chain</option><option>Assets</option><option>Liability</option></select></label>
           <label>Incident date<input name="incidentDate" type="date" required min="2000-01-01"></label>
         </div>
-        <label>What was impacted?<textarea name="description" required rows="3" maxlength="1000" placeholder="Describe a fictional incident"></textarea></label>
+        <details class="record-disclosure intake-expenses-disclosure" id="intake-expenses-disclosure">
+          <summary>Claimed expenses (optional — auto-filled by AI when costs are mentioned)</summary>
+          <div class="stack" id="intake-expense-rows"></div>
+          <div class="actions">
+            <button type="button" class="secondary" id="intake-add-expense">Add expense row</button>
+            <output id="intake-expense-total">Total claimed · $0.00</output>
+          </div>
+        </details>
         <div class="actions">
-          <button type="submit">Save draft</button>
+          <button type="submit" id="save-incident-draft">Save draft</button>
           <button type="button" class="secondary" id="cancel-incident">Cancel</button>
         </div>
         <p class="feedback" id="incident-feedback" role="status"></p>
