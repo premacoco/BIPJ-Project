@@ -4,8 +4,13 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { loadEnvFiles } from './backend/src/env.js';
 import { createAuth } from './backend/src/auth.js';
+import { createClaimAi } from './backend/src/features/insurance-management/claim-ai.js';
 import { inviteMinutes } from './backend/src/features/insurer-claims/insurer-invites.js';
+
+loadEnvFiles();
+const claimAi = createClaimAi();
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -46,6 +51,30 @@ const contentTypes = {
   '.webp': 'image/webp'
 };
 
+async function readJsonBody(request, limit = 65536) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) return { tooLarge: true };
+    chunks.push(chunk);
+  }
+  try {
+    return { body: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+function sendJson(response, status, payload, extraHeaders = {}) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders
+  });
+  response.end(JSON.stringify(payload));
+}
+
 const server = createServer(async (request, response) => {
   let pathname;
   try {
@@ -79,6 +108,47 @@ const server = createServer(async (request, response) => {
       response.writeHead(303, { Location: `/account/as/${accountId}/account/sme`, 'Cache-Control': 'no-store' }).end();
       return;
     }
+  }
+
+  if (pathname === '/api/ai/status') {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+      return;
+    }
+    sendJson(response, 200, claimAi.status());
+    return;
+  }
+
+  if (pathname === '/api/ai/claim-assist') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+      return;
+    }
+    const localOrigin = `http://${host}:${server.address().port}`;
+    if (request.headers.origin && request.headers.origin !== localOrigin) {
+      sendJson(response, 403, { error: 'Open Claims Centre from the local preview.' });
+      return;
+    }
+    if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+      sendJson(response, 415, { error: 'Expected a JSON request.' });
+      return;
+    }
+    const parsed = await readJsonBody(request);
+    if (parsed.tooLarge) {
+      sendJson(response, 413, { error: 'Request payload is too large.' });
+      return;
+    }
+    if (parsed.invalid) {
+      sendJson(response, 400, { error: 'Invalid JSON request body.' });
+      return;
+    }
+    try {
+      const result = await claimAi.analyseIncident(parsed.body);
+      sendJson(response, 200, result);
+    } catch (error) {
+      sendJson(response, error.statusCode ?? 500, { error: error.message || 'Unable to analyse the incident.' });
+    }
+    return;
   }
 
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/account/') ||
@@ -145,4 +215,8 @@ server.listen(port, host, () => {
   if (!approvedInsurers.length) {
     console.log('To enable insurer invitations, start the preview with --insurer "domain=Organisation name".');
   }
+  const aiStatus = claimAi.status();
+  console.log(aiStatus.configured
+    ? `Groq AI claim routing enabled (${aiStatus.model})`
+    : 'Groq AI claim routing awaiting GROQ_API_KEY in .env');
 });

@@ -15,18 +15,25 @@ window.ClaimRecords = (() => {
   function matchingPacks(claim) {
     const { smeWorkspace, state } = Shield;
     const policies = smeWorkspace?.issuedPolicies ?? state.policies;
-    return policies.filter(policy => ShieldDemoData.policyMatchesIncident(
+    const recommendedOrder = claim.aiRouting?.recommendedPolicyIds ?? [];
+    const primaryId = claim.aiRouting?.primaryPolicyId ?? null;
+    const packs = policies.filter(policy => ShieldDemoData.policyMatchesIncident(
       !smeWorkspace && !policy.startsOn ? { ...policy, startsOn: '2000-01-01' } : policy, claim
     )).map(policy => {
       const previous = claim.packs?.find(pack => pack.policyId ? pack.policyId === policy.id :
         pack.policy === policy.name && pack.insurer === policy.insurer);
+      const aiRank = recommendedOrder.indexOf(policy.id);
       return {
         policy: policy.name, insurer: policy.insurer, policyId: policy.id, policyNumber: policy.number,
+        aiRecommended: aiRank >= 0,
+        aiPrimary: Boolean(primaryId && policy.id === primaryId),
+        aiRank: aiRank >= 0 ? aiRank : Number.MAX_SAFE_INTEGER,
         items: ShieldDemoData.claimDocumentTypes[policy.category].map(label => ({
           label, done: previous?.items.some(item => item.label === label && item.done) ?? false
         }))
       };
     });
+    return packs.sort((first, second) => first.aiRank - second.aiRank);
   }
 
   function refresh() {
@@ -60,16 +67,25 @@ window.ClaimRecords = (() => {
 
   function recipients(claim) {
     const byInsurer = new Map();
+    const recommendedKeys = new Set(claim.aiRouting?.recommendedInsurerKeys ?? []);
     for (const pack of claim.packs) {
       const insurer = pack.insurer.trim();
       if (!insurer) continue;
       const key = ShieldDemoData.insurerKey(insurer);
-      if (!byInsurer.has(key)) byInsurer.set(key, { key, insurer, policies: [] });
-      const { policies } = byInsurer.get(key);
+      if (!byInsurer.has(key)) {
+        byInsurer.set(key, {
+          key,
+          insurer,
+          policies: [],
+          aiRecommended: recommendedKeys.has(key) || Boolean(pack.aiRecommended)
+        });
+      }
+      const entry = byInsurer.get(key);
+      if (pack.aiRecommended) entry.aiRecommended = true;
       const label = pack.policyNumber ? `${pack.policyNumber} · ${pack.policy}` : pack.policy;
-      if (!policies.includes(label)) policies.push(label);
+      if (!entry.policies.includes(label)) entry.policies.push(label);
     }
-    return [...byInsurer.values()];
+    return [...byInsurer.values()].sort((first, second) => Number(second.aiRecommended) - Number(first.aiRecommended));
   }
 
   function nextAction(claim) {
