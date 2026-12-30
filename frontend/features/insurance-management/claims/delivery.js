@@ -47,9 +47,9 @@ window.createClaimDelivery = function createClaimDelivery(updateReviews) {
     return source;
   }
 
-  function deliveryFeedback(message) {
+  function deliveryFeedback(message, tone = '') {
     const feedback = document.getElementById('ticket-delivery-feedback');
-    feedback.textContent = message;
+    Shield.setFeedback(feedback, message, tone);
     feedback.hidden = !message;
   }
 
@@ -61,17 +61,17 @@ window.createClaimDelivery = function createClaimDelivery(updateReviews) {
       if (!tickets.length && !sampleSource && !localStorage.getItem(sourceKey)) return;
       const updates = await deliveryRequest('PUT', { source: ticketSource(), tickets });
       if (updates.length < tickets.length) {
-        deliveryFeedback('Some older tickets could not be synced. An eligible policy is required for the incident date.');
+        deliveryFeedback('Some older tickets could not be synced. An eligible policy is required for the incident date.', 'warning');
         retryDelivery.hidden = true;
         return;
       }
       if (announce || !retryDelivery.hidden) {
-        deliveryFeedback(tickets.length ? 'Tickets delivered to the selected insurers.' : '');
+        deliveryFeedback(tickets.length ? 'Tickets delivered to the selected insurers.' : '', tickets.length ? 'success' : '');
       }
       retryDelivery.hidden = true;
     } catch {
       retryDelivery.hidden = false;
-      deliveryFeedback('The preview could not sync your tickets. Retry delivery and open the insurer inbox at the same address.');
+      deliveryFeedback('The preview could not sync your tickets. Retry delivery and open the insurer inbox at the same address.', 'error');
     }
   }
 

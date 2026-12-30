@@ -2,6 +2,27 @@
   const form = document.querySelector('[data-account-form]');
   if (!form) return;
 
+  function setFeedback(element, message, tone = '') {
+    if (!element) return;
+    element.textContent = message;
+    if (!message || !tone) delete element.dataset.tone;
+    else element.dataset.tone = tone;
+    element.setAttribute('role', message && tone === 'error' ? 'alert' : 'status');
+  }
+
+  form.addEventListener('click', event => {
+    const toggle = event.target.closest?.('[data-toggle-password]');
+    if (!toggle) return;
+    const input = toggle.closest('.password-field')?.querySelector('input');
+    if (!input) return;
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    toggle.textContent = reveal ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(reveal));
+    toggle.setAttribute('aria-label', (toggle.getAttribute('aria-label') || 'Show password').replace(/^(Show|Hide)/, reveal ? 'Hide' : 'Show'));
+    input.focus();
+  });
+
   const accountType = form.elements.namedItem('accountType');
   if (accountType) {
     const invite = form.querySelector('[data-insurer-invite]');
@@ -23,7 +44,7 @@
     }
     accountType.addEventListener('change', () => {
       code.value = '';
-      inviteFeedback.textContent = '';
+      setFeedback(inviteFeedback, '');
       updateInvite();
     });
     updateInvite();
@@ -40,25 +61,39 @@
     }).catch(() => { /* Standard signup remains available. */ });
 
     const email = form.elements.namedItem('email');
+    let lastInviteEmail = '';
+    email.addEventListener('input', () => {
+      if (lastInviteEmail && email.value.trim().toLowerCase() !== lastInviteEmail) {
+        lastInviteEmail = '';
+        setFeedback(inviteFeedback, '');
+      }
+    });
     requestInvite.addEventListener('click', async () => {
       if (!email.reportValidity()) return;
       const recipient = email.value.trim();
       requestInvite.disabled = true;
-      inviteFeedback.textContent = '';
+      setFeedback(inviteFeedback, '');
       try {
         const response = await fetch('/api/auth/insurer-invites', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: recipient })
         });
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error ?? 'Could not request an insurer invite.');
         if (accountType.value !== 'insurer') return;
         code.value = '';
-        inviteFeedback.textContent = `Code issued for ${recipient} at ${result.organisation}. Check the preview terminal. It expires in ${result.expiresInMinutes} minutes.`;
+        lastInviteEmail = recipient.toLowerCase();
+        setFeedback(
+          inviteFeedback,
+          `Code issued for ${recipient} at ${result.organisation}. Check the preview terminal. It expires in ${result.expiresInMinutes} minutes.`,
+          'success'
+        );
         code.focus();
       } catch (error) {
-        if (accountType.value === 'insurer') inviteFeedback.textContent = error.message;
+        if (accountType.value === 'insurer') {
+          setFeedback(inviteFeedback, error.message || 'Could not request an insurer invite.', 'error');
+        }
       } finally {
         requestInvite.disabled = false;
       }
@@ -100,21 +135,24 @@
     window.addEventListener('pageshow', event => {
       if (event.persisted) form.reset();
     });
-    if (search.get('registered') === '1') feedback.textContent = 'Account created. Log in to continue.';
-    if (search.get('reset') === '1') feedback.textContent = 'Password updated. Log in with your new password.';
-    if (search.get('samplePasswordReset') === '1') feedback.textContent = 'Reset walkthrough complete. Create a sample account to try saving a new password.';
+    if (search.get('registered') === '1') setFeedback(feedback, 'Account created. Log in to continue.', 'success');
+    if (search.get('reset') === '1') setFeedback(feedback, 'Password updated. Log in with your new password.', 'success');
+    if (search.get('samplePasswordReset') === '1') setFeedback(feedback, 'Reset walkthrough complete. Create a sample account to try saving a new password.', 'success');
   }
+  const confirmPassword = form.elements.namedItem('confirmPassword');
+  confirmPassword?.addEventListener('input', () => confirmPassword.removeAttribute('aria-invalid'));
   const submit = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(form));
     if ('confirmPassword' in fields && fields.password !== fields.confirmPassword) {
-      feedback.textContent = 'Passwords must match.';
-      form.elements.namedItem('confirmPassword').focus();
+      confirmPassword?.setAttribute('aria-invalid', 'true');
+      setFeedback(feedback, 'Passwords must match.', 'error');
+      confirmPassword?.focus();
       return;
     }
     submit.disabled = true;
-    feedback.textContent = '';
+    setFeedback(feedback, '');
     try {
       const response = await fetch(form.action, {
         method: 'POST',
@@ -124,9 +162,9 @@
       if (response.status >= 500) throw new Error('Server error');
       const result = await response.json();
       if (response.ok) window.location.assign(result.destination);
-      else feedback.textContent = result.error;
+      else setFeedback(feedback, result.error || 'Could not complete the request.', 'error');
     } catch {
-      feedback.textContent = 'Open the project through the local preview server and try again.';
+      setFeedback(feedback, 'Open the project through the local preview server and try again.', 'error');
     } finally {
       submit.disabled = false;
     }

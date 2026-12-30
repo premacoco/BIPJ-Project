@@ -30,7 +30,7 @@ window.ShieldShell = (() => {
           ${navigation.map(link).join('')}
         </nav>
         <div class="sidebar-session" data-sme-session hidden>
-          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}">Account<span data-account-name hidden></span></a>
+          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>
@@ -107,12 +107,16 @@ window.ShieldShell = (() => {
     logout.addEventListener('click', async () => {
       logout.disabled = true;
       feedback.textContent = '';
+      delete feedback.dataset.tone;
+      feedback.setAttribute('role', 'status');
       try {
         const response = await fetch(accountPath('/api/auth/logout'), { method: 'POST' });
         if (!response.ok) throw new Error('Logout failed.');
         window.location.assign('/login.html');
       } catch {
         feedback.textContent = 'Could not log out. Try again.';
+        feedback.dataset.tone = 'error';
+        feedback.setAttribute('role', 'alert');
         logout.disabled = false;
       }
     });

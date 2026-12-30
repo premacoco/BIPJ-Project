@@ -70,8 +70,11 @@ window.InsurerDecision = (() => {
     }
     const input = decisionInput(form);
     const decision = ClaimAmounts.decisionFor(ticket.expenses, input.items, ticket.issuedPolicies, input.excesses);
-    form.querySelector('[data-decision-preview]').textContent = decision.error ? ''
-      : `${ClaimAmounts.format(decision.covered)} covered · ${ClaimAmounts.format(decision.approved)} approved · ${decision.status}`;
+    const preview = form.querySelector('[data-decision-preview]');
+    Shield.setFeedback(
+      preview,
+      decision.error ? '' : `${ClaimAmounts.format(decision.covered)} covered · ${ClaimAmounts.format(decision.approved)} approved · ${decision.status}`
+    );
   }
 
   function changeAllocation(allocation, ticket) {

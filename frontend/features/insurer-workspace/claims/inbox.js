@@ -216,9 +216,9 @@
     try {
       const message = await updateReview(ticket, change);
       render();
-      notify('review-feedback', message);
+      notify('review-feedback', message, 'success');
     } catch (error) {
-      notify('review-feedback', error.message);
+      notify('review-feedback', error.message, 'error');
     } finally {
       recording = false;
     }
@@ -271,7 +271,7 @@
       }
       const decision = ClaimAmounts.decisionFor(ticket.expenses, input.items, ticket.issuedPolicies, input.excesses);
       if (decision.error) {
-        event.target.querySelector('[data-decision-preview]').textContent = decision.error;
+        Shield.setFeedback(event.target.querySelector('[data-decision-preview]'), decision.error, 'error');
         return;
       }
       record(input);
@@ -279,7 +279,7 @@
     }
     const { document } = values;
     if (!document) {
-      notify('review-feedback', 'Enter the name of the document you need.');
+      notify('review-feedback', 'Enter the name of the document you need.', 'error');
       return;
     }
     record({ status: 'Documents requested', document });
@@ -314,7 +314,7 @@
       if (await refreshDelivered()) updateInbox();
       notify('insurer-sync-feedback', '');
     } catch {
-      notify('insurer-sync-feedback', 'Inbox sync is unavailable. Make sure the updated preview is running.');
+      notify('insurer-sync-feedback', 'Inbox sync is unavailable. Make sure the updated preview is running.', 'error');
     } finally {
       syncing = false;
     }

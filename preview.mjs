@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadEnvFiles } from './backend/src/env.js';
 import { createAuth } from './backend/src/auth.js';
+import { checkDatabaseConnection, closePool, getDatabaseTarget, isDatabaseConfigured } from './backend/src/db.js';
 import { createClaimAi } from './backend/src/features/insurance-management/claim-ai.js';
 import { inviteMinutes } from './backend/src/features/insurer-workspace/insurer-invites.js';
 
@@ -119,6 +120,16 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (pathname === '/api/db/status') {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
+      return;
+    }
+    const status = await checkDatabaseConnection();
+    sendJson(response, 200, status);
+    return;
+  }
+
   if (pathname === '/api/ai/claim-assist') {
     if (request.method !== 'POST') {
       sendJson(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
@@ -219,4 +230,14 @@ server.listen(port, host, () => {
   console.log(aiStatus.configured
     ? `Groq AI claim routing enabled (${aiStatus.model})`
     : 'Groq AI claim routing awaiting GROQ_API_KEY in .env');
+  const dbTarget = getDatabaseTarget();
+  console.log(isDatabaseConfigured() && dbTarget
+    ? `PostgreSQL configured (${dbTarget.host}:${dbTarget.port}/${dbTarget.database})`
+    : 'PostgreSQL awaiting DATABASE_URL in backend/.env (running in memory)');
 });
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    closePool().finally(() => process.exit(0));
+  });
+}

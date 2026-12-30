@@ -1,8 +1,13 @@
 (() => {
   const shell = document.querySelector('[data-profile-shell]');
   if (shell) ShieldShell.bindNavigation(shell);
-  const card = document.querySelector('[data-personal-profile]');
-  if (!card || card.hidden) return;
+
+  let initialized = false;
+  function init() {
+    if (initialized) return;
+    const card = document.querySelector('[data-personal-profile]');
+    if (!card || card.hidden) return;
+    initialized = true;
 
   card.innerHTML = `
     <h2 id="profile-details-heading">Personal details</h2>
@@ -35,6 +40,13 @@
   const feedback = document.getElementById('profile-name-feedback');
   let savedName = '';
 
+  function setFeedback(message, tone = '') {
+    feedback.textContent = message;
+    if (!message || !tone) delete feedback.dataset.tone;
+    else feedback.dataset.tone = tone;
+    feedback.setAttribute('role', message && tone === 'error' ? 'alert' : 'status');
+  }
+
   function renderName(displayName) {
     savedName = displayName;
     name.textContent = displayName || 'Add your name';
@@ -57,7 +69,7 @@
       renderName(account.displayName);
       identity.hidden = false;
     } catch (error) {
-      feedback.textContent = error.message;
+      setFeedback(error.message, 'error');
     }
   }
   loadPersonalDetails();
@@ -70,7 +82,7 @@
 
   edit.addEventListener('click', () => {
     input.value = savedName;
-    feedback.textContent = '';
+    setFeedback('');
     edit.hidden = true;
     form.hidden = false;
     input.focus();
@@ -81,7 +93,7 @@
     event.preventDefault();
     submit.disabled = true;
     cancel.disabled = true;
-    feedback.textContent = '';
+    setFeedback('');
     try {
       const response = await fetch(ShieldShell.accountPath(form.getAttribute('action')), {
         method: 'PATCH',
@@ -100,12 +112,16 @@
         label.hidden = false;
       });
       finishEditing();
-      feedback.textContent = 'Name updated.';
+      setFeedback('Name updated.', 'success');
     } catch (error) {
-      feedback.textContent = error.message;
+      setFeedback(error.message, 'error');
     } finally {
       submit.disabled = false;
       cancel.disabled = false;
     }
   });
+  }
+
+  window.ShieldPersonalProfile = { init };
+  init();
 })();

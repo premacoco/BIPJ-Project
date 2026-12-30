@@ -1,5 +1,5 @@
 (() => {
-  const { escape, money, date } = Shield;
+  const { escape, money, date, setFeedback } = Shield;
   const search = new URLSearchParams(window.location.search);
   const catalogueView = search.get('view') === 'catalogue';
   const requestedPolicy = search.get('policy');
@@ -134,14 +134,14 @@
   }
 
   sync.addEventListener('click', async () => {
-    syncFeedback.textContent = '';
+    setFeedback(syncFeedback, '');
     sync.disabled = true;
     refresh.disabled = true;
     try {
       const { addition, limitChange } = await requestSync('GET');
       if (!addition) {
         showSyncPreview(false);
-        syncFeedback.textContent = 'Your catalogue is up to date.';
+        setFeedback(syncFeedback, 'Your catalogue is up to date.', 'info');
         return;
       }
       syncChanges.innerHTML = `<li>${addition.image ? `<img class="catalogue-thumbnail" src="/${escape(addition.image)}" alt="">` : ''}<span class="badge">New</span><div>
@@ -153,7 +153,7 @@
       showSyncPreview(true);
       document.getElementById('catalogue-sync-heading').focus();
     } catch (error) {
-      syncFeedback.textContent = error.message;
+      setFeedback(syncFeedback, error.message, 'error');
     } finally {
       sync.disabled = false;
       refresh.disabled = false;
@@ -167,15 +167,19 @@
 
   publish.addEventListener('click', async () => {
     sync.disabled = refresh.disabled = publish.disabled = cancel.disabled = true;
-    syncFeedback.textContent = '';
+    setFeedback(syncFeedback, '');
     try {
       const result = await requestSync('POST');
       catalogue = result.catalogue;
       renderCatalogue();
       showSyncPreview(false);
-      syncFeedback.textContent = result.published ? 'Changes published to SME Insurance Options.' : 'Your catalogue is up to date.';
+      setFeedback(
+        syncFeedback,
+        result.published ? 'Changes published to SME Insurance Options.' : 'Your catalogue is up to date.',
+        result.published ? 'success' : 'info'
+      );
     } catch (error) {
-      syncFeedback.textContent = error.message;
+      setFeedback(syncFeedback, error.message, 'error');
     } finally {
       sync.disabled = refresh.disabled = publish.disabled = cancel.disabled = false;
       (syncPreview.hidden ? sync : publish).focus();
@@ -185,14 +189,14 @@
   async function load() {
     refresh.disabled = true;
     sync.disabled = true;
-    feedback.textContent = 'Loading policies…';
+    setFeedback(feedback, 'Loading policies…', 'info');
     try {
       const path = ShieldShell.accountPath('/api/auth/insurer-policies');
       const response = await fetch(path);
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? 'Could not load your policies.');
 
-      feedback.textContent = '';
+      setFeedback(feedback, '');
       if (catalogueView) {
         catalogue = result.catalogue;
         renderCatalogue();
@@ -207,7 +211,7 @@
         showRequestedPolicy = false;
       }
     } catch (error) {
-      feedback.textContent = error.message;
+      setFeedback(feedback, error.message, 'error');
     } finally {
       refresh.disabled = false;
     }

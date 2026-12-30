@@ -17,6 +17,13 @@
   let access;
   let busy = false;
 
+  function setFeedback(message, tone = '') {
+    feedback.textContent = message;
+    if (!message || !tone) delete feedback.dataset.tone;
+    else feedback.dataset.tone = tone;
+    feedback.setAttribute('role', message && tone === 'error' ? 'alert' : 'status');
+  }
+
   function render(data) {
     access = data.access;
     const isOwner = access.canManageAccess;
@@ -47,7 +54,7 @@
     busy = true;
     const buttons = [...panel.querySelectorAll('button')];
     buttons.forEach(button => { button.disabled = true; });
-    feedback.textContent = '';
+    setFeedback('');
     try {
       const response = await fetch(accessPath, {
         method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -63,11 +70,11 @@
       if (justApproved) {
         window.location.assign(inbox.href);
       } else if (method === 'PATCH') {
-        feedback.textContent = body.action === 'approve' ? 'Access approved.' : 'Access declined.';
+        setFeedback(body.action === 'approve' ? 'Access approved.' : 'Access declined.', 'success');
       }
     } catch (error) {
       panel.hidden = false;
-      feedback.textContent = error.message;
+      setFeedback(error.message, 'error');
       if (!access) refreshButton.hidden = false;
     } finally {
       buttons.forEach(button => { button.disabled = false; });

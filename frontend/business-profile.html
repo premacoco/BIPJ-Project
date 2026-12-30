@@ -55,7 +55,7 @@
         <h2 id="sme-profile-heading">Business profile</h2>
         <form id="business-lookup-form">
           <label>Search by UEN or business name
-            <input type="search" name="query" maxlength="100" aria-describedby="business-lookup-feedback">
+            <input type="search" name="query" maxlength="100" placeholder="e.g. T26LL1234D or Meridian Goods" aria-describedby="business-lookup-feedback">
           </label>
           <button type="submit" class="secondary">Search business</button>
           <p class="feedback" id="business-lookup-feedback" role="status"></p>
@@ -100,6 +100,7 @@
         </dl>
         <div class="actions" id="sme-profile-actions">
           <button type="submit" id="save-sme-profile" form="profile-form">Confirm business profile</button>
+          <a class="button" id="profile-overview-link" hidden href="./features/insurance-management/dashboard.html">Continue to Overview</a>
           <a class="button secondary" id="profile-assessment-link" hidden href="./features/risk-assessment/index.html">Start risk assessment</a>
         </div>
         <p id="profile-assessment-status" hidden></p>
