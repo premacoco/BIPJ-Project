@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import demoData from '../../../../frontend/shared/demo-data.js';
-import { createClaimEvidence } from '../insurer-claims/claim-evidence.js';
-import { createInsuranceCatalogue } from '../insurer-claims/insurance-catalogue.js';
-import { createInsurerAccess } from '../insurer-claims/insurer-access.js';
-import { createIssuedPolicies } from '../insurer-claims/issued-policies.js';
-import { createPreviewDelivery } from '../insurer-claims/preview-delivery.js';
+import { createClaimEvidence } from '../insurer-workspace/claim-evidence.js';
+import { createInsuranceCatalogue } from '../insurer-workspace/insurance-catalogue.js';
+import { createInsurerAccess } from '../insurer-workspace/insurer-access.js';
+import { createIssuedPolicies } from '../insurer-workspace/issued-policies.js';
+import { createPreviewDelivery } from '../insurer-workspace/preview-delivery.js';
 import { createAssessments } from '../risk-assessment/assessments.js';
 import { createSmeOrganisations } from './sme-organisations.js';
 

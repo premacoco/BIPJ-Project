@@ -1,0 +1,96 @@
+window.InsurerDecision = (() => {
+  const { escape } = Shield;
+
+  function allocationFields(policies, maxAmount, extra = false) {
+    return `<div class="claim-policy-allocation" data-policy-allocation>
+      <label>Policy<select name="policyId" required>
+        ${policies.length === 1 ? '' : '<option value="">Choose an issued policy</option>'}
+        ${policies.map(policy => `<option value="${escape(policy.id)}">${escape(policy.number)} · ${escape(policy.name)}</option>`).join('')}
+      </select></label>
+      <label>Covered amount (SGD)<input name="covered" type="number" inputmode="decimal" min="0" max="${(maxAmount / 100).toFixed(2)}" step="0.01" required></label>
+      ${extra ? '<button type="button" class="secondary" data-remove-allocation>Remove policy allocation</button>' : ''}
+    </div>`;
+  }
+
+  function decisionForm(ticket) {
+    const policies = ticket.issuedPolicies ?? [];
+    if (!ticket.expenses?.length) return '<p class="empty-state">Waiting for the SME to enter the claim amount.</p>';
+    if (!policies.length) return '<p class="empty-state">An issued policy must be linked before you can record a decision.</p>';
+    return `<form id="claim-decision">
+      <p>Total claimed · <strong>${ClaimAmounts.format(ClaimAmounts.total(ticket.expenses))}</strong></p>
+      <p>Allocate the covered amount for each expense. Enter 0 and give a reason if the expense is excluded.</p>
+      <div class="stack">${ticket.expenses.map((item, index) => `
+        <fieldset class="claim-review-item" data-review-item="${index}">
+          <legend>${escape(item.description)} · ${ClaimAmounts.format(item.amount)}</legend>
+          <div class="stack" data-policy-allocations>${allocationFields(policies, item.amount)}</div>
+          ${policies.length > 1 ? '<button type="button" class="secondary" data-add-allocation>Add another policy</button>' : ''}
+          <label>Reason for reduction<input name="itemReason" maxlength="300"></label>
+        </fieldset>`).join('')}</div>
+      <fieldset class="claim-review-item stack" data-policy-excesses hidden>
+        <legend>Policy excesses</legend>
+        <p>Enter the excess stated in each policy, or 0 if none applies.</p>
+        ${policies.map(policy => `<label data-policy-excess="${escape(policy.id)}" hidden>
+          ${escape(policy.number)} · ${escape(policy.name)} excess (SGD)
+          <input name="excess" type="number" inputmode="decimal" min="0" max="999999999.99" step="0.01" required disabled>
+        </label>`).join('')}
+      </fieldset>
+      <label>Reason shared with the SME<textarea name="reason" rows="3" maxlength="1000" required></textarea></label>
+      <output data-decision-preview aria-live="polite"></output>
+      <button type="submit">Record decision</button>
+    </form>`;
+  }
+
+  function decisionInput(form) {
+    return {
+      status: 'Record decision',
+      reason: form.elements.namedItem('reason').value,
+      excesses: [...form.querySelectorAll('[data-policy-excess]:not([hidden])')].map(label => ({
+        policyId: label.dataset.policyExcess,
+        excess: ClaimAmounts.parse(label.querySelector('input').value)
+      })),
+      items: [...form.querySelectorAll('[data-review-item]')].map(item => ({
+        allocations: [...item.querySelectorAll('[data-policy-allocation]')].map(row => ({
+          policyId: row.querySelector('[name="policyId"]').value,
+          covered: ClaimAmounts.parse(row.querySelector('[name="covered"]').value)
+        })),
+        reason: item.querySelector('[name="itemReason"]').value
+      }))
+    };
+  }
+
+  function updateDecisionForm(form, ticket) {
+    form.dataset.editing = 'true';
+    if (!ticket) return;
+    const used = new Set(decisionInput(form).items.flatMap(item => item.allocations)
+      .filter(allocation => allocation.covered > 0 && allocation.policyId).map(allocation => allocation.policyId));
+    form.querySelector('[data-policy-excesses]').hidden = used.size === 0;
+    for (const label of form.querySelectorAll('[data-policy-excess]')) {
+      label.hidden = !used.has(label.dataset.policyExcess);
+      label.querySelector('input').disabled = label.hidden;
+    }
+    const input = decisionInput(form);
+    const decision = ClaimAmounts.decisionFor(ticket.expenses, input.items, ticket.issuedPolicies, input.excesses);
+    form.querySelector('[data-decision-preview]').textContent = decision.error ? ''
+      : `${ClaimAmounts.format(decision.covered)} covered · ${ClaimAmounts.format(decision.approved)} approved · ${decision.status}`;
+  }
+
+  function changeAllocation(allocation, ticket) {
+    if (!ticket) return;
+    const item = allocation.closest('[data-review-item]');
+    const rows = item.querySelector('[data-policy-allocations]');
+    const add = item.querySelector('[data-add-allocation]');
+    if (allocation === add) {
+      if (rows.children.length >= ticket.issuedPolicies.length) return;
+      const amount = ticket.expenses[Number(item.dataset.reviewItem)].amount;
+      rows.insertAdjacentHTML('beforeend', allocationFields(ticket.issuedPolicies, amount, true));
+      rows.lastElementChild.querySelector('select').focus();
+    } else {
+      allocation.closest('[data-policy-allocation]').remove();
+    }
+    add.disabled = rows.children.length >= ticket.issuedPolicies.length;
+    if (allocation !== add) add.focus();
+    updateDecisionForm(add.form, ticket);
+  }
+
+  return { decisionForm, decisionInput, updateDecisionForm, changeAllocation };
+})();

@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { loadEnvFiles } from './backend/src/env.js';
 import { createAuth } from './backend/src/auth.js';
 import { createClaimAi } from './backend/src/features/insurance-management/claim-ai.js';
-import { inviteMinutes } from './backend/src/features/insurer-claims/insurer-invites.js';
+import { inviteMinutes } from './backend/src/features/insurer-workspace/insurer-invites.js';
 
 loadEnvFiles();
 const claimAi = createClaimAi();

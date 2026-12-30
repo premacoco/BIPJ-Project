@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import amounts from '../frontend/shared/claim-amounts.js';
-import { createPreviewDelivery } from '../backend/src/features/insurer-claims/preview-delivery.js';
+import { createPreviewDelivery } from '../backend/src/features/insurer-workspace/preview-delivery.js';
 
 const expenses = [
   { description: 'Repair stockroom door', amount: 180_000 },

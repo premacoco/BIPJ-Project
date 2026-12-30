@@ -118,19 +118,39 @@ After submission, the SME notification bell confirms each ticket and links direc
 
 ## Feature ownership
 
-| Owner | Frontend | Backend folder for later |
+| Owner | Frontend | Backend feature folders |
 | --- | --- | --- |
 | Aiden · H5 | `frontend/features/risk-assessment/` | `backend/src/features/risk-assessment/` |
 | Joel · H2 | `frontend/features/risk-xray/` | `backend/src/features/risk-xray/` |
 | Pham · H4 | `frontend/features/insurance-options/` | `backend/src/features/insurance-options/` |
-| Favian · H3 | `frontend/features/insurance-management/` and `frontend/features/insurer-claims/` | `backend/src/features/insurance-management/` |
+| Favian · H3 | Under `frontend/features/` see `authentication/`, `account-management/`, `insurance-management/` and `insurer-workspace/` | `backend/src/auth/`, `backend/src/routes/`, `backend/src/features/insurance-management/` and `backend/src/features/insurer-workspace/` |
 | Chris · H1 | `frontend/features/review-renewal/` | `backend/src/features/review-renewal/` (future only) |
 
-Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder. The business profile uses a page-specific script in `frontend/`.
-
-Favian's **Unified Insurance Management** feature contains **Overview** and **Claims Centre**, each with its own sidebar link. Open Claims Centre for one-time incident intake and insurer-specific draft checklists. The SME frontend files live in `frontend/features/insurance-management/`. The insurer inbox, ticket details, and notifications use `frontend/features/insurer-claims/` and the protected template `backend/src/views/insurer/claims.html`.
+Shared navigation and initialisation live in `frontend/shared/main.js` and `app-shell.js`. Change site-wide styles in `frontend/shared/styles.css`. Put feature-specific behaviour and styles in the owning feature folder.
 
 **My Policies & Gaps** has its own frontend folder in `frontend/features/policies-gaps/`.
+
+### H3 code map
+
+The login, signup, password reset and business profile HTML files stay in `frontend/` so existing links still work. Their scripts and page-specific styles live in [authentication](frontend/features/authentication/) and [account management](frontend/features/account-management/).
+
+| Screen | Where to start | What to look for |
+| --- | --- | --- |
+| Login for both roles | [Login form](frontend/login.html), [form submission](frontend/features/authentication/auth.js), [account handler](backend/src/auth.js) | `logIn()` checks credentials. The [session manager](backend/src/auth/sessions.js) keeps a separate workspace URL for each account in the same browser. |
+| Password reset | [Reset forms](frontend/features/authentication/password-reset.js), [reset handler](backend/src/auth/reset-handler.js) | The frontend steps through the request, verification and new password forms. The server handles sample and issued codes. |
+| Account management | [Personal details](frontend/features/account-management/profile.js), [SME business profile](frontend/features/account-management/business-profile.js), [insurer access](frontend/features/account-management/insurer-access.js) | Both roles can edit personal details. SME owners manage the business profile and insurer owners approve staff requests. |
+| SME Overview | [Dashboard](frontend/features/insurance-management/dashboard/dashboard.js), [claim records](frontend/features/insurance-management/claim-records.js) | Overview and Claims Centre share the rules for grouping claims and suggesting the next action. |
+| SME Claims Centre | [Incident intake](frontend/features/insurance-management/claims/intake.js), [page controller](frontend/features/insurance-management/claims/claims.js), [claim display](frontend/features/insurance-management/claims/view.js) | Intake handles AI routing and draft creation. The controller handles filters and submission. [Expenses](frontend/features/insurance-management/claims/expenses.js) and [evidence](frontend/features/insurance-management/claims/evidence.js) handle their own forms. |
+| Insurer Overview and access | [Overview](frontend/features/insurer-workspace/overview.js), [team access](frontend/features/account-management/insurer-access.js), [workspace routes](backend/src/routes/workspace.js) | The server checks account type and membership before serving [insurer pages](backend/src/views/insurer/). |
+| Insurer claims inbox | [Inbox](frontend/features/insurer-workspace/claims/inbox.js), [ticket requests](frontend/features/insurer-workspace/claims/tickets.js), [decision form](frontend/features/insurer-workspace/claims/decision-form.js) | The inbox shows tickets and evidence. The form collects allocations and excesses for the selected ticket. |
+| Policy catalogue and issued policies | [Policies page](frontend/features/insurer-workspace/policies/policies.js), [policy routes](backend/src/routes/policies.js) | Catalogue sync publishes sample products. Issued policies are the records used to match a claim to cover. |
+
+#### Follow one claim through the code
+
+1. In Claims Centre, `submitClaim()` checks policy matches. [Delivery](frontend/features/insurance-management/claims/delivery.js) sends a ticket for each selected insurer and returns the tickets the server confirmed.
+2. The [claim routes](backend/src/routes/claims.js) check who can submit or review a ticket. [Preview delivery](backend/src/features/insurer-workspace/preview-delivery.js) stores tickets in memory and filters the inbox by insurer.
+3. The insurer previews the payout with [`decisionFor()`](frontend/shared/claim-amounts.js). On submission, `recordReview()` runs the same calculation on the server using the stored expenses and policies.
+4. In the SME tab, `pollReviews()` fetches updates and `updateReviews()` matches each decision to the claim and ticket number. The claim display shows the approved amount and reason.
 
 ## How the features connect
 
@@ -208,9 +228,11 @@ The 21 automated checks cover the eight flows plus the exact 80000 → 120000 eq
 
 ## PostgreSQL integration plan
 
-The preview's auth handler lives in `backend/src/auth.js`. For the persistent app, connect the Express API to PostgreSQL with `pg` and add versioned SQL migrations under `backend/db/migrations/`.
+The team plans to use PostgreSQL for persistent storage. Both preview modes still use Node.js memory and browser storage. The root [package.json](package.json) lists `pg`, but the preview does not open a database connection.
+
+For the persistent backend, read `DATABASE_URL` from the server environment (see [backend/.env.example](backend/.env.example)) and initialise a shared connection pool in [backend/src/db.js](backend/src/db.js). Keep versioned schema changes in [migrations](backend/db/migrations/) and fictional test records in [seeds](backend/db/seeds/). Keep demo sessions isolated from persistent records.
 
 - Store account emails and password hashes in `users`, and SME and insurer records in `organisations`. A `memberships` row ties a user to an organisation and an approved role.
 - Store each insurer invite's hash, intended email, organisation, expiry and redemption time in `insurer_invites`. Redeem the invite and create the membership in one transaction. Issue invites through an authorised contact at a verified insurer.
 - Store production sessions server-side and use HTTPS cookies. The API should read the session and check the membership on each protected request.
-- When claims are added, use `claims` and `claim_shares` to record which SME owns a claim and which insurer can see it. Scope each query to the signed-in organisation.
+- Use `claims` for the SME incident and `claim_shares` for each insurer ticket. Link expenses to the claim and document requests, decisions and policy allocations to the relevant ticket. Scope each query to the signed-in organisation.
