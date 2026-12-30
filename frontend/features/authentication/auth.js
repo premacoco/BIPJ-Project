@@ -10,6 +10,19 @@
     element.setAttribute('role', message && tone === 'error' ? 'alert' : 'status');
   }
 
+  form.addEventListener('click', event => {
+    const toggle = event.target.closest?.('[data-toggle-password]');
+    if (!toggle) return;
+    const input = toggle.closest('.password-field')?.querySelector('input');
+    if (!input) return;
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    toggle.textContent = reveal ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(reveal));
+    toggle.setAttribute('aria-label', (toggle.getAttribute('aria-label') || 'Show password').replace(/^(Show|Hide)/, reveal ? 'Hide' : 'Show'));
+    input.focus();
+  });
+
   const accountType = form.elements.namedItem('accountType');
   if (accountType) {
     const invite = form.querySelector('[data-insurer-invite]');
@@ -48,6 +61,13 @@
     }).catch(() => { /* Standard signup remains available. */ });
 
     const email = form.elements.namedItem('email');
+    let lastInviteEmail = '';
+    email.addEventListener('input', () => {
+      if (lastInviteEmail && email.value.trim().toLowerCase() !== lastInviteEmail) {
+        lastInviteEmail = '';
+        setFeedback(inviteFeedback, '');
+      }
+    });
     requestInvite.addEventListener('click', async () => {
       if (!email.reportValidity()) return;
       const recipient = email.value.trim();
@@ -63,6 +83,7 @@
         if (!response.ok) throw new Error(result.error ?? 'Could not request an insurer invite.');
         if (accountType.value !== 'insurer') return;
         code.value = '';
+        lastInviteEmail = recipient.toLowerCase();
         setFeedback(
           inviteFeedback,
           `Code issued for ${recipient} at ${result.organisation}. Check the preview terminal. It expires in ${result.expiresInMinutes} minutes.`,

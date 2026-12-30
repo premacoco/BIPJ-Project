@@ -46,13 +46,15 @@ async function openWorkspace(request, response, { path, account, accountId, pref
       response.writeHead(303, { Location: `${prefix}/business-profile.html?account=1`, 'Cache-Control': 'no-store' }).end();
       return;
     }
+    const approved = insurerAccess.context(account)?.status === 'approved';
     await serveView(request, response, profileView, {
       accountPrefix: prefix,
+      brandHref: approved ? `${prefix}/account/insurer/overview` : `${prefix}/account/profile`,
       displayName: account.displayName,
       organisation: account.organisation,
       organisationDomain: account.organisationDomain,
       emailVerificationLabel: account.emailVerified ? 'Verified through invite' : 'Sample account',
-      inboxHidden: insurerAccess.context(account)?.status === 'approved' ? '' : 'hidden'
+      inboxHidden: approved ? '' : 'hidden'
     });
   } else {
     if (insurerAccess.context(account)?.status !== 'approved') {

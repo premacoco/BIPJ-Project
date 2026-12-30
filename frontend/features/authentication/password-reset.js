@@ -44,11 +44,41 @@
       code.removeAttribute('pattern');
     }
     const slots = [...form.querySelectorAll('.otp-slots span')];
-    const showCode = () => slots.forEach((slot, index) => { slot.textContent = code.value[index] ?? ''; });
+    const showCode = () => {
+      if (!pending.sample) {
+        const digitsOnly = code.value.replace(/\D/g, '').slice(0, 6);
+        if (code.value !== digitsOnly) code.value = digitsOnly;
+      }
+      const focused = document.activeElement === code;
+      const activeIndex = focused ? Math.min(code.value.length, slots.length - 1) : -1;
+      slots.forEach((slot, index) => {
+        const char = code.value[index] ?? '';
+        slot.textContent = char;
+        slot.dataset.filled = String(Boolean(char));
+        slot.dataset.active = String(index === activeIndex);
+      });
+    };
     code.addEventListener('input', showCode);
+    code.addEventListener('focus', showCode);
+    code.addEventListener('blur', showCode);
+    code.addEventListener('keyup', showCode);
+    code.addEventListener('click', showCode);
     showCode();
   }
   form.hidden = false;
+
+  form.addEventListener('click', event => {
+    const toggle = event.target.closest?.('[data-toggle-password]');
+    if (!toggle) return;
+    const input = toggle.closest('.password-field')?.querySelector('input');
+    if (!input) return;
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    toggle.textContent = reveal ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(reveal));
+    toggle.setAttribute('aria-label', (toggle.getAttribute('aria-label') || 'Show password').replace(/^(Show|Hide)/, reveal ? 'Hide' : 'Show'));
+    input.focus();
+  });
 
   const confirmPassword = form.elements.namedItem('confirmPassword');
   confirmPassword?.addEventListener('input', () => confirmPassword.removeAttribute('aria-invalid'));

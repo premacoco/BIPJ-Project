@@ -30,7 +30,7 @@ window.ShieldShell = (() => {
           ${navigation.map(link).join('')}
         </nav>
         <div class="sidebar-session" data-sme-session hidden>
-          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}">Account<span data-account-name hidden></span></a>
+          <a class="sidebar-profile-link" href="${accountPath('/account/profile')}"${page === 'profile' ? ' aria-current="page"' : ''}>Account<span data-account-name hidden></span></a>
           <button type="button" class="secondary" data-sme-logout>Log out</button>
           <p data-sme-session-feedback role="status"></p>
         </div>

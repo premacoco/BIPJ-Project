@@ -13,6 +13,7 @@
     return;
   }
   const assessmentLink = document.getElementById('profile-assessment-link');
+  const overviewLink = document.getElementById('profile-overview-link');
   const saveProfile = document.getElementById('save-sme-profile');
   const setupOptions = document.getElementById('sme-setup-options');
   const startProfile = document.getElementById('start-sme-profile');
@@ -45,7 +46,8 @@
     const hasEdits = !form.hidden && JSON.stringify(Shield.formValues(form)) !== confirmedValues;
     const assessment = workspace?.assessment;
     assessmentLink.hidden = !profileConfirmed || hasEdits || Boolean(assessment && !assessment.isDue);
-    document.getElementById('sme-profile-actions').hidden = saveProfile.hidden && assessmentLink.hidden;
+    document.getElementById('sme-profile-actions').hidden =
+      saveProfile.hidden && assessmentLink.hidden && (!overviewLink || overviewLink.hidden);
   }
 
   form.addEventListener('input', updateAssessmentLink);
@@ -293,7 +295,17 @@
           setupOptions.hidden = true;
           details.classList.add('two-columns');
           requestPanel.hidden = false;
+          document.title = 'Account | SME Shield AI';
+          document.querySelector('#profile-page-header h1').textContent = 'Account';
+          document.querySelector('.topbar-title').textContent = 'Account';
+          document.getElementById('profile-setup-description').hidden = true;
           document.getElementById('sme-profile-heading').textContent = 'Business profile';
+          const personalCard = document.querySelector('[data-personal-profile]');
+          if (personalCard) {
+            personalCard.hidden = false;
+            window.ShieldPersonalProfile?.init();
+          }
+          if (overviewLink) overviewLink.hidden = false;
           refreshRequests();
         }
       } else {

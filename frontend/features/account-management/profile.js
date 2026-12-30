@@ -1,8 +1,13 @@
 (() => {
   const shell = document.querySelector('[data-profile-shell]');
   if (shell) ShieldShell.bindNavigation(shell);
-  const card = document.querySelector('[data-personal-profile]');
-  if (!card || card.hidden) return;
+
+  let initialized = false;
+  function init() {
+    if (initialized) return;
+    const card = document.querySelector('[data-personal-profile]');
+    if (!card || card.hidden) return;
+    initialized = true;
 
   card.innerHTML = `
     <h2 id="profile-details-heading">Personal details</h2>
@@ -115,4 +120,8 @@
       cancel.disabled = false;
     }
   });
+  }
+
+  window.ShieldPersonalProfile = { init };
+  init();
 })();
