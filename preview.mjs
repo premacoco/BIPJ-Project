@@ -5,7 +5,7 @@ import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createAuth } from './backend/src/auth.js';
-import { inviteMinutes } from './backend/src/features/insurer-claims/insurer-invites.js';
+import { inviteMinutes } from './backend/src/features/insurer-workspace/insurer-invites.js';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
