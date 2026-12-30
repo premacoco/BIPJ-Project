@@ -37,17 +37,17 @@ window.ClaimEvidence = (() => {
     form.querySelector('button').disabled = true;
     try {
       await delivery.shareDocument(claim, form.dataset, document);
-      feedback.textContent = `Shared ${document.name} with the insurer.`;
+      Shield.setFeedback(feedback, `Shared ${document.name} with the insurer.`, 'success');
     } catch (error) {
       form.querySelector('button').disabled = false;
-      feedback.textContent = error.message;
+      Shield.setFeedback(feedback, error.message, 'error');
     }
   }
 
   async function record(form, claim, feedback) {
     const values = Shield.formValues(form);
     if (!values.document.name) {
-      feedback.textContent = 'Choose a sample file to record.';
+      Shield.setFeedback(feedback, 'Choose a sample file to record.', 'error');
       return;
     }
     const button = form.querySelector('button');
@@ -55,7 +55,7 @@ window.ClaimEvidence = (() => {
     button.disabled = true;
     try {
       if (Shield.smeWorkspace && previewFormats.has(values.document.type)) {
-        feedback.textContent = 'Preparing the photo preview…';
+        Shield.setFeedback(feedback, 'Preparing the photo preview…', 'info');
         documentRecord.evidenceId = await uploadPreview(values.document);
       }
       refresh();
@@ -68,10 +68,10 @@ window.ClaimEvidence = (() => {
         visible.querySelector('[data-claim-documents]').innerHTML = renderDocuments(current.documents);
         updateSubmission(visible, current);
         visible.querySelector('[data-document-form]').reset();
-        visible.querySelector('[data-claim-feedback]').textContent = 'Document recorded.';
+        Shield.setFeedback(visible.querySelector('[data-claim-feedback]'), 'Document recorded.', 'success');
       }
     } catch (error) {
-      feedback.textContent = error.message;
+      Shield.setFeedback(feedback, error.message, 'error');
     } finally {
       button.disabled = false;
     }

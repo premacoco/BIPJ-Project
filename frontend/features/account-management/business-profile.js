@@ -51,7 +51,7 @@
   form.addEventListener('input', updateAssessmentLink);
   lookupQuery.addEventListener('input', () => {
     lookupQuery.removeAttribute('aria-invalid');
-    lookupFeedback.textContent = '';
+    Shield.setFeedback(lookupFeedback, '');
   });
 
   lookupForm.addEventListener('submit', async event => {
@@ -59,7 +59,7 @@
     const query = lookupQuery.value.trim();
     if (!query) {
       lookupQuery.setAttribute('aria-invalid', 'true');
-      lookupFeedback.textContent = 'Enter a UEN or business name to search.';
+      Shield.setFeedback(lookupFeedback, 'Enter a UEN or business name to search.', 'error');
       return;
     }
 
@@ -67,12 +67,12 @@
     searchButton.disabled = true;
     lookupQuery.readOnly = true;
     lookupQuery.removeAttribute('aria-invalid');
-    lookupFeedback.textContent = 'Searching for the business…';
+    Shield.setFeedback(lookupFeedback, 'Searching for the business…', 'info');
     try {
       const business = await ShieldBusinessLookup.findByUenOrName(query);
       if (!business) {
         lookupQuery.setAttribute('aria-invalid', 'true');
-        lookupFeedback.textContent = 'No business found in the demo. Check the UEN or enter the full business name.';
+        Shield.setFeedback(lookupFeedback, 'No business found in the demo. Check the UEN or enter the full business name.', 'error');
         return;
       }
       for (const [field, value] of Object.entries(business)) {
@@ -81,9 +81,9 @@
       updateSuggestion();
       updateIndustryName();
       updateAssessmentLink();
-      lookupFeedback.textContent = 'Business found. Review or edit the details, then confirm the profile.';
+      Shield.setFeedback(lookupFeedback, 'Business found. Review or edit the details, then confirm the profile.', 'success');
     } catch {
-      lookupFeedback.textContent = 'The business search could not be completed. Try again.';
+      Shield.setFeedback(lookupFeedback, 'The business search could not be completed. Try again.', 'error');
     } finally {
       searchButton.disabled = false;
       lookupQuery.readOnly = false;
@@ -162,7 +162,7 @@
       const { requests } = await workspaceRequest(accessPath, 'GET');
       renderRequests(requests);
     } catch (error) {
-      Shield.notify('sme-request-feedback', error.message);
+      Shield.notify('sme-request-feedback', error.message, 'error');
     }
   }
 
@@ -236,7 +236,7 @@
       showSetup('pending');
       pending.querySelector('a').focus();
     } catch (error) {
-      Shield.notify('sme-join-feedback', error.message);
+      Shield.notify('sme-join-feedback', error.message, 'error');
     } finally {
       button.disabled = false;
     }
@@ -249,7 +249,7 @@
       await workspaceRequest(accessPath, 'DELETE');
       window.location.assign(workspacePath);
     } catch (error) {
-      Shield.notify('sme-join-feedback', error.message);
+      Shield.notify('sme-join-feedback', error.message, 'error');
     } finally {
       button.disabled = false;
     }
@@ -265,9 +265,9 @@
     try {
       const { requests } = await workspaceRequest(accessPath, 'PATCH', { id, action });
       renderRequests(requests);
-      Shield.notify('sme-request-feedback', action === 'approve' ? 'Access approved.' : 'Access declined.');
+      Shield.notify('sme-request-feedback', action === 'approve' ? 'Access approved.' : 'Access declined.', 'success');
     } catch (error) {
-      Shield.notify('sme-request-feedback', error.message);
+      Shield.notify('sme-request-feedback', error.message, 'error');
     } finally {
       buttons.forEach(item => { item.disabled = false; });
     }
@@ -278,7 +278,7 @@
     const confirmed = Shield.formValues(form);
     const profile = { ...confirmed, industry: ShieldSsicPicker.stored(confirmed.industry) };
     if (!profile.name || !profile.uen || !profile.industry) {
-      Shield.notify('profile-feedback', 'Enter a business name, UEN and industry.');
+      Shield.notify('profile-feedback', 'Enter a business name, UEN and industry.', 'error');
       return;
     }
     saveProfile.disabled = true;
@@ -303,7 +303,7 @@
         Shield.state.profile = profile;
         if (!Shield.save()) {
           Shield.state.profile = previousProfile;
-          Shield.notify('profile-feedback', 'Could not save this profile in the browser.');
+          Shield.notify('profile-feedback', 'Could not save this profile in the browser.', 'error');
           return;
         }
       }
@@ -312,9 +312,9 @@
       if (workspace) showAssessmentStatus();
       else updateAssessmentLink();
       document.querySelector('[data-organisation]').textContent = Shield.state.profile.name;
-      Shield.notify('profile-feedback', 'Business profile saved.');
+      Shield.notify('profile-feedback', 'Business profile saved.', 'success');
     } catch (error) {
-      Shield.notify('profile-feedback', error.message);
+      Shield.notify('profile-feedback', error.message, 'error');
     } finally {
       saveProfile.disabled = false;
     }

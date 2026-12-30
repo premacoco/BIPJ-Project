@@ -3,6 +3,13 @@
   const form = document.querySelector('[data-password-reset]');
   const step = form.dataset.passwordReset;
   const feedback = document.getElementById('reset-feedback');
+  function setFeedback(message, tone = '') {
+    if (!feedback) return;
+    feedback.textContent = message;
+    if (!message || !tone) delete feedback.dataset.tone;
+    else feedback.dataset.tone = tone;
+    feedback.setAttribute('role', message && tone === 'error' ? 'alert' : 'status');
+  }
   let pending;
   try {
     pending = JSON.parse(sessionStorage.getItem(key));
@@ -15,7 +22,7 @@
       if (event.persisted) form.reset();
     });
   } else if (!pending?.requestId || !pending.email) {
-    feedback.textContent = 'Request a reset code to continue.';
+    setFeedback('Request a reset code to continue.', 'warning');
     return;
   } else if (step === 'complete' && !pending.resetToken) {
     window.location.replace('./verify-reset-code.html');
@@ -43,27 +50,30 @@
   }
   form.hidden = false;
 
+  const confirmPassword = form.elements.namedItem('confirmPassword');
+  confirmPassword?.addEventListener('input', () => confirmPassword.removeAttribute('aria-invalid'));
   const submit = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(form));
     if (step === 'complete' && fields.password !== fields.confirmPassword) {
-      feedback.textContent = 'Passwords must match.';
-      form.elements.confirmPassword.focus();
+      confirmPassword?.setAttribute('aria-invalid', 'true');
+      setFeedback('Passwords must match.', 'error');
+      confirmPassword?.focus();
       return;
     }
     if (step === 'request') fields.email = fields.email.trim().toLowerCase();
     else Object.assign(fields, pending);
 
     submit.disabled = true;
-    feedback.textContent = '';
+    setFeedback('');
     try {
       const response = await fetch(form.action, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields)
       });
       const result = await response.json();
       if (!response.ok) {
-        feedback.textContent = result.error;
+        setFeedback(result.error || 'Could not complete the request.', 'error');
         return;
       }
       if (step === 'request') {
@@ -80,7 +90,7 @@
         window.location.assign(result.destination);
       }
     } catch {
-      feedback.textContent = 'Could not complete the request. Open this page through the local preview and try again.';
+      setFeedback('Could not complete the request. Open this page through the local preview and try again.', 'error');
     } finally {
       submit.disabled = false;
     }

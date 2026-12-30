@@ -198,7 +198,11 @@ window.ClaimView = (() => {
       : routing.coverageStatus === 'partial'
         ? 'Partial / limit check'
         : 'Best policy routed';
-    const badgeClass = routing.coverageStatus === 'covered' ? 'badge' : 'badge warning';
+    const badgeClass = routing.coverageStatus === 'unmatched'
+      ? 'badge danger'
+      : routing.coverageStatus === 'covered'
+        ? 'badge'
+        : 'badge warning';
     const primary = routing.primaryPolicy;
     return `<div class="ai-routing-card ${toneClass}">
       <div class="section-row">

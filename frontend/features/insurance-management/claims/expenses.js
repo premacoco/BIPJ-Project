@@ -38,11 +38,12 @@ window.ClaimExpenses = (() => {
       ({ description, amount: ClaimAmounts.parse(values.getAll('amount')[index]) })));
     const message = form.querySelector('[data-expense-feedback]');
     if (!expenses) {
-      message.textContent = 'Enter a description and a positive SGD amount for each expense.';
+      Shield.setFeedback(message, 'Enter a description and a positive SGD amount for each expense.', 'error');
       return;
     }
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;
+    Shield.setFeedback(message, '');
     try {
       if (claim.tickets?.length) {
         if (submitting.has(claim.id)) return;
@@ -65,9 +66,9 @@ window.ClaimExpenses = (() => {
         updateSubmission(article, claim);
       }
       const saved = document.getElementById(anchor(claim));
-      if (saved) saved.querySelector('[data-claim-feedback]').textContent = 'Claimed expenses saved.';
+      if (saved) Shield.setFeedback(saved.querySelector('[data-claim-feedback]'), 'Claimed expenses saved.', 'success');
     } catch (error) {
-      message.textContent = error.message;
+      Shield.setFeedback(message, error.message, 'error');
     } finally {
       button.disabled = false;
     }

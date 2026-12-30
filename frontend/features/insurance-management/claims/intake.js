@@ -153,7 +153,11 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     aiRoutingPreview.className = `ai-routing-card ${toneClass}`.trim();
     const primary = result.primaryPolicy;
     const secondary = (result.recommendedPolicies ?? []).slice(1);
-    const badgeClass = result.coverageStatus === 'covered' ? 'badge' : 'badge warning';
+    const badgeClass = result.coverageStatus === 'unmatched'
+      ? 'badge danger'
+      : result.coverageStatus === 'covered'
+        ? 'badge'
+        : 'badge warning';
     const badgeLabel = result.coverageStatus === 'unmatched'
       ? 'No matching active policy'
       : result.coverageStatus === 'partial'
@@ -178,7 +182,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     const descriptionField = intake.elements.namedItem('description');
     const description = descriptionField.value.trim();
     if (!description) {
-      notify('incident-feedback', 'Describe what was impacted first so Groq AI can analyse your policies.');
+      notify('incident-feedback', 'Describe what was impacted first so Groq AI can analyse your policies.', 'error');
       descriptionField.focus();
       return;
     }
@@ -186,7 +190,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     analyseAiButton.disabled = true;
     const originalLabel = analyseAiButton.textContent;
     analyseAiButton.textContent = 'Analysing policies with Groq AI…';
-    notify('incident-feedback', 'Checking your active policies and extracting claim details…');
+    notify('incident-feedback', 'Checking your active policies and extracting claim details…', 'info');
 
     try {
       if (Shield.smeWorkspace) await Shield.updateIssuedPolicies('GET');
@@ -240,7 +244,8 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
       }
       notify('incident-feedback', result.primaryPolicy
         ? `Fields auto-filled and routed to ${result.primaryPolicy.name} (${result.primaryPolicy.insurer}). Review and click Save draft.`
-        : `Category and date auto-filled (${result.category}). No active ${result.category.toLowerCase()} policy matched on ${date(result.incidentDate)}.`);
+        : `Category and date auto-filled (${result.category}). No active ${result.category.toLowerCase()} policy matched on ${date(result.incidentDate)}.`,
+      result.primaryPolicy ? 'success' : 'warning');
       Shield.toast?.({
         title: result.primaryPolicy ? 'Claim routed by Groq AI' : 'Coverage gap flagged by Groq AI',
         message: result.primaryPolicy
@@ -249,7 +254,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
         tone: result.primaryPolicy ? 'success' : 'neutral'
       });
     } catch (error) {
-      notify('incident-feedback', error.message);
+      notify('incident-feedback', error.message, 'error');
     } finally {
       analyseAiButton.disabled = false;
       analyseAiButton.textContent = originalLabel;
@@ -264,7 +269,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
       const descriptionField = intake.elements.namedItem('description');
       descriptionField.value = sampleChip.dataset.aiSample;
       descriptionField.focus();
-      notify('incident-feedback', 'Sample incident loaded. Click “Analyse & route with AI” to route it against your policies.');
+      notify('incident-feedback', 'Sample incident loaded. Click “Analyse & route with AI” to route it against your policies.', 'info');
       return;
     }
     const removeRow = event.target.closest('[data-remove-intake-expense]');
@@ -307,12 +312,12 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     event.preventDefault();
     const incident = Shield.formValues(intake);
     if (!incident.description) {
-      notify('incident-feedback', 'Describe the fictional incident.');
+      notify('incident-feedback', 'Describe the fictional incident.', 'error');
       return;
     }
     const collectedExpenses = collectIntakeExpenses();
     if (collectedExpenses.invalid) {
-      notify('incident-feedback', collectedExpenses.message);
+      notify('incident-feedback', collectedExpenses.message, 'error');
       return;
     }
 
@@ -321,7 +326,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     try {
       if (Shield.smeWorkspace) await Shield.updateIssuedPolicies('GET');
     } catch (error) {
-      notify('incident-feedback', error.message);
+      notify('incident-feedback', error.message, 'error');
       return;
     } finally {
       submit.disabled = false;

@@ -1,5 +1,5 @@
 (() => {
-  const { date, notify } = Shield;
+  const { date, notify, setFeedback } = Shield;
   const list = document.getElementById('claim-list');
   const filters = document.getElementById('claim-filters');
   const search = document.getElementById('claim-search');
@@ -75,7 +75,7 @@
     const feedback = form.querySelector('[data-submission-feedback]');
     const button = form.querySelector('button');
     const selectedCount = selected.getAll('recipient').length;
-    feedback.textContent = 'Checking the policies for your incident date…';
+    setFeedback(feedback, 'Checking the policies for your incident date…', 'info');
     try {
       await Shield.updateIssuedPolicies('GET');
       refresh();
@@ -85,7 +85,7 @@
       if (tickets.length !== selectedCount) {
         render();
         revealClaimTarget(`${anchor(claim)}-submission`);
-        notify('claim-list-feedback', 'The policy matches changed. Review the draft before submitting.');
+        notify('claim-list-feedback', 'The policy matches changed. Review the draft before submitting.', 'warning');
         return;
       }
       if (!Shield.save()) throw new Error('The browser could not save your claim draft. Try again when storage is available.');
@@ -105,12 +105,13 @@
       if (!matchesInsurer(current)) insurerFilter.value = '';
       render();
       revealClaimTarget(`${anchor(current)}-tickets`);
-      notify('claim-list-feedback', `Ticket references · ${delivered.map(ticket => ticket.number).join(', ')}.`);
+      notify('claim-list-feedback', `Ticket references · ${delivered.map(ticket => ticket.number).join(', ')}.`, 'success');
       deliveryFeedback(saved ? (delivered.length === tickets.length ? 'Tickets delivered to the selected insurers.'
         : 'Tickets delivered to the insurers with matching policies. Check the ticket list for recipients.')
-        : 'The insurers received the tickets. This browser could not save the ticket references.');
+        : 'The insurers received the tickets. This browser could not save the ticket references.',
+      saved ? (delivered.length === tickets.length ? 'success' : 'warning') : 'warning');
     } catch (error) {
-      feedback.textContent = error.message;
+      setFeedback(feedback, error.message, 'error');
     } finally {
       button.disabled = false;
       submitting.delete(id);
@@ -222,7 +223,7 @@
     search.value = '';
     notify('claim-list-feedback', claim.aiRouting?.primaryPolicy
       ? `${reference(claim)} draft saved and routed to ${claim.aiRouting.primaryPolicy.name} (${claim.aiRouting.primaryPolicy.insurer}).`
-      : `${reference(claim)} draft saved.`);
+      : `${reference(claim)} draft saved.`, 'success');
     render();
     revealClaimTarget(anchor(claim));
   });
@@ -246,7 +247,7 @@
     syncTickets();
     render();
     filters.querySelector('[aria-pressed="true"]').focus();
-    notify('claim-list-feedback', `${number} removed.`);
+    notify('claim-list-feedback', `${number} removed.`, 'info');
   });
 
   list.addEventListener('change', event => {
@@ -259,7 +260,7 @@
     claim.packs[pack].items[item].done = event.target.checked;
     Shield.save();
     updateSummary(article, claim);
-    article.querySelector('[data-claim-feedback]').textContent = 'Checklist updated.';
+    setFeedback(article.querySelector('[data-claim-feedback]'), 'Checklist updated.', 'success');
   });
 
   list.addEventListener('submit', async event => {
@@ -277,12 +278,12 @@
       const form = event.target;
       const selected = new FormData(form);
       if (!claim.expenses?.length) {
-        form.querySelector('[data-submission-feedback]').textContent = 'Save the claimed expenses before submitting.';
+        setFeedback(form.querySelector('[data-submission-feedback]'), 'Save the claimed expenses before submitting.', 'error');
         article.querySelector('[data-expense-form] input')?.focus();
         return;
       }
       if (!selected.has('recipient')) {
-        form.querySelector('[data-submission-feedback]').textContent = 'Select at least one insurer to create a submission ticket.';
+        setFeedback(form.querySelector('[data-submission-feedback]'), 'Select at least one insurer to create a submission ticket.', 'error');
         form.querySelector('[name="recipient"]').focus();
         return;
       }
@@ -300,7 +301,7 @@
     const { status } = Shield.formValues(event.target);
     if (claim.tickets?.length || !statuses.includes(status)) return;
     if (status === claim.status) {
-      feedback.textContent = 'Status is already up to date.';
+      setFeedback(feedback, 'Status is already up to date.', 'info');
       return;
     }
     claim.status = status;
@@ -309,7 +310,7 @@
     if (activeFilter !== 'all' && group(claim) !== activeFilter) {
       render();
       filters.querySelector('[aria-pressed="true"]').focus();
-      notify('claim-list-feedback', `${reference(claim)} status saved as ${statusLabel(status)}.`);
+      notify('claim-list-feedback', `${reference(claim)} status saved as ${statusLabel(status)}.`, 'success');
       return;
     }
     updateFilters();
@@ -318,7 +319,7 @@
     const entry = document.createElement('li');
     entry.textContent = `${date(today())} · ${statusLabel(status)}`;
     article.querySelector('[data-claim-history]').prepend(entry);
-    feedback.textContent = 'Manual status saved.';
+    setFeedback(feedback, 'Manual status saved.', 'success');
   });
 
   refresh();

@@ -142,8 +142,16 @@ window.Shield = (() => {
     return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
-  function notify(id, message) {
-    document.getElementById(id).textContent = message;
+  function setFeedback(element, message, tone = '') {
+    if (!element) return;
+    element.textContent = message;
+    if (!message || !tone) delete element.dataset.tone;
+    else element.dataset.tone = tone;
+    element.setAttribute('role', message && tone === 'error' ? 'alert' : 'status');
+  }
+
+  function notify(id, message, tone = '') {
+    setFeedback(document.getElementById(id), message, tone);
   }
 
   function formValues(form) {
@@ -491,7 +499,7 @@ window.Shield = (() => {
     get state() { return state; },
     get insuranceOptions() { return insuranceOptions; },
     refreshInsuranceOptions, newOptionBadge, expireNewOptionBadges,
-    root, save, reset, escape, money, date, uid, notify, formValues, renewals, updateIssuedPolicies,
+    root, save, reset, escape, money, date, uid, notify, setFeedback, formValues, renewals, updateIssuedPolicies,
     toast: options => showToast?.(options),
     gapExposure, totalUncovered, gapBreakdown, renderGapChart,
     summarizeBundle, renderBundleSummary, isOptionPurchased, isPurchasedPolicy

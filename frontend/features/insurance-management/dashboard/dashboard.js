@@ -57,7 +57,7 @@
     if (!window.confirm('Restore the original sample records and clear your changes in this browser?')) return;
     Shield.reset();
     render();
-    Shield.notify('reset-feedback', 'Sample records restored.');
+    Shield.notify('reset-feedback', 'Sample records restored.', 'success');
   });
 
   window.addEventListener('pageshow', event => {

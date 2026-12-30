@@ -48,7 +48,7 @@
       queue.hidden = false;
       notify('overview-feedback', '');
     } catch (error) {
-      notify('overview-feedback', error.message);
+      notify('overview-feedback', error.message, 'error');
     }
   }
 

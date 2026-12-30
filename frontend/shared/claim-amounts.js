@@ -80,13 +80,14 @@ const ClaimAmounts = (() => {
 
   function renderDecision({ items, claimed, covered, limit, excess, approved, policy, policies, excessDeducted }) {
     const { escape } = Shield;
+    const statusTone = approved === 0 ? 'declined' : approved < claimed ? 'partial' : 'approved';
     return `<dl class="claim-amount-summary">
       <div><dt>Claimed</dt><dd>${format(claimed)}</dd></div>
       <div><dt>Covered before limit and excess</dt><dd>${format(covered)}</dd></div>
       ${policies ? `<div><dt>Excess deducted</dt><dd>${format(excessDeducted)}</dd></div>`
         : `<div><dt>Applicable limit</dt><dd>${format(limit)}</dd></div>
            <div><dt>Policy excess</dt><dd>${format(excess)}</dd></div>`}
-      <div class="claim-amount-approved"><dt>Approved</dt><dd>${format(approved)}</dd></div>
+      <div class="claim-amount-approved" data-status="${statusTone}"><dt>Approved</dt><dd>${format(approved)}</dd></div>
     </dl>
     ${policies ? policies.length ? `<details class="record-disclosure"><summary>Policy breakdown</summary>
       <ul class="plain-list">${policies.map(policy => `<li><strong>${escape(policy.policy)}</strong>
