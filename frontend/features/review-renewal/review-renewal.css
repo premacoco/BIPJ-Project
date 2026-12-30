@@ -8,9 +8,8 @@
 .review-page .review-summary > dl + dl { border-left:1px solid var(--line); padding-left:1.4rem; }
 .review-page .review-summary dt, .review-page .review-facts dt { color:var(--muted); font-size:.85rem; }
 .review-page .review-summary dd { font-weight:700; margin-top:.35rem; }
-.review-page .update-options { align-items:stretch; border-block:1px solid var(--line); padding-block:1.1rem; gap:1.5rem; }
-.review-page .update-options article { display:flex; flex-direction:column; align-items:start; gap:.65rem; }
-.review-page .update-options article + article { padding-left:1.5rem; border-left:1px solid var(--line); }
+.review-page .update-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); align-items:stretch; gap:1rem; }
+.review-page .update-options article { display:flex; flex-direction:column; align-items:start; gap:.65rem; padding:1.1rem; border:1px solid var(--line); border-radius:.75rem; }
 .review-page .update-options article > * { margin:0; }
 .review-page .update-options button { margin-top:auto; }
 .review-page .update-options button[aria-expanded="true"] { outline:3px solid var(--tint); outline-offset:2px; }
@@ -92,7 +91,6 @@
   .review-page .review-summary, .review-page #manual-panel .form-grid, .review-page #financial-fields, .review-page #reminder-form { grid-template-columns:1fr; }
   .review-page .review-summary > dl + dl { border-left:0; border-top:1px solid var(--line); padding:.75rem 0 0; }
   .review-page #manual-panel .form-grid label:has(textarea) { grid-column:auto; }
-  .review-page .update-options article + article { padding:1rem 0 0; border-left:0; border-top:1px solid var(--line); }
   .review-page .review-facts { gap:.65rem; }
   .review-page .review-facts dd { font-size:1rem; }
   .review-page .review-facts dt { font-size:.78rem; }
@@ -144,3 +142,11 @@
   .review-page .review-journey { grid-template-columns:1fr; gap:.5rem; }
   .review-page .review-journey a { padding:.75rem 1rem; }
 }
+
+.review-page .accounting-connection { padding:1rem; border:1px solid var(--line); border-radius:.7rem; background:var(--canvas); }
+.review-page .accounting-provider { display:flex; align-items:center; gap:.8rem; }
+.review-page .accounting-provider-mark { display:grid; place-items:center; width:2.75rem; height:2.75rem; flex:none; border-radius:50%; background:#007eae; color:#fff; font-size:1.4rem; font-weight:700; }
+.review-page #accounting-status { font-size:.85rem; }
+.review-page #accounting-scenario { max-width:34rem; }
+.review-page #accounting-snapshot .badge .review-icon { margin-right:.3rem; }
+.review-page #accounting-sync-dates { font-variant-numeric:tabular-nums; }

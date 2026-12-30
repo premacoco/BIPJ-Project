@@ -22,23 +22,25 @@ function fixture() {
     'business-change-form': ['employees', 'revenue', 'equipment', 'inventory', 'locations', 'activities', 'operations', 'details'],
     'financial-form': ['revenue', 'equipment', 'inventory'],
     'reminder-form': ['cadence', 'customMonths', 'email'],
-    'renewal-form': ['coverage', 'acknowledge']
+    'renewal-form': ['coverage', 'acknowledge', 'updateTiming']
   })) {
     const form = get(id);
     form.elements = Object.assign(names.map(() => element()), Object.fromEntries(names.map(name => [name, element()])));
     form.reset = () => { form.elements.coverage.value = 'existing'; form.elements.acknowledge.checked = false; };
   }
   get('upload-scenario').value = 'growth';
+  get('accounting-scenario').value = 'growth';
   get('coverage-recommendations').hidden = true;
-  const methods = ['manual', 'upload'].map(method => Object.assign(element(), { dataset: { method } }));
+  const methods = ['manual', 'upload', 'accounting'].map(method => Object.assign(element(), { dataset: { method } }));
   const documentHandlers = {};
   const cart = element();
-  const context = { Date, Intl, crypto: webcrypto, structuredClone, setTimeout: fn => fn(),
+  let tick;
+  const context = { Date, Intl, crypto: webcrypto, structuredClone, setTimeout: fn => fn(), setInterval: fn => { tick = fn; },
     document: { getElementById: get, querySelectorAll: () => methods, querySelector: () => cart,
       addEventListener: (type, handler) => { documentHandlers[type] = handler; } },
     addEventListener() {}, location: { reload() {} }, ShieldShell: { accountPath: () => '' } };
   context.window = context;
-  for (const file of ['shared/demo-data.js', 'shared/review-monitor.js', 'features/review-renewal/renewal.js', 'features/review-renewal/reassessment-ai.js']) {
+  for (const file of ['shared/demo-data.js', 'shared/review-monitor.js', 'features/review-renewal/renewal.js', 'features/review-renewal/reassessment-ai.js', 'features/review-renewal/accounting-sync.js']) {
     runInNewContext(read('frontend/' + file), context);
   }
   const state = context.ShieldDemoData.create();
@@ -50,8 +52,55 @@ function fixture() {
   runInNewContext(read('frontend/features/review-renewal/review-renewal.js'), context);
   const fire = (id, type = 'click', target = {}) => get(id).handlers[type]({ preventDefault() {}, stopPropagation() { target.propagationStopped = true; }, target });
   const action = attribute => documentHandlers.click({ target: { closest: selector => selector === attribute ? {} : null } });
-  return { context, state, get, fire, methods, cart, action };
+  return { context, state, get, fire, methods, cart, action, tick: () => tick() };
 }
+
+test('sample Xero sync stages financial changes and confirms through coverage reassessment', async () => {
+  const f = fixture();
+  f.methods[2].handlers.click();
+  assert.equal(f.get('accounting-panel').hidden, false);
+  assert.equal(f.get('manual-panel').hidden, true);
+  await f.fire('connect-accounting');
+  assert.match(f.get('accounting-status').textContent, /Connected.*simulated/);
+  const before = structuredClone(f.state.reviewMonitor.business);
+  await f.fire('sync-accounting');
+  assert.deepEqual({ ...f.state.reviewMonitor.business }, before, 'Sync must not overwrite confirmed business records');
+  assert.equal(f.get('review-accounting').disabled, false);
+  await f.fire('review-accounting');
+  assert.match(f.get('preview-source').textContent, /Xero sample sync/);
+  assert.match(f.get('comparison').innerHTML, /Equipment and business assets/);
+  await f.fire('confirm-changes');
+  assert.ok(f.state.reviewMonitor.business.equipment > before.equipment);
+  assert.equal(f.state.reviewMonitor.business.employees, before.employees);
+  assert.equal(f.state.reviewMonitor.business.locations, before.locations);
+  assert.match(f.get('change-history').innerHTML, /Xero sample sync/);
+  assert.ok(f.state.reviewMonitor.assessment.gaps.length > 0);
+  await f.fire('sync-accounting');
+  assert.match(f.get('accounting-feedback').textContent, /0 financial change/);
+});
+
+test('automatic sample sync pauses for drafts and disconnect prevents future syncs', async () => {
+  const f = fixture();
+  await f.fire('connect-accounting');
+  f.get('accounting-auto').checked = true;
+  await f.fire('accounting-auto', 'change');
+  const connection = f.state.reviewMonitor.accounting;
+  connection.nextSync = '2000-01-01T00:00:00.000Z';
+  f.tick();
+  assert.ok(connection.snapshot);
+  assert.match(f.get('accounting-feedback').textContent, /Automatic sample sync completed/);
+  await f.fire('review-accounting');
+  connection.nextSync = '2000-01-01T00:00:00.000Z';
+  f.tick();
+  assert.equal(connection.nextSync, '2000-01-01T00:00:00.000Z', 'Do not replace data while a draft is under review');
+  await f.fire('disconnect-accounting');
+  assert.equal(f.get('change-preview').hidden, true);
+  assert.equal(connection.connected, false);
+  assert.equal(connection.autoSync, false);
+  assert.equal(connection.snapshot, null);
+  f.tick();
+  assert.equal(connection.lastSync, null);
+});
 
 test('page anchors and accessible control references remain valid', () => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
@@ -134,4 +183,54 @@ test('renewal view retains cancellation, cart handoff and completed transaction 
   await f.fire('reminder-form', 'submit');
   assert.match(f.get('renewal-history').innerHTML, /PAY-VIEW-TEST/);
   assert.match(f.get('renewal-history').innerHTML, /<details class="activity-entry">/);
+});
+
+test('active gap review offers both timings, preserves selection in cart, and cancels without completion', async () => {
+  const f = fixture();
+  f.state.reviewMonitor.business.equipment = 200000;
+  const policy = f.state.policies[0];
+  const before = JSON.stringify(f.state.policies);
+  // The due-policy entry point also offers both options when there is an active gap.
+  await f.fire('renewals', 'click', { closest: () => ({ dataset: { renewPolicy: policy.id } }) });
+  assert.equal(f.get('coverage-update-timing').hidden, false);
+  assert.equal(f.get('renewal-form').elements.updateTiming.value, 'renewal');
+  f.get('renewal-form').elements.updateTiming.value = 'now';
+  f.get('renewal-form').elements.updateTiming.handlers.change();
+  await f.fire('cancel-renewal');
+  assert.equal(f.state.renewalCart, undefined);
+  assert.equal(f.state.reviewMonitor.renewalHistory, undefined);
+  assert.equal(JSON.stringify(f.state.policies), before);
+  await f.fire('renewals', 'click', { closest: () => ({ dataset: { renewPolicy: policy.id } }) });
+  f.get('renewal-form').elements.updateTiming.value = 'now';
+  f.get('renewal-form').elements.updateTiming.handlers.change();
+  f.get('renewal-form').elements.acknowledge.checked = true;
+  await f.fire('renewal-form', 'submit');
+  assert.equal(f.state.renewalCart[0].offer.updateTiming, 'now');
+  assert.match(f.get('renewal-success').innerHTML, /Complete sample checkout to submit your request/);
+  assert.equal(JSON.stringify(f.state.policies), before);
+  f.context.ShieldRenewal.completeCart(f.state, 'PAY-REQUEST');
+  f.get('reminder-form').elements.email.value = 'demo@example.test';
+  await f.fire('reminder-form', 'submit');
+  assert.match(f.get('renewal-history').innerHTML, /Endorsement request submitted/);
+  assert.doesNotMatch(f.get('renewal-history').innerHTML, /Simulated renewal completed/);
+});
+
+test('renewal coverage selector allows both choices and updates the quote and cart', async () => {
+  for (const choice of ['existing', 'adjusted']) {
+    const f = fixture();
+    f.state.reviewMonitor.business.equipment = 200000;
+    const policy = f.state.policies[0];
+    await f.fire('renewals', 'click', { closest: () => ({ dataset: { renewPolicy: policy.id } }) });
+    const fields = f.get('renewal-form').elements;
+    assert.equal(fields.coverage.disabled, false);
+    assert.equal(fields.coverage.querySelector('[value="adjusted"]').disabled, false);
+    fields.coverage.value = choice;
+    fields.coverage.handlers.change();
+    assert.ok(f.get('renewal-outcome').innerHTML.includes(choice === 'existing' ? '$150000' : '$240000'));
+    assert.equal(fields.acknowledge.required, choice === 'existing');
+    fields.acknowledge.checked = true;
+    await f.fire('renewal-form', 'submit');
+    assert.equal(f.state.renewalCart[0].choice, choice);
+    assert.equal(f.state.renewalCart[0].offer.updateTiming, 'renewal');
+  }
 });

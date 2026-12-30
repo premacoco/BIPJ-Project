@@ -54,18 +54,27 @@ window.ClaimView = (() => {
 
   function renderExpenses(claim) {
     const items = claim.expenses ?? [];
+    const suggested = !items.length && Array.isArray(claim.suggestedExpenses) ? claim.suggestedExpenses : [];
     const submitted = Boolean(claim.tickets?.length);
     const editable = !submitted || (!items.length && ClaimRecords.group(claim) !== 'resolved');
     const table = items.length ? `<ul class="plain-list claim-expense-list">${items.map(item =>
       `<li><span>${escape(item.description)}</span><strong>${ClaimAmounts.format(item.amount)}</strong></li>`).join('')}</ul>` : '';
     if (!editable) return table || '<p>No claim amount was recorded.</p>';
+    const seedRows = items.length
+      ? items.map((item, index) => expenseRow(item, index > 0)).join('')
+      : suggested.length
+        ? suggested.map((item, index) => `<div class="claim-expense-row" data-expense-row>
+            <label>Expense description<input name="description" maxlength="140" required value="${escape(item.description ?? '')}"></label>
+            <label>Amount (SGD)<input name="amount" type="number" inputmode="decimal" min="0.01" max="999999999.99" step="0.01" required value="${Number.isFinite(item.amount) && item.amount > 0 ? (item.amount / 100).toFixed(2) : ''}"></label>
+            ${index > 0 ? '<button type="button" class="secondary" data-remove-expense>Remove item</button>' : ''}
+          </div>`).join('')
+        : expenseRow(null, false);
     return `${table}<details class="record-disclosure"${items.length ? '' : ' open'}>
       <summary>${items.length ? 'Edit claimed expenses' : 'Enter claimed expenses'}</summary>
       <form data-expense-form>
-        <div class="stack" data-expense-rows>${items.length
-          ? items.map((item, index) => expenseRow(item, index > 0)).join('') : expenseRow(null, false)}</div>
+        <div class="stack" data-expense-rows>${seedRows}</div>
         <div class="actions">
-          <button type="button" class="secondary" data-add-expense${items.length === ClaimAmounts.maxItems ? ' disabled' : ''}>Add expense</button>
+          <button type="button" class="secondary" data-add-expense${(items.length || suggested.length) >= ClaimAmounts.maxItems ? ' disabled' : ''}>Add expense</button>
           <button type="submit">Save expenses</button>
         </div>
         <output data-expense-total>Total claimed · ${ClaimAmounts.format(ClaimAmounts.total(items))}</output>
@@ -120,7 +129,8 @@ window.ClaimView = (() => {
 
     const insurers = recipients(claim);
     const documents = claim.documents ?? [];
-    return `<details class="claim-submission claim-section claim-disclosure" id="${escape(anchor(claim))}-submission" tabindex="-1">
+    const autoOpenSubmission = Boolean(Shield.smeWorkspace && insurers.length && claim.aiRouting && claim.expenses?.length);
+    return `<details class="claim-submission claim-section claim-disclosure" id="${escape(anchor(claim))}-submission" tabindex="-1"${autoOpenSubmission ? ' open' : ''}>
       <summary>Review &amp; submit</summary>
       ${!Shield.smeWorkspace ? '<p class="empty-state"><a href="../../login.html">Log in as an SME</a> to send a claim to an insurer.</p>'
       : insurers.length ? `<p>Choose from insurers with a matching policy in effect on ${date(claim.incidentDate)}.</p>
@@ -128,12 +138,12 @@ window.ClaimView = (() => {
         <p>${claim.expenses?.length ? `Amount claimed · ${ClaimAmounts.format(ClaimAmounts.total(claim.expenses))}`
           : 'Save your claimed expenses before submitting.'}</p>
         <div class="stack">${insurers.map(recipient => `
-          <fieldset class="claim-pack">
-            <legend>${escape(recipient.insurer)}</legend>
-            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"> Include ${escape(recipient.insurer)}</label>
+          <fieldset class="claim-pack${recipient.aiRecommended ? ' claim-pack-recommended' : ''}">
+            <legend>${escape(recipient.insurer)}${recipient.aiRecommended ? ' <span class="badge">AI recommended</span>' : ''}</legend>
+            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"${recipient.aiRecommended ? ' checked' : ''}> Include ${escape(recipient.insurer)}</label>
             <p>Policies · ${recipient.policies.map(escape).join(', ')}</p>
             ${documents.length ? `<p>Documents to include</p>${documents.map((document, documentIndex) => `
-              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
+              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"${recipient.aiRecommended ? ' checked' : ''}> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
               : '<p>No supporting documents recorded.</p>'}
           </fieldset>`).join('')}</div>
         <button>Confirm &amp; submit</button>
@@ -162,14 +172,43 @@ window.ClaimView = (() => {
     return `<section class="claim-section stack">
       <h3>Policy checklists</h3>
       ${claim.packs.length ? claim.packs.map((pack, packIndex) => `
-          <section class="claim-pack" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
-            <div><h4>${escape(pack.policy)}</h4><p class="claim-row-meta">${pack.policyNumber ? `${escape(pack.policyNumber)} · ` : ''}${escape(pack.insurer)}</p></div>
+          <section class="claim-pack${pack.aiPrimary ? ' claim-pack-recommended' : ''}" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
+            <div class="section-row">
+              <div><h4>${escape(pack.policy)}</h4><p class="claim-row-meta">${pack.policyNumber ? `${escape(pack.policyNumber)} · ` : ''}${escape(pack.insurer)}</p></div>
+              ${pack.aiPrimary ? '<span class="badge">Best match · AI routed</span>' : pack.aiRecommended ? '<span class="badge neutral">AI routed</span>' : ''}
+            </div>
             ${pack.items.map((item, itemIndex) => `<label class="checkbox">
               <input type="checkbox" data-pack="${packIndex}" data-item="${itemIndex}"${item.done ? ' checked' : ''}> ${escape(item.label)}
             </label>`).join('')}
           </section>`).join('')
         : '<p>No policies matched the category and incident date. <a href="../policies-gaps/policies.html">Review your policies</a>.</p>'}
     </section>`;
+  }
+
+  function renderClaimAiSummary(claim) {
+    const routing = claim.aiRouting;
+    if (!routing) return '';
+    const toneClass = routing.coverageStatus === 'unmatched'
+      ? 'ai-routing-unmatched'
+      : routing.coverageStatus === 'partial'
+        ? 'ai-routing-partial'
+        : '';
+    const badgeText = routing.coverageStatus === 'unmatched'
+      ? 'No active policy match'
+      : routing.coverageStatus === 'partial'
+        ? 'Partial / limit check'
+        : 'Best policy routed';
+    const badgeClass = routing.coverageStatus === 'covered' ? 'badge' : 'badge warning';
+    const primary = routing.primaryPolicy;
+    return `<div class="ai-routing-card ${toneClass}">
+      <div class="section-row">
+        <strong>${primary ? `AI routed to ${escape(primary.name)} (${escape(primary.insurer)})` : 'AI policy check: no matching active policy'}</strong>
+        <span class="${badgeClass}">${escape(badgeText)}</span>
+      </div>
+      <p>${escape(routing.routingReasoning)}</p>
+      ${primary ? `<p class="claim-row-meta">${primary.number ? `${escape(primary.number)} · ` : ''}Coverage limit ${Shield.money(primary.limit)} · Suggested evidence: ${escape(routing.suggestedDocumentType)}</p>`
+        : `<p class="claim-row-meta"><a href="../insurance-options/index.html?category=${encodeURIComponent(claim.category)}">Browse ${escape(claim.category.toLowerCase())} insurance options</a></p>`}
+    </div>`;
   }
 
   function renderClaim(claim) {
@@ -194,6 +233,7 @@ window.ClaimView = (() => {
         <section class="claim-incident">
           <h3>Incident summary</h3>
           <p>${escape(claim.description)}</p>
+          ${renderClaimAiSummary(claim)}
         </section>
         <div class="claim-detail-grid">
           <div class="stack">
@@ -215,7 +255,7 @@ window.ClaimView = (() => {
                   <label>Document type<select name="documentType">
                     <option>General supporting document</option>
                     ${[...new Set(claim.packs.flatMap(pack => pack.items.map(item => item.label)))].map(label =>
-                      `<option>${escape(label)}</option>`).join('')}
+                      `<option${claim.aiRouting?.suggestedDocumentType === label ? ' selected' : ''}>${escape(label)}</option>`).join('')}
                   </select></label>
                 </div>
                 <p class="claim-row-meta">${Shield.smeWorkspace

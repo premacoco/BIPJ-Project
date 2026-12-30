@@ -262,6 +262,40 @@
   .cart-item p { font-size: 0.84rem; }
   .cart-actions { display: grid; gap: 0.5rem; }
   .cart-actions button, .cart-actions a { width: 100%; }
+  .toast-region {
+    position: fixed; z-index: 20; right: 1.25rem; bottom: 1.25rem;
+    display: grid; gap: 0.6rem; width: min(23rem, calc(100vw - 2rem));
+    pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start; gap: 0.7rem; padding: 0.85rem 1rem;
+    background: var(--surface); color: var(--ink);
+    border: 1px solid #96cbbf; border-left: 4px solid var(--accent);
+    border-radius: 0.7rem; box-shadow: var(--shadow);
+    animation: toast-in 0.2s ease-out;
+  }
+  .toast-icon {
+    display: grid; place-content: center; width: 1.6rem; height: 1.6rem;
+    border-radius: 999px; background: var(--tint); color: var(--accent);
+    font-weight: 800; font-size: 0.9rem; flex: none;
+  }
+  .toast-neutral { border-color: var(--line); border-left-color: var(--muted); }
+  .toast-neutral .toast-icon { background: #edf1f5; color: #354f61; }
+  .toast-body { display: grid; gap: 0.2rem; min-width: 0; }
+  .toast-body strong { font-size: 0.94rem; color: var(--ink); }
+  .toast-body p { font-size: 0.86rem; color: var(--muted); }
+  .toast-actions { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.25rem; }
+  .toast-actions .text-button { min-height: 2rem; padding: 0.2rem 0.45rem; font-size: 0.84rem; }
+  .toast-dismiss {
+    min-height: 2rem; padding: 0.2rem 0.45rem; background: transparent; border: 0;
+    color: var(--muted); font-size: 1.15rem; line-height: 1;
+  }
+  .toast-dismiss:hover { background: var(--canvas); color: var(--ink); }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(0.5rem); }
+    to { opacity: 1; transform: translateY(0); }
+  }
   .organisation {
     margin-left: auto; max-width: 42%; overflow: hidden; white-space: nowrap;
     text-overflow: ellipsis; color: var(--muted);

@@ -126,6 +126,30 @@
   color: var(--ink);
   font-size: 0.92rem;
 }
+.gap-details-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.55rem 1rem;
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.gap-details-list > div {
+  display: grid;
+  gap: 0.1rem;
+}
+.gap-details-list dt {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+.gap-details-list dd {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink);
+}
 .gap-history summary {
   color: var(--muted);
   font-size: 0.86rem;

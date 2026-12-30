@@ -1,21 +1,16 @@
 (() => {
   const { date, notify } = Shield;
-  const intake = document.getElementById('incident-form');
-  const intakePanel = document.getElementById('incident-panel');
-  const report = document.getElementById('report-incident');
   const list = document.getElementById('claim-list');
   const filters = document.getElementById('claim-filters');
   const search = document.getElementById('claim-search');
   const insurerFilter = document.getElementById('claim-insurer');
   const today = ShieldDemoData.dateFromToday;
-  const { statuses, group, statusLabel, reference, anchor, recipients, matchingPacks, refresh } = ClaimRecords;
+  const { statuses, group, statusLabel, reference, anchor, recipients, refresh } = ClaimRecords;
   const { renderClaim, renderExpenses, updateSummary, updateSubmission } = ClaimView;
   const delivery = createClaimDelivery(updateReviews);
   const { syncTickets, pollReviews, deliveryFeedback } = delivery;
   const submitting = new Set();
 
-  intake.elements.namedItem('incidentDate').value = today();
-  intake.elements.namedItem('incidentDate').max = today();
   const requestedFilter = new URLSearchParams(window.location.search).get('status');
   let activeFilter = ['draft', 'open', 'resolved'].includes(requestedFilter) ? requestedFilter : 'all';
 
@@ -198,18 +193,6 @@
     render();
   });
 
-  function toggleIntake(open) {
-    intakePanel.hidden = !open;
-    report.setAttribute('aria-expanded', String(open));
-    if (open) intake.elements.namedItem('category').focus();
-  }
-
-  report.addEventListener('click', () => toggleIntake(intakePanel.hidden));
-  document.getElementById('cancel-incident').addEventListener('click', () => {
-    toggleIntake(false);
-    report.focus();
-  });
-
   function revealClaimTarget(id) {
     const target = document.getElementById(id);
     if (!target || !list.contains(target)) return;
@@ -233,41 +216,13 @@
     revealClaimTarget(target);
   }
 
-  intake.addEventListener('submit', async event => {
-    event.preventDefault();
-    const incident = Shield.formValues(intake);
-    if (!incident.description) {
-      notify('incident-feedback', 'Describe the fictional incident.');
-      return;
-    }
-
-    const submit = intake.querySelector('[type="submit"]');
-    submit.disabled = true;
-    try {
-      if (Shield.smeWorkspace) await Shield.updateIssuedPolicies('GET');
-    } catch (error) {
-      notify('incident-feedback', error.message);
-      return;
-    } finally {
-      submit.disabled = false;
-    }
-    refresh();
-    const { state } = Shield;
-    const claim = {
-      ...incident, id: Shield.uid(), number: state.nextClaimNumber, packs: matchingPacks(incident), status: 'Draft',
-      history: [{ date: today(), status: 'Draft created' }]
-    };
-    state.claims.push(claim);
-    state.nextClaimNumber += 1;
-    Shield.save();
-    intake.reset();
-    intake.elements.namedItem('incidentDate').value = today();
+  bindClaimIntake(claim => {
     if (activeFilter !== 'all') activeFilter = 'draft';
     if (!matchesInsurer(claim)) insurerFilter.value = '';
     search.value = '';
-    notify('incident-feedback', '');
-    notify('claim-list-feedback', `${reference(claim)} draft saved.`);
-    toggleIntake(false);
+    notify('claim-list-feedback', claim.aiRouting?.primaryPolicy
+      ? `${reference(claim)} draft saved and routed to ${claim.aiRouting.primaryPolicy.name} (${claim.aiRouting.primaryPolicy.insurer}).`
+      : `${reference(claim)} draft saved.`);
     render();
     revealClaimTarget(anchor(claim));
   });

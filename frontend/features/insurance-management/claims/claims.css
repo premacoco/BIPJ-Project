@@ -12,6 +12,34 @@
 .claims-header button span { font-size: 1.2rem; line-height: 1; }
 .claims-intake { border-color: #a9cbc2; }
 .claims-intake textarea { min-height: 6rem; }
+.ai-assist-bar {
+  display: grid; gap: 0.55rem; padding: 0.8rem 0.95rem;
+  background: linear-gradient(135deg, #f3faf7, #eaf4f2);
+  border: 1px solid #b8dcd3; border-radius: 0.65rem;
+}
+.ai-assist-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.ai-assist-hint { font-size: 0.85rem; color: var(--muted); }
+.ai-sample-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.ai-chip-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-inline-end: 0.15rem; }
+.ai-chip {
+  min-height: 1.85rem; padding: 0.2rem 0.6rem; border: 1px solid #b8d3cd;
+  border-radius: 999px; background: var(--surface); font-size: 0.8rem;
+}
+.ai-routing-card {
+  display: grid; gap: 0.4rem; padding: 0.9rem 1rem;
+  background: var(--tint); border: 1px solid #9ecbc0; border-left: 4px solid var(--accent);
+  border-radius: 0.65rem;
+}
+.ai-routing-card p { font-size: 0.9rem; color: var(--ink); }
+.ai-routing-card .claim-row-meta { color: var(--muted); }
+.ai-routing-partial { background: #fff9ec; border-color: #ebd09e; border-left-color: #b86e14; }
+.ai-routing-unmatched { background: #fdf3f2; border-color: #e6c3bf; border-left-color: #a33a32; }
+.claim-incident .ai-routing-card { margin-top: 0.75rem; }
+.ai-autofilled { border-color: var(--accent) !important; background-color: #f4fbf8 !important; }
+.intake-expenses-disclosure {
+  padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 0.65rem; background: var(--canvas);
+}
+.claim-pack-recommended { border-color: #8cc2b5; background: #f3faf7; box-shadow: inset 3px 0 0 var(--accent); }
 
 .claim-filters {
   display: grid;

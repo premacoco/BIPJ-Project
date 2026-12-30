@@ -55,6 +55,7 @@ window.ClaimExpenses = (() => {
       } else {
         const previous = claim.expenses;
         claim.expenses = expenses;
+        delete claim.suggestedExpenses;
         if (!Shield.save()) {
           claim.expenses = previous;
           throw new Error('Unable to save expenses in this browser.');
