@@ -10,7 +10,7 @@ const defaultReview = () => ({ status: 'New', activity: [], requests: [] });
 const transitions = {
   New: ['In review'],
   'In review': ['Documents requested', 'Record decision', 'Review complete'],
-  'Documents requested': ['Documents requested'],
+  'Documents requested': ['Documents requested', 'In review'],
   'Documents received': ['In review', 'Documents requested'],
   'Review complete': [],
   Approved: [],

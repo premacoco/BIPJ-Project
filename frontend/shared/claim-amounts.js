@@ -44,8 +44,12 @@ const ClaimAmounts = (() => {
       const assigned = [];
       let covered = 0;
       for (const { policyId, covered: amount } of allocations.map(item => item ?? {})) {
+        if (!validCents(amount)) {
+          return { error: 'Choose a different linked policy for each allocation on an expense and enter a valid amount.' };
+        }
+        if (amount === 0 && !policyId) continue;
         const policy = eligible.get(policyId);
-        if (!policy || used.has(policyId) || !validCents(amount)) {
+        if (!policy || used.has(policyId)) {
           return { error: 'Choose a different linked policy for each allocation on an expense and enter a valid amount.' };
         }
         used.add(policyId);

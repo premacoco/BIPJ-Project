@@ -16,12 +16,39 @@
   const metrics = document.getElementById('policy-metrics');
   const filter = document.getElementById('filter-issued-policies');
   const query = document.getElementById('search-insurer-policies');
+  const notifications = document.getElementById('insurer-notifications');
+  const notificationMenu = notifications?.closest('details');
+  const unreadBadge = document.getElementById('insurer-unread');
+  const inboxPath = ShieldShell.accountPath('/account/insurer');
+  const reviewKey = 'sme-shield-insurer-reviews-v1' + ShieldShell.accountPath('');
   const title = catalogueView ? 'Catalogue' : 'Issued policies';
   let showRequestedPolicy = Boolean(requestedPolicy && !catalogueView);
   let catalogue = [];
   let issued = [];
 
   ShieldShell.bindNavigation(document.querySelector('[data-insurer-policy-shell]'));
+  if (notificationMenu) ShieldShell.bindNotificationMenu(notificationMenu);
+
+  async function loadNotifications() {
+    if (!notifications || !unreadBadge || !notificationMenu) return;
+    try {
+      const response = await fetch(ShieldShell.accountPath('/api/insurer/claim-tickets'), { cache: 'no-store' });
+      if (!response.ok) return;
+      const { tickets } = await response.json();
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(reviewKey)) ?? {}; } catch { stored = {}; }
+      const unread = tickets.filter(ticket => stored[ticket.id]?.read !== true).length;
+      unreadBadge.hidden = unread === 0;
+      unreadBadge.textContent = String(unread);
+      notificationMenu.querySelector('summary').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
+      notifications.innerHTML = tickets.length ? `<ul class="plain-list">${tickets.map(ticket => `
+        <li><a href="${inboxPath}?ticket=${encodeURIComponent(ticket.id)}">Ticket ${escape(ticket.number)} received</a>
+          <p>${escape(ticket.business)} · ${date(ticket.date)}${stored[ticket.id]?.read === true ? '' : ' · Unread'}</p></li>`).join('')}</ul>`
+        : '<p>No notifications yet.</p>';
+    } catch {
+      // Keep the policies view usable if notifications cannot be loaded.
+    }
+  }
   document.getElementById(catalogueView ? 'show-catalogue' : 'show-issued').setAttribute('aria-current', 'page');
   document.getElementById('policy-list-heading').textContent = title;
   sync.hidden = !catalogueView;
@@ -208,6 +235,7 @@
       if (showRequestedPolicy) {
         const policy = document.getElementById(`issued-${requestedPolicy}`);
         policy?.focus();
+        policy?.scrollIntoView?.({ block: 'start' });
         showRequestedPolicy = false;
       }
     } catch (error) {
@@ -217,8 +245,9 @@
     }
   }
 
-  refresh.addEventListener('click', load);
+  refresh.addEventListener('click', () => { load(); loadNotifications(); });
   query.addEventListener('input', catalogueView ? renderCatalogue : renderIssuedList);
   filter.addEventListener('change', renderIssuedList);
   load();
+  loadNotifications();
 })();

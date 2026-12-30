@@ -34,10 +34,17 @@
       <button type="button" class="nav-toggle secondary" aria-expanded="false" aria-controls="workspace-nav">Menu</button>
       <span class="topbar-title">Policies</span>
       <span class="organisation">{{organisation}}</span>
+      <details class="topbar-notifications">
+        <summary><span aria-hidden="true">🔔</span><span class="notification-label">Notifications</span><span id="insurer-unread" class="badge" aria-live="polite" hidden></span></summary>
+        <section class="panel" aria-labelledby="notification-heading">
+          <h2 id="notification-heading">Notifications</h2>
+          <div id="insurer-notifications"></div>
+        </section>
+      </details>
     </header>
   </div>
   <main id="main-content" tabindex="-1" class="workspace-content insurer-policies">
-    <header class="insurer-workspace-header">
+    <header class="insurer-workspace-header page-header">
       <div>
         <h1>Policies</h1>
         <p>Review {{organisation}}’s catalogue and the cover issued to SMEs.</p>
