@@ -156,6 +156,7 @@ window.ClaimView = (() => {
     const container = record.querySelector('[data-claim-submission]');
     const previous = container.querySelector('details');
     const form = previous?.querySelector('[data-submission-form]');
+    const previousNames = form ? new Set([...form.querySelectorAll('[type="checkbox"]')].map(box => `${box.name}:${box.value}`)) : null;
     const selected = form ? new FormData(form) : null;
     container.innerHTML = renderSubmission(claim);
     const disclosure = container.querySelector('details');
@@ -163,7 +164,9 @@ window.ClaimView = (() => {
     disclosure.open = Boolean(previous?.open);
     if (selected) {
       for (const checkbox of disclosure.querySelectorAll('[type="checkbox"]')) {
-        checkbox.checked = selected.getAll(checkbox.name).includes(checkbox.value);
+        if (previousNames.has(`${checkbox.name}:${checkbox.value}`)) {
+          checkbox.checked = selected.getAll(checkbox.name).includes(checkbox.value);
+        }
       }
     }
   }
@@ -244,6 +247,7 @@ window.ClaimView = (() => {
             <section class="claim-section stack" id="${id}-expenses" tabindex="-1" aria-labelledby="${id}-expenses-heading">
               <h3 id="${id}-expenses-heading">Amount claimed</h3>
               <div class="stack" data-claim-expenses>${renderExpenses(claim)}</div>
+              <p class="feedback" data-expenses-status role="status"></p>
             </section>
             ${submitted ? '' : renderChecklists(claim)}
             <div data-claim-submission>${renderSubmission(claim)}</div>

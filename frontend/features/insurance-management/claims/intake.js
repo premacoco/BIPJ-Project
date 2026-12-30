@@ -291,22 +291,50 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     if (event.target.name === 'intakeExpenseAmount') refreshIntakeExpenseTotal();
   });
 
+  function clearAiRoutingPreviewOnly() {
+    if (!pendingAiRouting) return;
+    pendingAiRouting = null;
+    if (aiRoutingPreview) {
+      aiRoutingPreview.hidden = true;
+      aiRoutingPreview.innerHTML = '';
+      aiRoutingPreview.className = 'ai-routing-card';
+    }
+    for (const el of intake.querySelectorAll('.ai-autofilled')) {
+      el.classList.remove('ai-autofilled');
+    }
+    notify('incident-feedback', 'Category or date changed. Click “Analyse & route with AI” again if you want updated routing.', 'info');
+  }
+
+  intake.elements.namedItem('category')?.addEventListener('change', clearAiRoutingPreviewOnly);
+  intake.elements.namedItem('incidentDate')?.addEventListener('change', clearAiRoutingPreviewOnly);
+
   function toggleIntake(open) {
     intakePanel.hidden = !open;
     report.setAttribute('aria-expanded', String(open));
     if (open) {
       checkAiStatus();
+      intakePanel.scrollIntoView?.({ block: 'start' });
       intake.elements.namedItem('description').focus();
+    }
+  }
+
+  function openIntakeFromHash() {
+    if (['#incident-form', '#incident-panel'].includes(window.location.hash)) {
+      toggleIntake(true);
     }
   }
 
   report.addEventListener('click', () => toggleIntake(intakePanel.hidden));
   document.getElementById('cancel-incident').addEventListener('click', () => {
+    intake.reset();
+    intake.elements.namedItem('incidentDate').value = today();
     clearAiIntakeState();
     notify('incident-feedback', '');
     toggleIntake(false);
     report.focus();
   });
+  window.addEventListener('hashchange', openIntakeFromHash);
+  openIntakeFromHash();
 
   intake.addEventListener('submit', async event => {
     event.preventDefault();
