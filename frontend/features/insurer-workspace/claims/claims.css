@@ -1,8 +1,9 @@
 .insurer-content > .feedback:empty { display: none; }
-.insurer-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.insurer-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .insurer-metric { border-block-start: 3px solid #69a99a; }
 .insurer-metric[data-status="review"] { border-block-start-color: #6a9cbe; }
 .insurer-metric[data-status="documents"] { border-block-start-color: #c49042; }
+.insurer-metric[data-status="received"] { border-block-start-color: #2f7d6b; }
 .insurer-metrics dt { color: var(--muted); font-weight: 700; }
 .insurer-metrics dd { color: var(--ink); font-size: 2rem; font-weight: 800; line-height: 1.2; }
 .insurer-status[data-status="review"] { background: #e6f0fa; color: #244a66; }
@@ -52,6 +53,7 @@
 .insurer-image-dialog::backdrop { background: rgb(17 46 59 / 65%); }
 .insurer-image-dialog img { display: block; max-width: 100%; max-height: 71vh; object-fit: contain; margin: 0.8rem auto 0; }
 @media (max-width: 1060px) {
+  .insurer-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .insurer-ticket-layout { grid-template-columns: 1fr; }
   .insurer-ticket-jump { display: inline-block; font-size: 0.9rem; }
 }
@@ -61,6 +63,7 @@
   .insurer-metric[data-status="new"] { border-inline-start-color: #69a99a; border-block-start-color: var(--line); }
   .insurer-metric[data-status="review"] { border-inline-start-color: #6a9cbe; border-block-start-color: var(--line); }
   .insurer-metric[data-status="documents"] { border-inline-start-color: #c49042; border-block-start-color: var(--line); }
+  .insurer-metric[data-status="received"] { border-inline-start-color: #2f7d6b; border-block-start-color: var(--line); }
   .insurer-metrics dd { font-size: 1.5rem; }
   .insurer-ticket-status { text-align: start; }
 }

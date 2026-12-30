@@ -61,6 +61,11 @@ window.InsurerDecision = (() => {
   function updateDecisionForm(form, ticket) {
     form.dataset.editing = 'true';
     if (!ticket) return;
+    for (const row of form.querySelectorAll('[data-policy-allocation]')) {
+      const covered = ClaimAmounts.parse(row.querySelector('[name="covered"]').value);
+      const select = row.querySelector('[name="policyId"]');
+      if (select) select.required = covered === null || covered > 0;
+    }
     const used = new Set(decisionInput(form).items.flatMap(item => item.allocations)
       .filter(allocation => allocation.covered > 0 && allocation.policyId).map(allocation => allocation.policyId));
     form.querySelector('[data-policy-excesses]').hidden = used.size === 0;

@@ -63,7 +63,10 @@ async function openWorkspace(request, response, { path, account, accountId, pref
     }
     const view = path.endsWith('/overview') ? insurerOverviewView : path.endsWith('/policies') ? insurerPoliciesView : insurerView;
     await serveView(request, response, view, {
-      accountPrefix: prefix, organisation: account.organisation, displayName: account.displayName
+      accountPrefix: prefix,
+      organisation: account.organisation,
+      displayName: account.displayName,
+      demoBannerHidden: account.sample ? '' : 'hidden'
     });
   }
 }

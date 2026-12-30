@@ -37,8 +37,14 @@
   }
 
   function renderInbox(tickets) {
-    document.getElementById('insurer-metrics').innerHTML = ['New', 'In review', 'Documents requested'].map(status =>
-      `<div class="panel insurer-metric" data-status="${statusStyles[status]}">
+    const metricCards = [
+      ['New', 'new'],
+      ['In review', 'review'],
+      ['Documents requested', 'documents'],
+      ['Documents received', 'received']
+    ];
+    document.getElementById('insurer-metrics').innerHTML = metricCards.map(([status, tone]) =>
+      `<div class="panel insurer-metric" data-status="${tone}">
         <dt>${status}</dt><dd>${tickets.filter(ticket => ticket.review.status === status).length}</dd>
       </div>`
     ).join('');
@@ -59,8 +65,8 @@
         </li>`).join('')}</ul>` : `<div class="empty-state insurer-empty">
         <h3>${tickets.length ? 'No matching tickets' : 'No tickets yet'}</h3>
         <p>${tickets.length ? 'Choose another status to see more tickets.' :
-          `Submit the ticket from the SME Claims Centre on ${escape(window.location.host)} for ${escape(document.getElementById('insurer-organisation').textContent)}.`}</p>
-        ${tickets.length ? '' : '<a href="/features/insurance-management/claims.html">Open SME Claims Centre</a>'}
+          `Submit a claim from a signed-in SME account on ${escape(window.location.host)} for ${escape(document.getElementById('insurer-organisation').textContent)}.`}</p>
+        ${tickets.length ? '' : '<a href="/login.html">Open Log in to switch to an SME account</a>'}
       </div>`;
   }
 
@@ -79,7 +85,7 @@
         ? '<button type="button" class="secondary" data-review-status="In review">Resume review</button>'
         : status === 'In review'
           ? decisionForm(ticket)
-          : '<p>Waiting for the SME to respond to the outstanding requests.</p>'}`;
+          : '<p>Waiting for the SME to respond to the outstanding requests.</p><button type="button" class="secondary" data-review-status="In review">Resume review anyway</button>'}`;
   }
 
   function imageUrl(ticket, evidenceId) {
@@ -197,11 +203,22 @@
       </div>`;
   }
 
+  let loaded = false;
+
   function render({ keepDetail = false } = {}) {
     const tickets = load();
     renderNotifications(tickets);
-    if (!ticketId) renderInbox(tickets);
-    else if (!keepDetail) renderDetail(tickets.find(ticket => ticket.id === ticketId));
+    if (!ticketId) {
+      renderInbox(tickets);
+      return;
+    }
+    if (keepDetail) return;
+    if (!loaded) {
+      detail.innerHTML = `<a href="${inboxPath}">Back to claims inbox</a>
+        <section class="panel"><p class="feedback" data-tone="info" role="status">Loading claim ticket…</p></section>`;
+      return;
+    }
+    renderDetail(tickets.find(ticket => ticket.id === ticketId));
   }
 
   let recording = false;
@@ -217,8 +234,10 @@
       const message = await updateReview(ticket, change);
       render();
       notify('review-feedback', message, 'success');
+      document.getElementById('review-feedback')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     } catch (error) {
       notify('review-feedback', error.message, 'error');
+      document.getElementById('review-feedback')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
     } finally {
       recording = false;
     }
@@ -310,10 +329,15 @@
   async function syncInbox() {
     if (syncing) return;
     syncing = true;
+    const firstLoad = !loaded;
     try {
-      if (await refreshDelivered()) updateInbox();
+      const changed = await refreshDelivered();
+      loaded = true;
+      if (changed || firstLoad) updateInbox();
       notify('insurer-sync-feedback', '');
     } catch {
+      loaded = true;
+      if (firstLoad) updateInbox();
       notify('insurer-sync-feedback', 'Inbox sync is unavailable. Make sure the updated preview is running.', 'error');
     } finally {
       syncing = false;

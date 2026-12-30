@@ -4,8 +4,27 @@
   const inbox = ShieldShell.accountPath('/account/insurer');
   const policies = ShieldShell.accountPath('/account/insurer/policies');
   const queue = document.getElementById('insurer-work-queue');
+  const notifications = document.getElementById('insurer-notifications');
+  const notificationMenu = notifications?.closest('details');
+  const unreadBadge = document.getElementById('insurer-unread');
+  const reviewKey = 'sme-shield-insurer-reviews-v1' + ShieldShell.accountPath('');
 
   ShieldShell.bindNavigation(document.querySelector('[data-insurer-overview-shell]'));
+  if (notificationMenu) ShieldShell.bindNotificationMenu(notificationMenu);
+
+  function renderNotifications(tickets) {
+    if (!notifications || !unreadBadge || !notificationMenu) return;
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(reviewKey)) ?? {}; } catch { stored = {}; }
+    const unread = tickets.filter(ticket => stored[ticket.id]?.read !== true).length;
+    unreadBadge.hidden = unread === 0;
+    unreadBadge.textContent = String(unread);
+    notificationMenu.querySelector('summary').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
+    notifications.innerHTML = tickets.length ? `<ul class="plain-list">${tickets.map(ticket => `
+      <li><a href="${inbox}?ticket=${encodeURIComponent(ticket.id)}">Ticket ${escape(ticket.number)} received</a>
+        <p>${escape(ticket.business)} · ${date(ticket.date)}${stored[ticket.id]?.read === true ? '' : ' · Unread'}</p></li>`).join('')}</ul>`
+      : '<p>No notifications yet.</p>';
+  }
 
   function workCard({ title, rows, empty, link, label, tone }) {
     return `<section class="panel insurer-work-card" data-tone="${tone}">
@@ -31,6 +50,7 @@
   async function load() {
     try {
       const [{ tickets }, { issued }] = await Promise.all([read('/api/insurer/claim-tickets'), read('/api/auth/insurer-policies')]);
+      renderNotifications(tickets);
       const renewals = issued.filter(policyRenewingSoon).sort((a, b) => a.renewal.localeCompare(b.renewal));
       queue.innerHTML = workCard({
         title: 'New claims', rows: ticketRows(tickets, 'New'), empty: 'No new claims to start.',
