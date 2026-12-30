@@ -159,21 +159,54 @@ window.ShieldShell = (() => {
       menu.querySelector('summary').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
     }
 
+    function ticketEvents(records) {
+      const events = [];
+      for (const claim of [...records].reverse()) {
+        for (const ticket of claim.tickets ?? []) {
+          const number = encodeURIComponent(ticket.number);
+          const href = `${claimsPath}?ticket=${number}#ticket-${number}`;
+          const status = ticket.review?.status;
+          if (status && ['Approved', 'Partially approved', 'Declined', 'Review complete'].includes(status)) {
+            const approvedCents = ticket.review?.decision?.approved;
+            const amountText = Number.isFinite(approvedCents)
+              ? ` · ${new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', minimumFractionDigits: 2 }).format(approvedCents / 100)} approved`
+              : '';
+            events.push({
+              key: `${claim.id}:${ticket.number}:decision:${status}`,
+              href,
+              title: `Ticket ${ticket.number} — ${status}`,
+              meta: `${ticket.insurer}${amountText}`
+            });
+          }
+          for (const req of ticket.review?.requests ?? []) {
+            if (req.response) continue;
+            events.push({
+              key: `${claim.id}:${ticket.number}:request:${req.id}`,
+              href,
+              title: `Document requested on ${ticket.number}: ${req.name}`,
+              meta: `${ticket.insurer} · Action needed`
+            });
+          }
+          events.push({
+            key: `${claim.id}:${ticket.number}`,
+            href,
+            title: `Ticket ${ticket.number} created successfully`,
+            meta: `${ticket.insurer} · ${date(ticket.date)}`
+          });
+        }
+      }
+      return events;
+    }
+
     function update(records, reviewRecords = currentReviews) {
       currentClaims = records;
       currentReviews = reviewRecords;
-      const tickets = [...records].reverse().flatMap(claim => (claim.tickets ?? []).map(ticket =>
-        ({ ticket, key: `${claim.id}:${ticket.number}` })
-      ));
-      content.innerHTML = tickets.length ? `<ul class="plain-list">${tickets.map(({ ticket, key }) => {
-        const number = encodeURIComponent(ticket.number);
-        const href = `${claimsPath}?ticket=${number}#ticket-${number}`;
-        return `<li>
-          <a href="${href}" data-ticket-notification="${escape(key)}">Ticket ${escape(ticket.number)} created successfully</a>
-          ${seen.has(key) ? '' : '<span class="badge" data-ticket-unread>New</span>'}
-          <p>${escape(ticket.insurer)} · ${date(ticket.date)}</p>
-        </li>`;
-      }).join('')}</ul>` : '<p>No ticket notifications yet.</p>';
+      const events = ticketEvents(records);
+      content.innerHTML = events.length ? `<ul class="plain-list">${events.map(item => `<li>
+          <a href="${item.href}" data-ticket-notification="${escape(item.key)}">${escape(item.title)}</a>
+          ${seen.has(item.key) ? '' : '<span class="badge" data-ticket-unread>New</span>'}
+          <p>${escape(item.meta)}</p>
+        </li>`).join('')}</ul>` : '<p>No ticket notifications yet.</p>';
       if (currentReviews.length) {
         content.innerHTML += `<ul class="plain-list">${currentReviews.slice(0, 8).map(item => `<li>
           <a href="${root}features/review-renewal/index.html#notification-${encodeURIComponent(item.id)}" data-review-notification="${escape(item.id)}">${escape(item.title)}</a>

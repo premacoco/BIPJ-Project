@@ -88,7 +88,16 @@ window.Shield = (() => {
   }
   refresh();
   const browserReset = document.getElementById('reset-demo');
-  if (smeWorkspace && browserReset) browserReset.hidden = true;
+  if (smeWorkspace && browserReset) {
+    browserReset.hidden = true;
+    const resetRow = browserReset.closest('.reset-row');
+    if (resetRow) resetRow.hidden = true;
+  }
+  if (smeWorkspace && !smeWorkspace.sample) {
+    document.querySelectorAll('.demo-banner:not([data-storage-notice]), .claims-sample-note').forEach(banner => {
+      banner.hidden = true;
+    });
+  }
 
   function save() {
     updateTicketNotifications?.(state.claims, state.reviewMonitor?.notifications ?? []);

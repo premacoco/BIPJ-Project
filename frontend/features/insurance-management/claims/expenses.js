@@ -66,7 +66,10 @@ window.ClaimExpenses = (() => {
         updateSubmission(article, claim);
       }
       const saved = document.getElementById(anchor(claim));
-      if (saved) Shield.setFeedback(saved.querySelector('[data-claim-feedback]'), 'Claimed expenses saved.', 'success');
+      if (saved) {
+        const inlineStatus = saved.querySelector('[data-expenses-status]');
+        Shield.setFeedback(inlineStatus ?? saved.querySelector('[data-claim-feedback]'), 'Claimed expenses saved.', 'success');
+      }
     } catch (error) {
       Shield.setFeedback(message, error.message, 'error');
     } finally {
