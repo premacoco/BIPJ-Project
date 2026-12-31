@@ -49,7 +49,7 @@ export function createClaimsDemo() {
     issuedPolicies.add(sme.smeOrganisationId, profile.name, { ...policy, clauses: [], exclusions: '' }));
   const temporaryPremises = issuedPolicies.add(sme.smeOrganisationId, profile.name, {
     id: 'policy-demo-temporary-premises', name: 'Temporary premises cover', insurer: insurer.organisation,
-    category: 'Assets', limit: 30_000, startsOn: date, renewal: demoData.dateFromToday(365),
+    category: 'Assets', limit: 30_000, startsOn: demoData.dateFromToday(-30), renewal: demoData.dateFromToday(365),
     source: 'Sample record',
     clauses: ['Covers temporary premises and relocation costs after covered damage makes the insured premises unusable.'],
     exclusions: 'Routine relocations and the cost of repairing the damaged property.'

@@ -6,6 +6,12 @@ export function insurerKey(name) {
 }
 
 const text = (value, maxLength) => typeof value === 'string' && value.length <= maxLength;
+function localToday() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 const defaultReview = () => ({ status: 'New', activity: [], requests: [] });
 const transitions = {
   New: ['In review'],
@@ -83,7 +89,7 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
     }
 
     let message;
-    const date = new Date().toISOString().slice(0, 10);
+    const date = localToday();
     if (status === 'Documents requested') {
       const name = typeof body.document === 'string' ? body.document.trim() : '';
       if (!name || name.length > 200) return { status: 400, error: 'Enter the name of the document you need.' };
@@ -149,7 +155,7 @@ export function createPreviewDelivery(policiesForTicket = () => [], ownsEvidence
     request.response = shareDocument(document, organisationId);
     const { review } = ticket;
     if (review.requests.every(item => item.response)) review.status = 'Documents received';
-    review.activity.push({ message: `Document received · ${document.name}`, date: new Date().toISOString().slice(0, 10) });
+    review.activity.push({ message: `Document received · ${document.name}`, date: localToday() });
     return { status: 200, updates: updates(body.source, organisationId) };
   }
 
