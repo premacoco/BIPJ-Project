@@ -256,12 +256,12 @@ window.ClaimView = (() => {
     const status = displayStatus(claim);
     const action = nextAction(claim)?.label;
     const submitted = Boolean(claim.tickets?.length);
-    return `<details class="claim-record" id="${id}" data-claim="${escape(claim.id)}" tabindex="-1">
+    return `<details class="claim-record" id="${id}" data-claim="${escape(claim.id)}" data-category="${escape(String(claim.category ?? '').toLowerCase())}" tabindex="-1">
       <summary class="claim-record-summary">
         <span class="claim-symbol" aria-hidden="true"></span>
         <span class="claim-row-text">
-          <strong class="claim-row-title">${escape(claim.category)} incident</strong>
-          <span class="claim-row-meta">${number} · ${date(claim.incidentDate)}</span>
+          <strong class="claim-row-title"><span class="claim-ref-pill">${number}</span>${escape(claim.category)} incident</strong>
+          <span class="claim-row-meta">${date(claim.incidentDate)}</span>
           <span class="claim-row-meta" data-claim-amount>${amountLabel(claim)}</span>
           <span class="claim-row-action" data-claim-next${action ? '' : ' hidden'}>${escape(action ?? '')}</span>
         </span>

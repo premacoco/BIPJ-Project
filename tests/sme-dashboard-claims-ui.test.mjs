@@ -201,6 +201,8 @@ test('ClaimView renders 3-step draft progress, auto-selects single insurer and t
     history: [{ date: '2026-12-20', status: 'Draft created' }]
   });
 
+  assert.match(html, /data-category="assets"/);
+  assert.match(html, /class="claim-ref-pill">CLM-001<\/span>/);
   assert.match(html, /class="claim-steps"/);
   assert.match(html, /1\. Add expenses/);
   assert.match(html, /3\. Submit to insurer/);
