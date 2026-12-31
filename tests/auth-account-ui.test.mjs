@@ -119,3 +119,44 @@ test('business-lookup.js matches partial business names and UENs case-insensitiv
 
   assert.equal(await findByUenOrName('   '), null);
 });
+
+test('normal SME signup signs the user in immediately and opens the workspace landing flow', async () => {
+  const { Readable } = await import('node:stream');
+  const { createAuth } = await import('../backend/src/auth.js');
+  const { handleAuth } = createAuth({}, { demoEnabled: true });
+
+  const payload = JSON.stringify({
+    accountType: 'sme',
+    email: 'fresh.owner@newco.example',
+    displayName: 'Fresh Owner',
+    password: 'Password123',
+    confirmPassword: 'Password123'
+  });
+
+  const request = Readable.from([Buffer.from(payload)]);
+  request.method = 'POST';
+  request.headers = {
+    origin: 'http://127.0.0.1:8080',
+    'content-type': 'application/json'
+  };
+
+  let statusCode = 0;
+  let responseHeaders = {};
+  let responseBody = '';
+  const response = {
+    writeHead(status, headers = {}) {
+      statusCode = status;
+      responseHeaders = headers;
+      return this;
+    },
+    end(chunk = '') {
+      responseBody += chunk;
+    }
+  };
+
+  await handleAuth(request, response, '/api/auth/signup', 'http://127.0.0.1:8080');
+  assert.equal(statusCode, 201);
+  assert.ok(responseHeaders['Set-Cookie'], 'Expected session cookie on signup.');
+  const body = JSON.parse(responseBody);
+  assert.match(body.destination, /^\/account\/as\/[a-f0-9-]{36}\/account\/sme$/);
+});

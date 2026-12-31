@@ -156,14 +156,10 @@ export function createAuth(env, { demoEnabled = false, ...insurerConfig } = {}) 
       account.smeOrganisationId = regular.smeOrganisations.create(email);
     }
     accounts.set(email, account);
-    if (account.role === 'sme') {
-      if (demoEnabled) {
-        const { session, headers } = beginSession(request);
-        (session.demoSmeAccounts ??= new Set()).add(account.id);
-        respond(response, 201, { destination: '/login.html?registered=1' }, headers);
-      } else {
-        respond(response, 201, { destination: '/login.html?registered=1' });
-      }
+    if (account.role === 'sme' && demoEnabled) {
+      const { session, headers } = beginSession(request);
+      (session.demoSmeAccounts ??= new Set()).add(account.id);
+      respond(response, 201, { destination: openAccount(session, account) }, headers);
     } else {
       signIn(request, response, account, 201);
     }
