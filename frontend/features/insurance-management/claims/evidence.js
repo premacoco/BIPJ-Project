@@ -1,6 +1,6 @@
 window.ClaimEvidence = (() => {
   const { anchor, refresh } = ClaimRecords;
-  const { renderDocuments, updateSubmission } = ClaimView;
+  const { renderDocuments, renderChecklists, updateSummary, updateSubmission } = ClaimView;
   const previewFormats = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
   async function uploadPreview(file) {
@@ -62,13 +62,29 @@ window.ClaimEvidence = (() => {
       const current = Shield.state.claims.find(record => record.id === claim.id);
       if (!current) throw new Error('This claim was removed before the document was recorded.');
       (current.documents ??= []).push(documentRecord);
+      let checkedCount = 0;
+      for (const pack of current.packs ?? []) {
+        for (const item of pack.items ?? []) {
+          if (item.label === documentRecord.type && !item.done) {
+            item.done = true;
+            checkedCount += 1;
+          }
+        }
+      }
       if (!Shield.save()) throw new Error('The browser could not save this document record.');
       const visible = document.getElementById(anchor(current));
       if (visible) {
         visible.querySelector('[data-claim-documents]').innerHTML = renderDocuments(current.documents);
+        const checklists = visible.querySelector('[data-claim-checklists]');
+        if (checklists && !current.tickets?.length) checklists.innerHTML = renderChecklists(current);
+        updateSummary(visible, current);
         updateSubmission(visible, current);
         visible.querySelector('[data-document-form]').reset();
-        Shield.setFeedback(visible.querySelector('[data-claim-feedback]'), 'Document recorded.', 'success');
+        Shield.setFeedback(
+          visible.querySelector('[data-claim-feedback]'),
+          checkedCount ? 'Document recorded and matching checklist item marked complete.' : 'Document recorded.',
+          'success'
+        );
       }
     } catch (error) {
       Shield.setFeedback(feedback, error.message, 'error');

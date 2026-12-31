@@ -156,3 +156,120 @@ test('SME workspace hides sample banners for non-demo accounts and renders inlin
   const viewSource = readFileSync('frontend/features/insurance-management/claims/view.js', 'utf8');
   assert.match(viewSource, /data-expenses-status/);
 });
+
+test('ClaimView renders 3-step draft progress, auto-selects single insurer and tucks manual status away', () => {
+  const ctx = {
+    window: {},
+    Shield: {
+      smeWorkspace: { id: 'sme-1' },
+      date: d => d,
+      escape: s => String(s ?? ''),
+      money: v => `$${v}`
+    },
+    ClaimAmounts: {
+      maxItems: 10,
+      format: cents => `$${(cents / 100).toFixed(2)}`,
+      total: items => (items ?? []).reduce((sum, item) => sum + item.amount, 0),
+      renderDecision: () => ''
+    },
+    ClaimRecords: {
+      statuses: ['Draft', 'Documents needed', 'Ready to submit'],
+      group: () => 'draft',
+      statusLabel: s => s,
+      reference: c => `CLM-00${c.number}`,
+      anchor: (c, p) => (p === undefined ? `claim-${c.id}` : `claim-${c.id}-checklist-${p}`),
+      recipients: () => [{ key: 'harbour assurance', insurer: 'Harbour Assurance', policies: ['POL-0001 · Property'], aiRecommended: false }],
+      nextAction: () => null
+    }
+  };
+  runInNewContext(readFileSync('frontend/features/insurance-management/claims/view.js', 'utf8'), ctx);
+  const html = ctx.window.ClaimView.renderClaim({
+    id: 'c1',
+    number: 1,
+    category: 'Assets',
+    incidentDate: '2026-12-20',
+    description: 'Water leak in stockroom',
+    status: 'Draft',
+    expenses: [{ description: 'Door repair', amount: 50000 }],
+    documents: [{ name: 'quote.pdf', type: 'Repair or replacement quotations' }],
+    packs: [{
+      policy: 'Property cover',
+      policyNumber: 'POL-0001',
+      insurer: 'Harbour Assurance',
+      items: [{ label: 'Repair or replacement quotations', done: true }]
+    }],
+    history: [{ date: '2026-12-20', status: 'Draft created' }]
+  });
+
+  assert.match(html, /class="claim-steps"/);
+  assert.match(html, /1\. Add expenses/);
+  assert.match(html, /3\. Submit to insurer/);
+  assert.match(html, /id="claim-c1-submission"[^>]* open/);
+  assert.match(html, /name="recipient" value="harbour assurance" checked/);
+  assert.match(html, /name="documents-harbour assurance" value="0" checked/);
+  assert.match(html, /<summary>Manual status \(optional\)<\/summary>/);
+});
+
+test('ClaimEvidence.record auto-checks matching policy checklist items', async () => {
+  const claim = {
+    id: 'c2',
+    packs: [{
+      policy: 'Property cover',
+      insurer: 'Harbour Assurance',
+      items: [
+        { label: 'Photographs of damage', done: false },
+        { label: 'Repair or replacement quotations', done: false }
+      ]
+    }],
+    documents: []
+  };
+  let saved = false;
+  let checklistRerendered = false;
+  let feedbackText = '';
+  const visible = {
+    querySelector(selector) {
+      if (selector === '[data-claim-documents]') return { innerHTML: '' };
+      if (selector === '[data-claim-checklists]') return { set innerHTML(v) { checklistRerendered = Boolean(v); } };
+      if (selector === '[data-document-form]') return { reset() {} };
+      if (selector === '[data-claim-feedback]') return {};
+      return null;
+    }
+  };
+  const ctx = {
+    window: {},
+    document: { getElementById: id => (id === 'claim-c2' ? visible : null) },
+    Shield: {
+      smeWorkspace: null,
+      state: { claims: [claim] },
+      formValues: () => ({
+        document: { name: 'repair-quote.pdf', type: 'application/pdf' },
+        documentType: 'Repair or replacement quotations'
+      }),
+      save: () => { saved = true; return true; },
+      setFeedback: (_el, msg) => { feedbackText = msg; }
+    },
+    ClaimRecords: {
+      anchor: c => `claim-${c.id}`,
+      refresh() {}
+    },
+    ClaimView: {
+      renderDocuments: () => '<ul></ul>',
+      renderChecklists: () => '<section></section>',
+      updateSummary() {},
+      updateSubmission() {}
+    }
+  };
+  runInNewContext(readFileSync('frontend/features/insurance-management/claims/evidence.js', 'utf8'), ctx);
+  await ctx.window.ClaimEvidence.record({ querySelector: () => ({ disabled: false }) }, claim, {});
+
+  assert.equal(saved, true);
+  assert.equal(claim.packs[0].items[0].done, false);
+  assert.equal(claim.packs[0].items[1].done, true);
+  assert.equal(checklistRerendered, true);
+  assert.match(feedbackText, /matching checklist item marked complete/i);
+});
+
+test('claims.html opens intake expenses by default', () => {
+  const html = readFileSync('frontend/features/insurance-management/claims.html', 'utf8');
+  assert.match(html, /id="intake-expenses-disclosure" open/);
+});

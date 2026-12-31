@@ -139,6 +139,55 @@
 .claim-queue-empty p { margin-top: 0.4rem; }
 
 .claim-body { padding: clamp(1rem, 2.5vw, 1.5rem); }
+.claim-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.claim-step {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--canvas);
+  font-size: 0.86rem;
+}
+.claim-step a { text-decoration: none; color: inherit; display: grid; min-width: 0; }
+.claim-step a:hover strong { text-decoration: underline; }
+.claim-step span { color: var(--muted); font-size: 0.78rem; }
+.claim-step-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  background: #dfe9ec;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.claim-step[data-state="current"] {
+  background: var(--tint);
+  border-color: #91bdb2;
+}
+.claim-step[data-state="current"] .claim-step-num {
+  background: var(--accent);
+  color: #fff;
+}
+.claim-step[data-state="done"] {
+  background: #f3faf7;
+  border-color: #b8dcd3;
+}
+.claim-step[data-state="done"] .claim-step-num {
+  background: var(--accent);
+  color: #fff;
+}
 .claim-incident > p { margin-top: 0.35rem; }
 .claim-detail-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .claim-section { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 0.7rem; }
@@ -159,13 +208,19 @@
 .claim-status, .claim-record-footer { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem; }
 .claim-status > * { margin: 0; }
 .claim-record-footer { justify-content: space-between; align-items: center; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+.claim-record-footer-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem 1.25rem; }
 .claim-record-footer .claim-disclosure { font-size: 0.9rem; }
+.claim-record-footer .claim-status { margin-top: 0.55rem; }
 .remove-claim { color: #8a3131; border-color: #e8c6c6; }
 .remove-claim:hover { color: #7d2020; background: #fff0f0; }
 .claim-body .feedback:empty { display: none; }
 
 @media (max-width: 1020px) {
   .claim-detail-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .claim-steps { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 560px) {

@@ -63,7 +63,7 @@ window.ClaimExpenses = (() => {
         }
         article.querySelector('[data-claim-expenses]').innerHTML = renderExpenses(claim);
         updateSummary(article, claim);
-        updateSubmission(article, claim);
+        updateSubmission(article, claim, { openWhenReady: true });
       }
       const saved = document.getElementById(anchor(claim));
       if (saved) {
