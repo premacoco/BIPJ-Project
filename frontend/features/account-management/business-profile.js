@@ -29,7 +29,7 @@
   const workspacePath = ShieldShell.accountPath('/account/sme');
   const savedProfile = Shield.state.profile;
   let profileConfirmed = Boolean(savedProfile.name && savedProfile.uen && savedProfile.industry);
-  const isSampleProfile = (!workspace || workspace.sample) && savedProfile.name === 'Meridian Goods' &&
+  const isSampleProfile = !workspace && savedProfile.name === 'Meridian Goods' &&
     savedProfile.uen === 'SAMPLE-001' && savedProfile.industry === 'Retail & wholesale';
   if (isSampleProfile) profileConfirmed = false;
 

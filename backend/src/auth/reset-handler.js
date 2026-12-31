@@ -93,7 +93,13 @@ export function createResetHandler({ demoEnabled, registeredAccount, sessions })
     }
     const accountKey = account?.id ?? email;
     if (path.endsWith('/request')) {
-      const { id, code } = passwordResets.issue(accountKey);
+      const { id, code, cooldownSeconds } = passwordResets.issue(accountKey);
+      if (cooldownSeconds) {
+        respond(response, 429, {
+          error: `Please wait ${cooldownSeconds} seconds before requesting another reset code, or enter the code already issued.`
+        });
+        return;
+      }
       if (account && code) {
         console.log(`Password reset email for ${email} (${resetMinutes} minutes)`);
         console.log(`Reset code: ${code}`);

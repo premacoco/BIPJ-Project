@@ -364,7 +364,8 @@ export function createClaimAi({
     const defaultReasoning = primaryPolicy
       ? `Routed to ${primaryPolicy.name} (${primaryPolicy.insurer}) as it is active on ${incidentDate} under ${category}.`
       : `No active ${category.toLowerCase()} policy was in force on ${incidentDate}. Consider saving this incident as a draft and reviewing coverage options.`;
-    const routingReasoning = typeof parsed.routingReasoning === 'string' && parsed.routingReasoning.trim()
+    const hallucinatedPrimary = Boolean(parsed.primaryPolicyId && !primaryPolicy);
+    const routingReasoning = !hallucinatedPrimary && typeof parsed.routingReasoning === 'string' && parsed.routingReasoning.trim()
       ? parsed.routingReasoning.trim().slice(0, 600)
       : defaultReasoning;
 

@@ -16,7 +16,9 @@ export function createPasswordResets({ sample = false } = {}) {
       if (request.expiresAt <= now) requests.delete(key);
     }
     const previous = requests.get(accountKey);
-    if (previous?.resendAfter > now) return { id: previous.id };
+    if (previous?.resendAfter > now) {
+      return { id: previous.id, cooldownSeconds: Math.max(1, Math.ceil((previous.resendAfter - now) / 1000)) };
+    }
     if (requests.size >= 1024 && !previous) return { id: randomUUID() };
     const id = randomUUID();
     const code = sample ? null : String(randomInt(1000000)).padStart(6, '0');
