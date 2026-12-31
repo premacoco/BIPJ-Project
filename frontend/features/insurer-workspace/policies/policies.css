@@ -8,10 +8,16 @@
 }
 .policy-views a[aria-current="page"] { background: var(--tint); border-color: #9fc7bc; color: var(--accent-hover); }
 .insurer-policy {
+  --policy-accent: var(--accent);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 0.65rem;
+  border-radius: 0.72rem;
   padding: 0.9rem 1rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+.insurer-policy[data-status="renewing"] { --policy-accent: #c49042; }
+.insurer-policy[data-status="expired"],
+.insurer-policy[data-status="cancelled"] { --policy-accent: #6c8090; }
 .insurer-policy summary {
   display: flex;
   flex-wrap: wrap;
@@ -23,7 +29,7 @@
 }
 .insurer-policy summary::-webkit-details-marker { display: none; }
 .insurer-policy summary > span:first-child { flex: 1 1 15rem; min-width: 0; }
-.insurer-policy summary::after { content: '›'; color: var(--accent); font-size: 1.35rem; line-height: 1; }
+.insurer-policy summary::after { content: '›'; color: var(--policy-accent); font-size: 1.35rem; line-height: 1; }
 .insurer-policy[open] summary::after { transform: rotate(90deg); }
 .policy-subtitle { display: block; color: var(--muted); font-size: 0.86rem; margin-top: 0.15rem; overflow-wrap: anywhere; }
 .policy-toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; }
@@ -32,7 +38,15 @@
 .policy-metrics .insurer-work-card { gap: 0.2rem; }
 .policy-metrics dt { font-size: 0.9rem; color: var(--muted); }
 .policy-metrics dd { font-size: 1.65rem; font-weight: 800; line-height: 1.15; }
-.insurer-policy[open] { background: #f7fbfa; border-color: #b6d4cd; }
+.insurer-policy[open] {
+  background: #f8fbfb;
+  border-color: var(--policy-accent);
+  box-shadow: inset 4px 0 0 var(--policy-accent), 0 10px 22px rgb(17 46 59 / 9%);
+}
+.insurer-policy[open] > summary {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
 .issued-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));

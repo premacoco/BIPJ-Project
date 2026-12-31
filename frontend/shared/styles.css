@@ -111,6 +111,10 @@
   .password-field { display: flex; align-items: stretch; gap: 0.45rem; }
   .password-field input { flex: 1 1 auto; min-width: 0; }
   .password-toggle { flex: none; min-width: 4.4rem; padding-inline: 0.75rem; font-size: 0.88rem; }
+  .password-match-hint { font-size: 0.84rem; font-weight: 600; min-height: 0; }
+  .password-match-hint:empty { display: none; }
+  .password-match-hint[data-tone="error"] { color: var(--danger); }
+  .password-match-hint[data-tone="success"] { color: var(--accent); }
   .feedback { color: var(--accent); font-weight: 650; }
   .feedback:empty { margin: 0; padding: 0; border: 0; background: transparent; }
   .feedback[data-tone="error"], .feedback.is-error {

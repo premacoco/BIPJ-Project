@@ -80,7 +80,8 @@
 
   function renderIssued(policy, opened, renewing) {
     const status = policyStatus(policy);
-    return `<details class="insurer-policy stack" id="issued-${escape(policy.id)}" tabindex="-1"${opened ? ' open' : ''}>
+    const statusTone = renewing ? 'renewing' : status.toLowerCase();
+    return `<details class="insurer-policy stack" id="issued-${escape(policy.id)}" data-status="${statusTone}" tabindex="-1"${opened ? ' open' : ''}>
       <summary>
         <span><strong>${escape(policy.name)}</strong><span class="policy-subtitle">${escape(policy.number)} · ${escape(policy.business)}</span></span>
         ${renewing ? `<span class="badge warning">Renews ${date(policy.renewal)}</span>`
@@ -98,7 +99,7 @@
   }
 
   function renderPlan(plan, opened) {
-    return `<details class="insurer-policy stack" id="plan-${escape(plan.id)}"${opened ? ' open' : ''}>
+    return `<details class="insurer-policy stack" id="plan-${escape(plan.id)}" data-status="catalogue"${opened ? ' open' : ''}>
       <summary>
         <span><strong>${escape(plan.name)}</strong><span class="policy-subtitle">${plan.sharedPlan ? 'Sample full-plan premium' : 'Sample annual premium'} · ${money(plan.premium)} / year</span></span>
         ${Shield.newOptionBadge(plan)}

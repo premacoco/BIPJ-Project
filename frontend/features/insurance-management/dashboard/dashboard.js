@@ -17,14 +17,14 @@
     const today = ShieldDemoData.dateFromToday();
     const hasGaps = Boolean(xray || gaps.length);
     const metrics = [
-      ['Active policy records', policies.filter(policy => policy.renewal >= today).length, policiesPath],
-      ['Open potential gaps', hasGaps ? openGaps.length : 'Pending', hasGaps ? policiesPath : xrayPath, hasGaps ? `${Shield.money(uncoveredTotal)} est. not covered` : ''],
-      ['Renewals to review', due.length, reviewsPath],
-      ['Draft claims', draftClaims.length, claimsPath + '?status=draft#claims-records'],
-      ['Open claims', openClaims.length, claimsPath + '?status=open#claims-records']
+      ['Active policy records', policies.filter(policy => policy.renewal >= today).length, policiesPath, '', ''],
+      ['Open potential gaps', hasGaps ? openGaps.length : 'Pending', hasGaps ? policiesPath : xrayPath, hasGaps ? `${Shield.money(uncoveredTotal)} est. not covered` : '', hasGaps && openGaps.length > 0 ? 'attention' : ''],
+      ['Renewals to review', due.length, reviewsPath, '', due.length > 0 ? 'attention' : ''],
+      ['Draft claims', draftClaims.length, claimsPath + '?status=draft#claims-records', '', ''],
+      ['Open claims', openClaims.length, claimsPath + '?status=open#claims-records', '', openClaims.length > 0 ? 'active' : '']
     ];
-    document.getElementById('metrics').innerHTML = metrics.map(([label, value, href, detail = '']) =>
-      `<dl class="panel metric"><dt>${label}</dt><dd>${value}</dd>${detail ? `<dd class="metric-detail">${detail}</dd>` : ''}<dd><a href="${href}">View details<span class="sr-only"> for ${label.toLowerCase()}</span></a></dd></dl>`
+    document.getElementById('metrics').innerHTML = metrics.map(([label, value, href, detail = '', tone = '']) =>
+      `<dl class="panel metric"${tone ? ` data-tone="${tone}"` : ''}><dt>${label}</dt><dd>${value}</dd>${detail ? `<dd class="metric-detail">${detail}</dd>` : ''}<dd><a href="${href}">View details<span class="sr-only"> for ${label.toLowerCase()}</span></a></dd></dl>`
     ).join('');
 
     const reassessmentDue = changes.some(change => change.major && !xray?.reviewedChanges?.includes(change.id));
@@ -42,8 +42,14 @@
     const actions = [...claims].reverse().flatMap(claim => {
       const action = nextAction(claim);
       if (!action) return [];
+      const ticketStatus = claim.tickets?.length === 1 ? claim.tickets[0].review?.status : null;
+      const badgeLabel = ticketStatus || ClaimRecords.statusLabel(claim.status);
+      const badgeClass = ['Documents requested', 'Documents needed'].includes(ticketStatus || claim.status) ? 'badge warning' : 'badge neutral';
       return [`<li class="section-row">
-        <div><strong>${reference(claim)}</strong><p>${escape(action.label)}</p></div>
+        <div>
+          <div class="claim-action-head"><strong>${reference(claim)}</strong><span class="${badgeClass}">${escape(badgeLabel)}</span></div>
+          <p>${escape(action.label)}</p>
+        </div>
         <a href="${claimsPath}#${encodeURIComponent(action.target)}">${action.link}<span class="sr-only"> for ${reference(claim)}</span></a>
       </li>`];
     });

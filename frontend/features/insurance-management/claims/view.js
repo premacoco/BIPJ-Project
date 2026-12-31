@@ -87,8 +87,12 @@ window.ClaimView = (() => {
     const requests = ticket.review?.requests ?? [];
     if (!requests.length) return '';
     const documents = claim.documents ?? [];
-    return `<section class="claim-requests">
-      <h5>Document requests</h5>
+    const hasPending = requests.some(item => !item.response);
+    return `<section class="claim-requests" data-pending="${hasPending}">
+      <div class="section-row">
+        <h5>Document requests</h5>
+        ${hasPending ? '<span class="badge warning">Action needed</span>' : ''}
+      </div>
       ${requests.map(request => `
         <div class="claim-request">
           <strong>${escape(request.name)}</strong>
