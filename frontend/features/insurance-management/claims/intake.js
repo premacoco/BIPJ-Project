@@ -46,8 +46,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
   function setIntakeExpenseItems(items = []) {
     if (!intakeExpenseRows) return;
     if (!items.length) {
-      intakeExpenseRows.innerHTML = '';
-      if (intakeExpensesDisclosure) intakeExpensesDisclosure.open = false;
+      intakeExpenseRows.innerHTML = intakeExpenseRowHtml(null, false);
       refreshIntakeExpenseTotal();
       return;
     }
@@ -57,6 +56,7 @@ window.bindClaimIntake = function bindClaimIntake(onDraftSaved) {
     if (intakeExpensesDisclosure) intakeExpensesDisclosure.open = true;
     refreshIntakeExpenseTotal();
   }
+  setIntakeExpenseItems([]);
 
   function collectIntakeExpenses() {
     if (!intakeExpenseRows) return { expenses: null, suggestedExpenses: null, invalid: false };

@@ -107,6 +107,31 @@ window.ClaimView = (() => {
     </section>`;
   }
 
+  function renderDraftSteps(claim) {
+    if (claim.tickets?.length) return '';
+    const id = escape(anchor(claim));
+    const hasExpenses = Boolean(claim.expenses?.length);
+    const hasDocs = Boolean(claim.documents?.length);
+    const hasInsurers = recipients(claim).length > 0;
+    const step1State = hasExpenses ? 'done' : 'current';
+    const step2State = hasDocs ? 'done' : 'optional';
+    const step3State = hasExpenses && hasInsurers ? 'current' : 'waiting';
+    return `<ol class="claim-steps" aria-label="Claim submission steps">
+      <li class="claim-step" data-state="${step1State}">
+        <span class="claim-step-num" aria-hidden="true">${hasExpenses ? '✓' : '1'}</span>
+        <a href="#${id}-expenses"><strong>1. Add expenses</strong><span>${hasExpenses ? ClaimAmounts.format(ClaimAmounts.total(claim.expenses)) : 'Required before submitting'}</span></a>
+      </li>
+      <li class="claim-step" data-state="${step2State}">
+        <span class="claim-step-num" aria-hidden="true">${hasDocs ? '✓' : '2'}</span>
+        <a href="#${id}-documents"><strong>2. Attach documents</strong><span>${hasDocs ? `${claim.documents.length} recorded` : 'Optional — speeds up review'}</span></a>
+      </li>
+      <li class="claim-step" data-state="${step3State}">
+        <span class="claim-step-num" aria-hidden="true">3</span>
+        <a href="#${id}-submission"><strong>3. Submit to insurer</strong><span>${!hasInsurers ? 'No matching policy' : hasExpenses ? 'Ready to submit' : 'Save expenses first'}</span></a>
+      </li>
+    </ol>`;
+  }
+
   function renderSubmission(claim) {
     if (claim.tickets?.length) {
       return `<section class="claim-submission claim-section" id="${escape(anchor(claim))}-tickets" tabindex="-1">
@@ -129,30 +154,36 @@ window.ClaimView = (() => {
 
     const insurers = recipients(claim);
     const documents = claim.documents ?? [];
-    const autoOpenSubmission = Boolean(Shield.smeWorkspace && insurers.length && claim.aiRouting && claim.expenses?.length);
+    const autoOpenSubmission = Boolean(Shield.smeWorkspace && insurers.length && claim.expenses?.length);
+    const singleInsurer = insurers.length === 1;
     return `<details class="claim-submission claim-section claim-disclosure" id="${escape(anchor(claim))}-submission" tabindex="-1"${autoOpenSubmission ? ' open' : ''}>
       <summary>Review &amp; submit</summary>
       ${!Shield.smeWorkspace ? '<p class="empty-state"><a href="../../login.html">Log in as an SME</a> to send a claim to an insurer.</p>'
       : insurers.length ? `<p>Choose from insurers with a matching policy in effect on ${date(claim.incidentDate)}.</p>
       <form data-submission-form>
-        <p>${claim.expenses?.length ? `Amount claimed · ${ClaimAmounts.format(ClaimAmounts.total(claim.expenses))}`
-          : 'Save your claimed expenses before submitting.'}</p>
-        <div class="stack">${insurers.map(recipient => `
+        <p>${claim.expenses?.length ? `Amount claimed · <strong>${ClaimAmounts.format(ClaimAmounts.total(claim.expenses))}</strong>`
+          : 'Save your claimed expenses in Step 1 before submitting.'}</p>
+        <div class="stack">${insurers.map(recipient => {
+          const preselected = Boolean(recipient.aiRecommended || singleInsurer);
+          return `
           <fieldset class="claim-pack${recipient.aiRecommended ? ' claim-pack-recommended' : ''}">
             <legend>${escape(recipient.insurer)}${recipient.aiRecommended ? ' <span class="badge">AI recommended</span>' : ''}</legend>
-            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"${recipient.aiRecommended ? ' checked' : ''}> Include ${escape(recipient.insurer)}</label>
+            <label class="checkbox"><input type="checkbox" name="recipient" value="${escape(recipient.key)}"${preselected ? ' checked' : ''}> Send claim to ${escape(recipient.insurer)}</label>
             <p>Policies · ${recipient.policies.map(escape).join(', ')}</p>
             ${documents.length ? `<p>Documents to include</p>${documents.map((document, documentIndex) => `
-              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"${recipient.aiRecommended ? ' checked' : ''}> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
-              : '<p>No supporting documents recorded.</p>'}
-          </fieldset>`).join('')}</div>
+              <label class="checkbox"><input type="checkbox" name="documents-${escape(recipient.key)}" value="${documentIndex}"${preselected ? ' checked' : ''}> ${escape(document.name)} · ${escape(document.type)}</label>`).join('')}`
+              : '<p>No supporting documents recorded yet (you can still submit and share documents later if requested).</p>'}
+          </fieldset>`;
+        }).join('')}</div>
         <button>Confirm &amp; submit</button>
         <p class="feedback" data-submission-feedback role="status"></p>
       </form>` : '<p class="empty-state">No policies match this category and incident date. You can keep the incident as a draft and <a href="../policies-gaps/policies.html">check your policy records</a>.</p>'}
     </details>`;
   }
 
-  function updateSubmission(record, claim) {
+  function updateSubmission(record, claim, { openWhenReady = false } = {}) {
+    const stepsContainer = record.querySelector('[data-claim-steps]');
+    if (stepsContainer) stepsContainer.innerHTML = renderDraftSteps(claim);
     const container = record.querySelector('[data-claim-submission]');
     const previous = container.querySelector('details');
     const form = previous?.querySelector('[data-submission-form]');
@@ -161,7 +192,7 @@ window.ClaimView = (() => {
     container.innerHTML = renderSubmission(claim);
     const disclosure = container.querySelector('details');
     if (!disclosure) return;
-    disclosure.open = Boolean(previous?.open);
+    disclosure.open = Boolean(previous?.open || (openWhenReady && Shield.smeWorkspace && claim.expenses?.length && recipients(claim).length));
     if (selected) {
       for (const checkbox of disclosure.querySelectorAll('[type="checkbox"]')) {
         if (previousNames.has(`${checkbox.name}:${checkbox.value}`)) {
@@ -173,7 +204,8 @@ window.ClaimView = (() => {
 
   function renderChecklists(claim) {
     return `<section class="claim-section stack">
-      <h3>Policy checklists</h3>
+      <h3>Recommended documents checklist</h3>
+      <p>Uploading a matching file under <strong>Claim documents</strong> automatically ticks it off here.</p>
       ${claim.packs.length ? claim.packs.map((pack, packIndex) => `
           <section class="claim-pack${pack.aiPrimary ? ' claim-pack-recommended' : ''}" id="${escape(anchor(claim, packIndex))}" tabindex="-1">
             <div class="section-row">
@@ -237,6 +269,7 @@ window.ClaimView = (() => {
         <span class="claim-chevron" aria-hidden="true"></span>
       </summary>
       <div class="claim-body stack">
+        <div data-claim-steps>${renderDraftSteps(claim)}</div>
         <section class="claim-incident">
           <h3>Incident summary</h3>
           <p>${escape(claim.description)}</p>
@@ -249,13 +282,13 @@ window.ClaimView = (() => {
               <div class="stack" data-claim-expenses>${renderExpenses(claim)}</div>
               <p class="feedback" data-expenses-status role="status"></p>
             </section>
-            ${submitted ? '' : renderChecklists(claim)}
             <div data-claim-submission>${renderSubmission(claim)}</div>
+            ${submitted ? '' : `<div data-claim-checklists>${renderChecklists(claim)}</div>`}
           </div>
           <section class="claim-section claim-documents stack" id="${id}-documents" tabindex="-1">
             <h3>Claim documents</h3>
             <div data-claim-documents>${renderDocuments(claim.documents ?? [])}</div>
-            <details class="claim-disclosure" id="${id}-record-document" tabindex="-1">
+            <details class="claim-disclosure" id="${id}-record-document" tabindex="-1"${(claim.documents ?? []).length ? '' : ' open'}>
               <summary>Record a document</summary>
               <form data-document-form aria-label="Record a document for ${number}">
                 <div class="form-grid">
@@ -274,23 +307,28 @@ window.ClaimView = (() => {
             </details>
           </section>
         </div>
-        ${submitted ? '' : `<form class="claim-status" aria-label="Update claim status">
-            <label>Claim status<select name="status">${statuses.map(status =>
-              `<option value="${status}"${claim.status === status ? ' selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label>
-            <button class="secondary">Save status</button>
-          </form>`}
         <p class="feedback" data-claim-feedback role="status"></p>
         <div class="claim-record-footer">
-          <details class="claim-disclosure" id="${id}-history">
-            <summary>Status history</summary>
-            <ul class="plain-list" data-claim-history>${[...claim.history].reverse().map(entry =>
-              `<li>${date(entry.date)} · ${escape(statusLabel(entry.status))}</li>`).join('')}</ul>
-          </details>
+          <div class="claim-record-footer-tools">
+            <details class="claim-disclosure" id="${id}-history">
+              <summary>Status history</summary>
+              <ul class="plain-list" data-claim-history>${[...claim.history].reverse().map(entry =>
+                `<li>${date(entry.date)} · ${escape(statusLabel(entry.status))}</li>`).join('')}</ul>
+            </details>
+            ${submitted ? '' : `<details class="claim-disclosure">
+              <summary>Manual status (optional)</summary>
+              <form class="claim-status" aria-label="Update claim status">
+                <label>Claim status<select name="status">${statuses.map(status =>
+                  `<option value="${status}"${claim.status === status ? ' selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label>
+                <button class="secondary">Save status</button>
+              </form>
+            </details>`}
+          </div>
           <button type="button" class="secondary remove-claim" data-remove-claim aria-label="Remove ${number}">Remove claim</button>
         </div>
       </div>
     </details>`;
   }
 
-  return { renderClaim, renderDocuments, renderExpenses, expenseRow, updateSummary, updateSubmission };
+  return { renderClaim, renderDocuments, renderExpenses, renderChecklists, expenseRow, updateSummary, updateSubmission };
 })();

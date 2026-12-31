@@ -62,8 +62,8 @@
           <label>Incident category<select name="category" required><option>Cyber</option><option>Supply chain</option><option>Assets</option><option>Liability</option></select></label>
           <label>Incident date<input name="incidentDate" type="date" required min="2000-01-01"></label>
         </div>
-        <details class="record-disclosure intake-expenses-disclosure" id="intake-expenses-disclosure">
-          <summary>Claimed expenses (optional — auto-filled by AI when costs are mentioned)</summary>
+        <details class="record-disclosure intake-expenses-disclosure" id="intake-expenses-disclosure" open>
+          <summary>Claimed expenses (optional — add now or auto-fill with AI)</summary>
           <div class="stack" id="intake-expense-rows"></div>
           <div class="actions">
             <button type="button" class="secondary" id="intake-add-expense">Add expense row</button>
