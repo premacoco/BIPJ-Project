@@ -91,7 +91,33 @@
 .claim-messages { padding: 0 1.5rem 0.8rem; }
 .claim-messages > * + * { margin-top: 0.35rem; }
 
-.claim-record { border-top: 1px solid var(--line); }
+#claim-list {
+  display: grid;
+  gap: 0.95rem;
+  padding: clamp(0.75rem, 2vw, 1.15rem);
+  background: var(--canvas);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.claim-record {
+  --claim-accent: var(--accent);
+  --claim-tint: var(--tint);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  overflow: hidden;
+  box-shadow: var(--surface-shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.claim-record[data-category="assets"] { --claim-accent: #1f5a7a; --claim-tint: #eaf2f7; }
+.claim-record[data-category="cyber"] { --claim-accent: #0c6257; --claim-tint: #e6f4f1; }
+.claim-record[data-category="supply chain"] { --claim-accent: #b85412; --claim-tint: #fcf0e6; }
+.claim-record[data-category="liability"] { --claim-accent: #6a4c93; --claim-tint: #f2edf8; }
+.claim-record[open] {
+  border-color: var(--claim-accent);
+  box-shadow: inset 4px 0 0 var(--claim-accent), 0 12px 26px rgb(17 46 59 / 11%);
+}
 .claim-record-summary {
   display: grid;
   grid-template-columns: 2.65rem minmax(0, 1fr) auto 0.8rem;
@@ -103,15 +129,22 @@
 }
 .claim-record-summary::-webkit-details-marker { display: none; }
 .claim-record-summary:hover { background: #f4f9f7; }
-.claim-record[open] > summary { background: #eff7f4; }
+.claim-record[open] > summary {
+  background: var(--claim-tint);
+  border-bottom: 1px solid var(--line);
+}
 .claim-symbol {
   display: grid;
   place-items: center;
   width: 2.65rem;
   height: 2.65rem;
   border-radius: 0.65rem;
-  color: #26776a;
-  background: #e9f5f0;
+  color: var(--claim-accent);
+  background: var(--claim-tint);
+}
+.claim-record[open] .claim-symbol {
+  background: var(--surface);
+  border: 1px solid rgb(17 46 59 / 10%);
 }
 .claim-symbol::before {
   content: "";
@@ -125,6 +158,22 @@
 .claim-row-text { min-width: 0; }
 .claim-row-title, .claim-row-meta, .claim-row-action { display: block; overflow-wrap: anywhere; }
 .claim-row-title { font-size: 1rem; }
+.claim-ref-pill {
+  display: inline-block;
+  margin-inline-end: 0.45rem;
+  padding: 0.1rem 0.48rem;
+  border-radius: 0.35rem;
+  background: var(--claim-tint);
+  color: var(--claim-accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 0.05em;
+}
+.claim-record[open] .claim-ref-pill {
+  background: var(--claim-accent);
+  color: #fff;
+}
 .claim-row-meta, .claim-row-action { margin-top: 0.12rem; color: var(--muted); font-size: 0.83rem; }
 .claim-row-meta:empty { display: none; }
 .claim-row-meta[data-claim-amount] { color: var(--accent); font-weight: 750; }
@@ -135,10 +184,19 @@
 .claim-badge[data-tone="pending"] { color: #73430e; background: #fff0d6; }
 .claim-badge[data-tone="declined"] { color: #862e2e; background: #f9e8e8; }
 .claim-badge { text-align: center; }
-.claim-queue-empty { border-top: 1px solid var(--line); padding: 2rem 1.5rem; text-align: center; }
+.claim-queue-empty {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
 .claim-queue-empty p { margin-top: 0.4rem; }
 
-.claim-body { padding: clamp(1rem, 2.5vw, 1.5rem); }
+.claim-body {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: #f7faf9;
+}
 .claim-steps {
   list-style: none;
   margin: 0;
@@ -190,7 +248,7 @@
 }
 .claim-incident > p { margin-top: 0.35rem; }
 .claim-detail-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-.claim-section { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 0.7rem; }
+.claim-section { min-width: 0; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.7rem; }
 .claim-section h3, .claim-incident h3 { font-size: 1.08rem; }
 .claim-section > p, .claim-pack > p { font-size: 0.9rem; }
 .claim-pack { min-width: 0; padding: 0.85rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--canvas); }
