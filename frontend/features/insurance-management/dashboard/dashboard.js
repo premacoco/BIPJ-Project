@@ -64,5 +64,59 @@
     if (event.persisted) window.location.reload();
   });
 
+  let polling = false;
+  async function pollClaimReviews() {
+    if (polling || !Shield.smeWorkspace || typeof fetch !== 'function') return;
+    const claims = Shield.state.claims ?? [];
+    if (!claims.some(claim => claim.tickets?.length)) return;
+    const source = Shield.smeWorkspace.sample?.source ?? (() => {
+      try { return localStorage.getItem(`${Shield.storageKey}-ticket-source`); } catch { return null; }
+    })();
+    if (!source) return;
+
+    polling = true;
+    try {
+      const response = await fetch(ShieldShell.accountPath('/api/preview/claim-tickets'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source })
+      });
+      if (!response.ok) return;
+      const { updates } = await response.json();
+      if (!Array.isArray(updates) || !updates.length) return;
+
+      ClaimRecords.refresh();
+      const byId = new Map(updates.map(ticket => [ticket.id, ticket]));
+      let changed = false;
+      for (const claim of Shield.state.claims) {
+        for (const ticket of claim.tickets ?? []) {
+          const update = byId.get(`${claim.id}:${ticket.number}`);
+          if (!update) continue;
+          if (update.expenses && JSON.stringify(update.expenses) !== JSON.stringify(claim.expenses)) {
+            claim.expenses = update.expenses;
+            changed = true;
+          }
+          if (update.review && JSON.stringify(ticket.review) !== JSON.stringify(update.review)) {
+            ticket.review = update.review;
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        Shield.save();
+        render();
+      }
+    } catch {
+      // Keep the latest cached dashboard state visible if the preview is temporarily unreachable.
+    } finally {
+      polling = false;
+    }
+  }
+
   render();
+  if (Shield.smeWorkspace) {
+    pollClaimReviews();
+    window.addEventListener('focus', pollClaimReviews);
+    window.setInterval(pollClaimReviews, 3000);
+  }
 })();
