@@ -51,7 +51,7 @@
     const visible = tickets.filter(ticket => !filter.value || ticket.review.status === filter.value);
     document.getElementById('insurer-tickets').innerHTML = visible.length ? `
       <ul class="insurer-ticket-list" aria-label="Claim tickets">${visible.map(ticket => `
-        <li class="insurer-ticket-card section-row">
+        <li class="insurer-ticket-card section-row" data-status="${statusStyles[ticket.review.status] ?? 'complete'}">
           <div>
             <a href="${escape(url(ticket))}">${escape(ticket.number)}</a>
             <p><strong>${escape(ticket.business)}</strong> · ${escape(ticket.category)} incident</p>

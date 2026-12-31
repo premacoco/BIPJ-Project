@@ -80,8 +80,29 @@
     input.focus();
   });
 
+  const passwordField = form.elements.namedItem('password');
   const confirmPassword = form.elements.namedItem('confirmPassword');
-  confirmPassword?.addEventListener('input', () => confirmPassword.removeAttribute('aria-invalid'));
+  const passwordMatchHint = form.querySelector('[data-password-match]');
+  function updatePasswordMatch() {
+    if (!confirmPassword || !passwordField) return;
+    if (!confirmPassword.value) {
+      confirmPassword.removeAttribute('aria-invalid');
+      if (passwordMatchHint) {
+        passwordMatchHint.textContent = '';
+        delete passwordMatchHint.dataset.tone;
+      }
+      return;
+    }
+    const matches = passwordField.value === confirmPassword.value;
+    if (matches) confirmPassword.removeAttribute('aria-invalid');
+    else confirmPassword.setAttribute('aria-invalid', 'true');
+    if (passwordMatchHint) {
+      passwordMatchHint.textContent = matches ? 'Passwords match.' : 'Passwords do not match.';
+      passwordMatchHint.dataset.tone = matches ? 'success' : 'error';
+    }
+  }
+  passwordField?.addEventListener('input', updatePasswordMatch);
+  confirmPassword?.addEventListener('input', updatePasswordMatch);
   const submit = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async event => {
     event.preventDefault();

@@ -13,9 +13,15 @@
 .insurer-status[data-status="declined"] { background: #f8e8e8; color: #862e2e; }
 .insurer-ticket-list { display: grid; gap: 0.55rem; list-style: none; padding: 0; }
 .insurer-ticket-card {
-  padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 0.65rem;
-  background: var(--surface);
+  padding: 0.85rem 1rem; border: 1px solid var(--line); border-inline-start: 4px solid #69a99a;
+  border-radius: 0.65rem; background: var(--surface);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
+.insurer-ticket-card[data-status="review"] { border-inline-start-color: #6a9cbe; }
+.insurer-ticket-card[data-status="documents"] { border-inline-start-color: #c49042; }
+.insurer-ticket-card[data-status="approved"] { border-inline-start-color: var(--accent); }
+.insurer-ticket-card[data-status="declined"] { border-inline-start-color: var(--danger); }
+.insurer-ticket-card[data-status="complete"] { border-inline-start-color: #6c8090; }
 .insurer-ticket-card:hover, .insurer-ticket-card:focus-within { background: var(--tint); }
 .insurer-ticket-card p { margin-top: 0.2rem; font-size: 0.875rem; }
 .insurer-ticket-status { text-align: end; }

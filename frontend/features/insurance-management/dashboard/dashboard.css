@@ -5,11 +5,20 @@
 
 @layer pages {
   .metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .metric { border-block-start: 3px solid #69a99a; }
+  .metric {
+    border-block-start: 3px solid #69a99a;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+  .metric:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .metric[data-tone="attention"] { border-block-start-color: #c49042; }
+  .metric[data-tone="attention"] dd:first-of-type { color: var(--warning); }
+  .metric[data-tone="active"] { border-block-start-color: #1f5a7a; }
+  .metric[data-tone="active"] dd:first-of-type { color: #1f5a7a; }
   .metric dt { font-weight: 700; color: var(--muted); }
   .metric dd { color: var(--accent); font-size: 1.95rem; font-weight: 800; margin-top: 0.2rem; line-height: 1.25; }
   .metric .metric-detail { color: var(--muted); font-size: 0.92rem; font-weight: 650; }
   .metric a { font-size: 0.875rem; }
+  .claim-action-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
 
   @media (max-width: 1180px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 680px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
